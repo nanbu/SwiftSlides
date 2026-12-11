@@ -18,7 +18,7 @@
 
 - `python3 scripts/verify-clone-interop.py`:公開APIだけを使う別SwiftPM consumerをコンパイルし、3種類の出力をpython-pptxで独立検査。notes/chart/embedded Workbook/images/layout/master/ID/relationshipを照合。`--libreoffice`指定時は3文書の実アプリ再保存を必須にする。
 
-CIはmacOSとLinuxでSwift 6.4.0を指定し、同じテストを実行する設定です。APIリファレンスもSwift 6.4.0を指定したmacOSのDocCで生成します。[setup-swift v2の対応version表](https://github.com/swift-actions/setup-swift/blob/v2/src/swift-versions.ts)に6.4がないため、Swiftlyを使うv3へ移行。[v3は提供者がbetaとする版](https://github.com/swift-actions/setup-swift)で、CIの実行確認は後続です。DocCとsymbolgraph extractorは、PATHで選択されたSwiftの`-print-target-info`から同梱ツールを特定します。最新変更はローカルmacOS / Apple Swift 6.4で検証。LinuxのCI実行とiOS実行はこの変更では未検証です。
+CIは`fail-fast: false`で、macOS（macos-26）とLinux（ubuntu-24.04）で同じテストを実行します。Swiftは、macOSだけ`swift-actions/setup-swift@v3`で6.4.0を指定し、Linuxはランナーに入っているSwift 6.4.xを使います（ランナーのSwiftが6.4.3になり、6.4.0の指定ではsetup-swiftがSwiftlyを取得して署名確認で失敗するため。[swift-actions/setup-swift#798](https://github.com/swift-actions/setup-swift/issues/798)）。APIリファレンスはSwift 6.4.0を指定したmacOSのDocCで生成します。[setup-swift v2の対応version表](https://github.com/swift-actions/setup-swift/blob/v2/src/swift-versions.ts)に6.4がないため、Swiftlyを使うv3へ移行しました（[v3は提供者がbetaとする版](https://github.com/swift-actions/setup-swift)）。DocCとsymbolgraph extractorは、PATHで選択されたSwiftの`-print-target-info`から同梱ツールを特定します。2026-12-10、この設定でCI（run 48668681921）とAPIリファレンスの両方が成功しました。iOS実行はCIでは未検証です。
 
 ## Swift 6.4への移行
 

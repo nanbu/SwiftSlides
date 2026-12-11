@@ -5,14 +5,18 @@ permissions:
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
-        os: [macos-26, ubuntu-latest]
+        os: [macos-26, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      # Linux runners ship a Swift 6.4 toolchain; setup-swift's Swiftly download
+      # fails there on signature verification (swift-actions/setup-swift#798).
       - uses: swift-actions/setup-swift@v3
+        if: runner.os == 'macOS'
         with:
           swift-version: '6.4.0'
       - run: swift --version
