@@ -17,6 +17,17 @@ def audit(rows,readme,tests,manifest):
   if '.library(name: "'+module+'"' not in manifest: errors.append('missing public product: '+module)
  return errors
 
+def version_errors(info,readme,changelog):
+ found={}
+ m=re.search(r'version\s*=\s*"([^"]+)"',info); found['SwiftSlidesInfo.version']=m.group(1) if m else None
+ m=re.search(r'^\*\*(\d+\.\d+\.\d+[^*]*)\*\*',readme,re.M); found['README status line']=m.group(1) if m else None
+ m=re.search(r'\.package\(url:\s*"[^"]*SwiftSlides[^"]*",\s*from:\s*"([^"]+)"\)',readme); found['README .package from:']=m.group(1) if m else None
+ m=re.search(r'^## \[([^\]]+)\]',changelog,re.M); found['CHANGELOG top entry']=m.group(1) if m else None
+ missing=[k for k,v in found.items() if v is None]
+ if missing: return ['version not found: '+', '.join(missing)]
+ if len(set(found.values()))!=1: return ['version mismatch: '+', '.join('%s=%s'%kv for kv in found.items())]
+ return []
+
 def self_test():
  row={'feature':'Feature','read':'対応','write':'対応','boundary':'API','test':'testOne'}
  table='<!-- contract:start -->\n'+rendered([row])+'\n<!-- contract:end -->'
@@ -24,7 +35,11 @@ def self_test():
  if audit([row],table,'func testOne()',manifest): raise RuntimeError('valid contract rejected')
  for arguments,expected in [(([],table,'func testOne()',manifest),'empty'),(([row],table.replace('API','changed'),'func testOne()',manifest),'table'),(([row],table,'',manifest),'test'),(([row],table,'func testOne()',''),'product'),(([row,row],table,'func testOne()',manifest),'duplicate')]:
   if not any(expected in e for e in audit(*arguments)): raise RuntimeError('negative control missed: '+expected)
- print('Contract negative controls: 5 passed')
+ info='public static let version = "1.2.3"';readme='**1.2.3** — status\n.package(url: "https://example.com/SwiftSlides.git", from: "1.2.3")';log='# Changelog\n\n## [1.2.3] — date\n\n## [1.2.2]'
+ if version_errors(info,readme,log): raise RuntimeError('matching versions rejected')
+ for arguments,expected in [((info.replace('1.2.3','1.2.4'),readme,log),'mismatch'),((info,readme.replace('**1.2.3**','**1.3.0**'),log),'mismatch'),((info,readme.replace('from: "1.2.3"','from: "1.2.0"'),log),'mismatch'),((info,readme,log.replace('[1.2.3]','[1.2.4]',1)),'mismatch'),((info,'',log),'not found')]:
+  if not any(expected in e for e in version_errors(*arguments)): raise RuntimeError('version negative control missed: '+expected)
+ print('Contract negative controls: 10 passed')
 def main():
  p=argparse.ArgumentParser();p.add_argument('--self-test',action='store_true');args=p.parse_args();self_test()
  if args.self_test:return 0
@@ -32,6 +47,7 @@ def main():
  tests='\n'.join(p.read_text() for p in (root/'Tests').rglob('*.swift'))
  errors=audit(rows,(root/'README.md').read_text(encoding='utf-8-sig'),tests,(root/'Package.swift').read_text())
  if (root/'docs/cookbook.md').read_bytes()!=(root/'Sources/SwiftSlides/SwiftSlides.docc/Cookbook.md').read_bytes(): errors.append('cookbook source and DocC differ')
+ errors+=version_errors((root/'Sources/SlideCore/SwiftSlidesInfo.swift').read_text(encoding='utf-8'),(root/'README.md').read_text(encoding='utf-8-sig'),(root/'CHANGELOG.md').read_text(encoding='utf-8-sig'))
  if errors:print('\n'.join(errors),file=sys.stderr);return 1
  print('Support ledger: %d rows and regression tests passed'%len(rows));return 0
 if __name__=='__main__':sys.exit(main())
