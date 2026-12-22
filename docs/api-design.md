@@ -1,5 +1,7 @@
 # SwiftSlides API将来設計
 
+PPTXの作成・編集と、保存時の損失の扱いは[作成・編集APIの設計](authoring-api.md)が正典。本書と食い違う宣言案（`ElementContent`、`lossPolicy`、表・チャート・アニメーション・コメント・テーマなど）は、そちらを優先する。
+
 将来仕様。非同期I/O・上限付き一括読取・CodecCapabilities・PreservationSummary、機能別能力とwarningsの構造化診断、PackageGraph、事前エンコード型SavePlan、duplicateSlide/importSlide、ODP読取・限定書式索引、選択SlideReader、エンコード済Data用FileTargetの初期版、String ID編集・writer検査付きtransaction・登録照会とAPI入口の整合は[現行仕様](implementation-spec.md)へ移した。その他の追加APIと型、ここに示すコードは宣言案・利用例である。必要な機能は[機能台帳](feature-catalog.md)、依存順は[実装計画](implementation-roadmap.md)に記す。Keynoteの実アプリ確認は検証時点の最新版だけを対象とする。
 
 ## 設計方針

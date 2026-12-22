@@ -18,6 +18,9 @@ run python3 scripts/verify-odp-semantic-reading.py
 run python3 scripts/verify-remaining-reading.py
 run python3 scripts/check-contract.py
 run python3 scripts/check-public-api.py
+if [[ "$(uname)" == Darwin ]]; then
+    run python3 scripts/check-authoring-api.py
+fi
 run python3 scripts/build-feature-catalog.py --check
 run python3 scripts/build-capabilities.py --check
 run python3 scripts/check-public-content.py --history
