@@ -264,4 +264,4 @@ PowerPoint for Mac 16.118で、新規作成・既存の編集・CLIの作例の3
 
 元形式の詳細な値を独立したXML parserと照合する4本のスクリプトは、CLIの新しい`details-json`を使うように変えた。この照合で、明示的な「罫線なし」の詳細値が0.1.0と違っていたことが見つかり、0.1.0と同じ値へ直した。
 
-Linux、iOS、Windows版PowerPointでは、この版をまだ実行していない。
+CIでは、macOS（macos-26、Swift 6.4）とLinux（ubuntu-24.04、Swift 6.4.3）の両方で`scripts/check-all.sh`が合格した。Linuxでは、macOS専用の設計書の型検査を除く。iOSとWindows版PowerPointでは、この版をまだ実行していない。
