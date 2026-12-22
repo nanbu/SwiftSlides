@@ -38,11 +38,12 @@ def add_bodies(source):
         raise SystemExit('unbalanced signature: ' + pending)
     return '\n'.join(out)
 
-def compile_source(source, modules):
+def compile_source(source, modules, sdk):
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / 'AuthoringAPI.swift'
         path.write_text(source, encoding='utf-8')
-        return subprocess.run(['xcrun', 'swiftc', '-typecheck', '-swift-version', '6', '-parse-as-library',
+        # Use the compiler that built the modules. `xcrun swiftc` can pick Xcode's older one.
+        return subprocess.run(['swiftc', '-sdk', sdk, '-typecheck', '-swift-version', '6', '-parse-as-library',
             '-package-name', 'SwiftSlides', '-module-name', 'AuthoringAPI', '-target', 'arm64-apple-macosx14.0',
             '-I', str(modules), '-I', str(ROOT / 'Sources/CSlideZlib'), '-I', str(ROOT / 'Sources/CSlideZlib/include'), str(path)], capture_output=True, text=True)
 
@@ -59,12 +60,13 @@ def main():
     if args.emit:
         Path(args.emit).write_text(source, encoding='utf-8')
     modules = subprocess.run(['swift', 'build', '--show-bin-path'], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
-    result = compile_source(source, modules)
+    sdk = subprocess.run(['xcrun', '--sdk', 'macosx', '--show-sdk-path'], capture_output=True, text=True, check=True).stdout.strip()
+    result = compile_source(source, modules, sdk)
     if result.returncode:
         print(result.stdout + result.stderr, file=sys.stderr)
         return 1
     # Negative control: an example that calls a missing API must fail.
-    broken = compile_source(source + '\nfunc negativeControl(_ s: inout Slide) { s.addNothing() }\n', modules)
+    broken = compile_source(source + '\nfunc negativeControl(_ s: inout Slide) { s.addNothing() }\n', modules, sdk)
     if broken.returncode == 0 or 'addNothing' not in broken.stderr:
         print('negative control was not detected', file=sys.stderr)
         return 1
