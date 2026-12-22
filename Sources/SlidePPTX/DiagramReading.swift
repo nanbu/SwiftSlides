@@ -10,12 +10,14 @@ extension PPTXReader {
             guard let id = node.rel(key) else { return nil }; return try partReference(id,rels:rels,part:part,expected:expected)
         }
         let data = try reference("dm","diagramData"), layout = try reference("lo","diagramLayout"), quickStyle = try reference("qs","diagramQuickStyle"), colors = try reference("cs","diagramColors")
+        var nodes: [SlideCore.Diagram.Node] = []
         var drawing: PartReference?, texts: [String] = [], dataXML: String?, projected: [Element] = [], frame: Rect?, childFrame: Rect?
         if let path = data?.path {
             guard path != part else { throw SlideError.corruptedPackage("循環したdiagram参照") }
             let root = try tree(path)
             guard diagramNamespaces.contains(root.namespace), root.name == "dataModel" else { throw SlideError.corruptedPackage("不正なdiagram data: \(path)") }
-            dataXML = root.xml; texts = root.descendants("t").map(\.text)
+            if collectsDetails { dataXML = root.xml }
+            nodes = try diagramNodes(root,part:path); texts = root.descendants("t").map(\.text)
             let dataRels = try relationships(from:path)
             let extensions = root.descendants("dataModelExt",ns:drawingNamespace)
             if extensions.count > 1 { warn(path,root,.unsupportedContent,"複数のdiagram drawing参照を解決できません",feature:"OBJ-001") }
@@ -42,6 +44,36 @@ extension PPTXReader {
             }
         }
         if drawing?.path == nil { warn(part,node,.unsupportedContent,"保存済みdiagram drawingがありません。データ文字を保持し、自動配置はしません",feature:"OBJ-001") }
-        return .init(data:data,layout:layout,quickStyle:quickStyle,colors:colors,drawing:drawing,drawingFrame:frame,drawingChildFrame:childFrame,elements:projected,dataTexts:texts,dataXML:dataXML)
+        var layoutName = ""
+        if let path = layout?.path {
+            let root = try tree(path)
+            layoutName = root.children.first { $0.name == "title" }?.attr("val").flatMap { $0.isEmpty ? nil : $0 } ?? root.attr("uniqueId") ?? ""
+        }
+        var result = Diagram(data:data,layout:layout,quickStyle:quickStyle,colors:colors,drawing:drawing,drawingFrame:frame,drawingChildFrame:childFrame,elements:projected,dataTexts:texts,dataXML:dataXML)
+        result.layoutName = layoutName; result.nodes = nodes; return result
+    }
+    /// 文書を根とする項目の木。接続の順番に並べ、循環は読み取りを拒否する。
+    private func diagramNodes(_ root: MarkupNode, part: String) throws -> [SlideCore.Diagram.Node] {
+        func children(_ list: String, _ name: String) -> [MarkupNode] { root.children.first { $0.name == list }?.children.filter { $0.name == name && diagramNamespaces.contains($0.namespace) } ?? [] }
+        var points: [String: MarkupNode] = [:], document: String?
+        for point in children("ptLst","pt") {
+            guard let id = point.attr("modelId"), points.updateValue(point,forKey:id) == nil else { throw SlideError.corruptedPackage("図解の項目IDが不正または重複しています: \(part)") }
+            if point.attr("type") == "doc" { document = id }
+        }
+        guard let document else { return [] }
+        var links: [String: [(Int, String)]] = [:]
+        for link in children("cxnLst","cxn") where ["parOf",nil].contains(link.attr("type")) {
+            if let source = link.attr("srcId"), let target = link.attr("destId") { links[source,default:[]].append((link.attr("srcOrd").flatMap(Int.init) ?? 0,target)) }
+        }
+        var visited: Set<String> = [document]
+        func node(_ id: String, depth: Int) throws -> SlideCore.Diagram.Node? {
+            try Task.checkCancellation()
+            guard depth < options.limits.maxXMLDepth, visited.insert(id).inserted else { throw SlideError.corruptedPackage("図解の項目が循環しています: \(part)") }
+            guard let point = points[id], ["node","asst",nil].contains(point.attr("type")) else { return nil }
+            let text = try point.children.first { $0.name == "t" && diagramNamespaces.contains($0.namespace) }.map { conversion.text(try self.text($0,rels:relationships(from:part),part:part)) } ?? .init()
+            return .init(id:id,text:text,children:try items(id,depth:depth + 1))
+        }
+        func items(_ id: String, depth: Int) throws -> [SlideCore.Diagram.Node] { try (links[id] ?? []).enumerated().sorted { ($0.element.0,$0.offset) < ($1.element.0,$1.offset) }.compactMap { try node($0.element.1,depth:depth) } }
+        return try items(document,depth:0)
     }
 }

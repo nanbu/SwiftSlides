@@ -42,7 +42,7 @@ private struct ContextCodec: PresentationCodec {
     #expect(try await result.presentation.write().data == original)
     let overview = try await Presentation.inspect(original)
     #expect(overview.slideCount == result.presentation.slides.count)
-    let image = try #require(result.presentation.slides[0].elements[5].image?.path)
+    let image = try #require(result.presentation.slides[0].elements[5].image?.asset.partPath)
     #expect(try await result.presentation.asset(at: image).starts(with: [137, 80, 78, 71]))
     result.presentation.metadata.title = "Async edit"
     let encoded = try await result.presentation.write()
@@ -194,12 +194,11 @@ private actor CancellationGate {
     #expect(summary.sourceFormat == .pptx && summary.hasOriginal)
     #expect(summary.originalBytes == original.count)
     #expect(summary.retainedPartCount == result.presentation.packageParts.count)
-    #expect(summary.opaqueElementCount == 1)
+    #expect(summary.opaqueElementCount == 0)
     #expect(summary.warningCounts[.unsupportedContent, default: 0] >= 1)
-    var group = Element(id: "new-group", kind: .group)
-    group.children = [Element(id: "nested", kind: .opaque)]
+    let group = Element(id: "new-group", content: .group(.init(children: [Element(id: "nested", content: .opaque(.init(kind: "future", summary: "")))], childFrame: .init(x: 0, y: 0, width: 1, height: 1))))
     result.presentation.slides[0].elements.append(group)
-    #expect(result.preservationSummary.opaqueElementCount == 2)
+    #expect(result.preservationSummary.opaqueElementCount == 1)
     #expect(Presentation().preservationSummary.originalBytes == 0)
     #expect(!Presentation().preservationSummary.hasOriginal)
 }

@@ -14,14 +14,17 @@ extension PPTXReader {
         warn(part, node, .uninterpretedFormatting, "間隔の値または単位が未解決です", feature: "TXT-009"); return nil
     }
     func paragraphStyle(_ pr: MarkupNode?, part: String) -> ParagraphStyle {
-        var ps = ParagraphStyle(alignment: pr?.attr("algn").flatMap(TextAlignment.init), level: pr?.attr("lvl").flatMap(Int.init), leftMargin: pr?.attr("marL").flatMap(Double.init).map { $0 / 12_700 }, indent: pr?.attr("indent").flatMap(Double.init).map { $0 / 12_700 }, lineSpacingValue: spacing(pr?.child("lnSpc"), part: part), spaceBeforeValue: spacing(pr?.child("spcBef"), part: part), spaceAfterValue: spacing(pr?.child("spcAft"), part: part))
-        if case .percentage(let v) = ps.lineSpacingValue { ps.lineSpacing = v }
-        if case .points(let v) = ps.spaceBeforeValue { ps.spaceBefore = v }
-        if case .points(let v) = ps.spaceAfterValue { ps.spaceAfter = v }
+        var ps = ParagraphStyle(alignment: pr?.attr("algn").flatMap(TextAlignment.init), level: pr?.attr("lvl").flatMap(Int.init), leftMargin: pr?.attr("marL").flatMap(Double.init).map { $0 / 12_700 }, indent: pr?.attr("indent").flatMap(Double.init).map { $0 / 12_700 }, lineSpacing: spacing(pr?.child("lnSpc"), part: part), spaceBefore: spacing(pr?.child("spcBef"), part: part), spaceAfter: spacing(pr?.child("spcAft"), part: part))
+        if let tabs = pr?.child("tabLst") {
+            ps.tabStops = tabs.named("tab").compactMap { tab in
+                guard let position = tab.attr("pos").flatMap(Double.init), position.isFinite, let alignment = ["l": TabStop.Alignment.left, "ctr": .center, "r": .right, "dec": .decimal][tab.attr("algn") ?? "l"] else { warn(part, tab, .uninterpretedFormatting, "タブの値を原本で保持します", feature: "TXT-012"); return nil }
+                return .init(position / 12_700, alignment: alignment)
+            }
+        }
         if pr?.child("buNone") != nil { ps.bullet = Bullet.none }
         else if let b = pr?.child("buChar")?.attr("char") { ps.bullet = .character(b) }
         else if let b = pr?.child("buAutoNum"), let type = b.attr("type") { ps.bullet = .numbered(type, start: b.attr("startAt").flatMap(Int.init) ?? 1) }
-        for c in pr?.children ?? [] where !["defRPr", "lnSpc", "spcBef", "spcAft", "buNone", "buChar", "buAutoNum"].contains(c.name) { warn(part, c, .uninterpretedFormatting) }
+        for c in pr?.children ?? [] where !["defRPr", "lnSpc", "spcBef", "spcAft", "buNone", "buChar", "buAutoNum", "tabLst"].contains(c.name) { warn(part, c, .uninterpretedFormatting) }
         if let pr { for key in pr.attributes.keys where !["algn", "lvl", "marL", "indent"].contains(key) { warnings.add(.uninterpretedFormatting, part: part, element: key, message: "段落属性を原本に保持します") } }
         return ps
     }
@@ -48,9 +51,9 @@ extension PPTXReader {
                 func n(_ key: String, _ divisor: Double) -> Double? { node.attr(key).flatMap(Double.init).map { $0 / divisor } }
                 direct?.append(.outerShadow(.init(blurRadius: n("blurRad",12_700), distance: n("dist",12_700), direction: n("dir",60_000), scaleX: percentage(node.attr("sx")), scaleY: percentage(node.attr("sy")), skewX: n("kx",60_000), skewY: n("ky",60_000), alignment: node.attr("algn"), rotatesWithShape: boolean(node.attr("rotWithShape")), color: color(node, part: part))))
             } else if let effect = drawingEffect(node, part: part) { direct?.append(.drawing(effect))
-            } else { direct?.append(.unsupported(name: node.name, xml: node.xml)); warn(part,node,.uninterpretedFormatting,"この効果の解釈・合成は未対応です",feature:"PNT-009") }
+            } else { direct?.append(.unsupported(name: node.name, xml: xml(node))); warn(part,node,.uninterpretedFormatting,"この効果の解釈・合成は未対応です",feature:"PNT-009") }
         }
-        if let dag { if let value = drawingEffect(dag, part: part) { direct = (direct ?? []) + [.drawing(value)] } else { direct = (direct ?? []) + [.unsupported(name: dag.name, xml: dag.xml)] } }
+        if let dag { if let value = drawingEffect(dag, part: part) { direct = (direct ?? []) + [.drawing(value)] } else { direct = (direct ?? []) + [.unsupported(name: dag.name, xml: xml(dag))] } }
         return .init(direct: direct, reference: reference)
     }
     func customGeometry(_ node: MarkupNode?, part: String) throws -> CustomGeometry? {
@@ -76,14 +79,14 @@ extension PPTXReader {
                 case "cubicBezTo" where points.count == 3: commands.append(.cubic(control1: points[0], control2: points[1], end: points[2]))
                 case "close": commands.append(.close)
                 case "arcTo":
-                    guard let w = command.attr("wR"), let h = command.attr("hR"), let start = command.attr("stAng"), let sweep = command.attr("swAng") else { commands.append(.unsupported(command.xml)); warn(part,command,.uninterpretedFormatting,"不正な円弧を保持します",feature:"GEO-004"); continue }
+                    guard let w = command.attr("wR"), let h = command.attr("hR"), let start = command.attr("stAng"), let sweep = command.attr("swAng") else { commands.append(.unsupported(command.name)); warn(part,command,.uninterpretedFormatting,"不正な円弧を保持します",feature:"GEO-004"); continue }
                     commands.append(.arc(widthRadius: w, heightRadius: h, startAngle: start, sweepAngle: sweep)); warn(part,command,.uninterpretedFormatting,"円弧の評価は未対応です",feature:"GEO-004")
-                default: commands.append(.unsupported(command.xml)); warn(part,command,.uninterpretedFormatting,"不正または未対応のパス命令を保持します",feature:"GEO-004")
+                default: commands.append(.unsupported(command.name)); warn(part,command,.uninterpretedFormatting,"不正または未対応のパス命令を保持します",feature:"GEO-004")
                 }
             }
             paths.append(.init(width: path.attr("w").flatMap(Double.init), height: path.attr("h").flatMap(Double.init), fillMode: path.attr("fill"), stroke: boolean(path.attr("stroke")), extrusionOK: boolean(path.attr("extrusionOk")), commands: commands))
         }
         for child in node.children where !["pathLst","gdLst","avLst"].contains(child.name) { warn(part,child,.uninterpretedFormatting,"追加geometry情報を原本で保持します",feature:"GEO-004") }
-        return .init(paths: paths, guides: gs, adjustments: adjustments, rawXML: node.xml)
+        return .init(paths: paths, guides: gs, adjustments: adjustments, rawXML: xml(node))
     }
 }

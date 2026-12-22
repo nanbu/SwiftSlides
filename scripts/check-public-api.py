@@ -19,39 +19,37 @@ var p = Presentation(slides: [slide])
 let count = try p.editSlide(id: "slide") { slide in
     try slide.editElement(id: id) { element in
         try element.editText { body in
-            body.paragraphs[0].runs[0].text = "after"
+            body.paragraphs[0].runs[0].content = .text("after")
             return body.paragraphs.count
         }
     }
 }
 precondition(count == 1 && p.plainText == "after")
-let spacing = ParagraphStyle(lineSpacingValue: .points(18)).overlaying(.init(lineSpacingValue: .percentage(0)))
-precondition(spacing.effectiveLineSpacing == .percentage(0))
-let field = TextField(id: "{11111111-1111-1111-1111-111111111111}", type: "slidenum", cachedText: "1")
+let spacing = ParagraphStyle(lineSpacing: .points(18)).overlaying(.init(lineSpacing: .percentage(0)))
+precondition(spacing.lineSpacing == .percentage(0))
+let field = TextField(.slideNumber, cachedText: "1")
 let context = TextFieldContext(slideNumber: 2, date: Date(timeIntervalSince1970: 0), localeIdentifier: "en_US_POSIX", timeZoneIdentifier: "UTC")
 precondition(TextFieldEvaluator.evaluate(field, context: context).text == "2")
-let alpha = Color.value(.init(base: .sRGB("FFFFFF"), transforms: [.init(name: "alpha", value: "50000")]))
-precondition(ColorResolver.resolve(alpha).color?.alpha == 0.5)
-var shape = Element(); shape.customGeometry = CustomGeometry(paths: [.init(commands: [.move(.init(x: "0", y: "0")), .close])])
-shape.spatialGeometry = nil
-shape.model3D = nil
-let appearance = TextAppearance(spacing: 2, script: "super", baselinePoints: 3)
-precondition(appearance.overlaying(.init(spacing: 0)).spacing == 0)
-cellAppearanceTypeCheck(appearance)
-shape.effects = ElementEffects(direct: [.outerShadow(.init(distance: 2))])
-let gradient = GradientFill(stops: [GradientStop(position: 0, color: .rgb("FF0000"))])
-shape.fill = .gradient(gradient)
-shape.image = Image(path: "fictional.png"); shape.image?.crop = ImageCrop(left: 0.2)
-shape.media = [MediaReference(kind: .audio, reference: PartReference(relationshipID: "audio"))]
-shape.nativeFeatures = [NativeFeatureDescriptor(part: "fictional.xml", name: "extra", namespace: "urn:fictional", xml: "<extra/>")]
-var cell = TableCell("display"); cell.value = TableCellValue(type: "float", lexicalValue: "12.50")
-cell.borders = [TableCellBorder(edge: .right, isExplicitlyNone: true)]; cell.formula = "of:=1+1"
-precondition(cell.value?.number == 12.5)
-var described = Slide(); described.transition = SlideTransition(advanceAfterMilliseconds: 0)
-described.timing = SlideTiming(root: TimingNode(name: "timing", namespace: "urn:fictional"))
-described.comments = [SlideComment(text: "Fictional comment", part: "comment.xml")]
-precondition(described.transition?.advanceAfterMilliseconds == 0)
-func cellAppearanceTypeCheck(_ a: TextAppearance) { var style = TextStyle(); style.appearance = a }
+precondition(ColorResolver.resolve(.white.opacity(0.5)).color?.alpha == 0.5)
+var outline = ShapePath(size: Size(width: 10, height: 10)); outline.move(to: Point(x: 0, y: 0)); outline.close()
+var shape = Element(content: .shape(Shape(ShapeGeometry(outline))), frame: Rect(x: 0, y: 0, width: 10, height: 10))
+shape.fill = .gradient(GradientFill(from: .rgb("FF0000"), to: .theme(.accent1).lightened(by: 0.4)))
+shape.effects = Effects.none
+do { try shape.editTable { _ in }; fatalError("a shape is not a table") } catch SlideError.contentMismatch(expected: "table", actual: _) {}
+var strong = TextStyle(bold: true, underline: true); strong.spacing = 2; strong.baselineOffset = 0.3
+var spaced = TextStyle(); spaced.spacing = 0
+precondition(strong.overlaying(spaced).spacing == 0 && strong.underline == .single)
+var styled = TextBody("alpha beta"); try styled.setStyle(in: styled.ranges(of: "beta")[0]) { $0.color = .rgb("C00000") }
+precondition(styled.paragraphs[0].runs.map(\\.text) == ["alpha ", "beta"])
+var cell = TableCell("display", borders: CellBorders(right: Stroke.none)); cell.value = TableCellValue(type: "float", lexicalValue: "12.50"); cell.formula = "of:=1+1"
+precondition(cell.value?.number == 12.5 && cell.borders.right == Stroke.none && cell.borders.left == nil)
+var merged = Table(columnWidths: [10, 10], rowHeights: [10], rows: [[cell, TableCell()]]); try merged.merge(TableRange(rows: 0..<1, columns: 0..<2))
+precondition(merged.merges.count == 1)
+let policies: [LossPolicy] = [.reject, .report, .allow(["TXT-003"])]
+precondition(WriteOptions().losses == policies[0])
+func nativeValues(_ p: Presentation, slide: String, element: String) throws -> (NativeDetails.Element?, SourceXMLNode?) {
+    (try p.nativeDetails(ofElement: element, onSlide: slide), try p.sourceXML(ofElement: element, onSlide: slide))
+}
 func workbookAPI(_ data: Data) throws -> WorkbookRangeResolution { try WorkbookDataReader.readXLSX(data).resolve("Sheet1!A1:A2") }
 let guide = try GeometryEvaluator.evaluate(CustomGeometry(guides:[.init(name:"half",formula:"val wd2")]),width:100,height:50)
 precondition(guide.guides["half"] == 50)
@@ -87,9 +85,9 @@ precondition(read.presentation.metadata.title == "committed")
 let xml = try read.presentation.readSourceXML(at: "ppt/slides/slide1.xml")
 let prefix = xml.root.qualifiedName.contains(":") ? String(xml.root.qualifiedName.split(separator: ":")[0]) : ""
 precondition(xml.root.namespaceBindings[prefix] == xml.root.namespace)
-let layout = try read.presentation.readLayout(at: read.presentation.slides[0].layoutPath!)
-let master = try read.presentation.readMaster(at: layout.layout.masterPath!)
-precondition(master.master.themePath != nil)
+let master = read.presentation.masters[0]
+precondition(master.layouts.contains { $0.id == read.presentation.slides[0].layoutID })
+precondition(try read.presentation.nativeDetails(ofMaster: master.id)!.themePath != nil)
 precondition(try read.presentation.slideNumber(for: read.presentation.slides[0].id) == 1)
 precondition(try codecs.inspect(result.data, format: .pptx).slideCount == 1)
 let reader = try codecs.slideReader(result.data, format: .pptx)
@@ -124,7 +122,8 @@ do { _ = try codecs.transaction(&p) { $0.metadata.title = "refuse" }; fatalError
 catch SlideError.unsafeEdit(_) {}
 precondition(p.metadata == metadata)
 let semantic = try codecs.read(contentsOf: URL(fileURLWithPath: CommandLine.arguments[5])).presentation
-let geometry = semantic.slides[0].elements.first { $0.id == "enhanced" }!.enhancedGeometry!
+let details = try semantic.nativeDetails(ofSlide: semantic.slides[0].id)!
+let geometry = details.element(id: "enhanced")!.enhancedGeometry!
 precondition(geometry.path!.count == 16 && geometry.path![1].arguments == [GeometryOperand.modifier(0), .formula("edge")])
 precondition(geometry.mirrorHorizontal == false && geometry.viewBox!.x == -10)
 let rebuilt = EnhancedGeometry(shapeType: geometry.shapeType, viewBox: geometry.viewBox, modifiers: geometry.modifiers,
@@ -133,10 +132,10 @@ let rebuilt = EnhancedGeometry(shapeType: geometry.shapeType, viewBox: geometry.
 precondition(rebuilt == geometry)
 let evaluated = try GeometryEvaluator.evaluate(geometry)
 precondition(evaluated.guides["edge"] == 50 && evaluated.handles[0].values["handle-position-x"] == 25)
-let math = semantic.slides[0].elements.first { $0.id == "package-math" }!.equation!
-precondition(math.dialect == Equation.Dialect.mathML && math.root.kind == EquationNode.Kind.math)
+let math = details.element(id: "package-math")!.equation!
+precondition(math.dialect == NativeDetails.Equation.Dialect.mathML && math.root.kind == NativeDetails.EquationNode.Kind.math)
 precondition(!math.lexicalText.contains("NOT DISPLAYED"))
-let snapshot = try JSONDecoder().decode(Equation.self, from: JSONEncoder().encode(math))
+let snapshot = try JSONDecoder().decode(NativeDetails.Equation.self, from: JSONEncoder().encode(math))
 precondition(snapshot == math)
 let selected = try codecs.slideReader(contentsOf: URL(fileURLWithPath: CommandLine.arguments[5]))
 precondition(try selected.slide(id: "semantic-page").slide == semantic.slides[0])
@@ -183,7 +182,8 @@ if inventory.objects.contains(where: { $0.type == 6000 }) {
 }
 if inventory.objects.contains(where: { $0.type == 5021 }) {
     let charts=read.presentation.slides.flatMap { $0.elements }.compactMap { $0.chart }
-    precondition(!charts.isEmpty && charts[0].groups[0].series[0].values?.points[0].number == 12.5)
+    let native=try read.presentation.slides.compactMap { try read.presentation.nativeDetails(ofSlide:$0.id) }.flatMap(\\.elements).compactMap(\\.chart)
+    precondition(!charts.isEmpty && native[0].groups[0].series[0].values?.points[0].number == 12.5)
 }
 precondition(try set.slideReader(bytes).slideDescriptors.count == read.presentation.slides.count)
 '''
@@ -204,13 +204,16 @@ func asyncPasswordAPIs(_ bytes:Data,_ url:URL) async throws {
 MATH3D = '''
 let mathBytes = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[4]))
 let mathDeck = try CodecSet([.pptx]).read(mathBytes).presentation
-let mathShape = mathDeck.slides[0].elements.first { $0.name == "Fictional equation and 3D" }!
-let equation: Equation = mathShape.text!.paragraphs[0].runs[1].equation!
-precondition(equation.root.kind == EquationNode.Kind.paragraph && equation.lexicalText == "a+bcx21234")
-let scene: Scene3D = mathShape.scene3D!
-let shape: Shape3D = mathShape.shape3D!
-precondition(scene.cameraRotation == Rotation3D(latitude:10,longitude:20,revolution:0))
-precondition(shape.topBevel == Bevel3D(width:1,height:2,preset:"circle"))
+let modelShape = mathDeck.slides[0].elements.first { $0.name == "Fictional equation and 3D" }!
+precondition(modelShape.text!.paragraphs[0].runs[1].equation!.lexicalText == "a+bcx21234")
+precondition(modelShape.shape3D!.topBevel == Bevel(.circle, width: 1, height: 2))
+let mathShape = try mathDeck.nativeDetails(ofElement: modelShape.id, onSlide: mathDeck.slides[0].id)!
+let equation: NativeDetails.Equation = mathShape.text!.paragraphs[0].runs[1].equation!
+precondition(equation.root.kind == NativeDetails.EquationNode.Kind.paragraph && equation.lexicalText == "a+bcx21234")
+let scene: NativeDetails.Scene3D = mathShape.scene3D!
+let shape: NativeDetails.Shape3D = mathShape.shape3D!
+precondition(scene.cameraRotation == NativeDetails.Rotation3D(latitude:10,longitude:20,revolution:0))
+precondition(shape.topBevel == NativeDetails.Bevel3D(width:1,height:2,preset:"circle"))
 precondition(try CodecSet([.pptx]).write(mathDeck).data == mathBytes)
 '''
 
@@ -244,7 +247,7 @@ def client_source(products, body):
             + body.replace('precondition(', 'require('))
 
 NEGATIVE = [
-    ('removed data alias', '_ = try Presentation().data()'),
+    ('removed data alias', '_ = try Presentation().data(as: .pptx)'),
     ('removed encoded alias', '_ = try Presentation().encoded()'),
     ('removed save alias', 'let p = Presentation(); _ = try p.save(to: URL(fileURLWithPath: "x.pptx"), using: p.planWrite())'),
     ('WriteResult.data setter', 'var r = WriteResult(data: Data()); r.data = Data()'),
@@ -259,7 +262,11 @@ NEGATIVE = [
     ('SavePlan.codecIdentity', '_ = try Presentation().planWrite().codecIdentity'),
     ('Presentation.storage', '_ = Presentation().storage'),
     ('Presentation.slideClones', '_ = Presentation().slideClones'),
-    ('Element.rawXML setter', 'var e = Element(); e.rawXML = "injected"'),
+    ('Element.text setter', 'var s = Slide(); s.addText("x", frame: .init(x: 0, y: 0, width: 1, height: 1)); s.elements[0].text = nil'),
+    ('removed strict option', '_ = WriteOptions(strict: true)'),
+    ('removed Element kind', 'let k = Slide().elements[0].kind; _ = k'),
+    ('Slide.layoutID setter', 'var s = Slide(); s.layoutID = "ppt/slideLayouts/slideLayout1.xml"'),
+    ('Table.merges setter', 'var t = Table(columnWidths: [], rowHeights: [], rows: []); t.merges = []'),
     ('SavePlan.canSave setter', 'var plan = try Presentation().planWrite(); plan.canSave = true'),
     ('PackageArchive', '_ = PackageArchive.self'),
     ('MarkupNode', '_ = MarkupNode.self'),
@@ -319,7 +326,7 @@ let package = Package(name: "APIClient", platforms: [.macOS(.v14)],
         probe = directory / 'Probe.swift'
         for name, code in NEGATIVE:
             probe.write_text('import Foundation\nimport SwiftSlides\n' + code + '\n')
-            run(command + [str(probe)], success=False, needles=('inaccessible', 'cannot find', 'get-only', "'let' constant", 'has no member'))
+            run(command + [str(probe)], success=False, needles=('inaccessible', 'cannot find', 'get-only', "'let' constant", 'has no member', 'incorrect argument label', 'extra argument', 'setter'))
             print('PASS: hidden or read-only ' + name, flush=True)
 
         for asynchronous in (False, True):

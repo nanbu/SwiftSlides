@@ -23,7 +23,7 @@ case "noop":
     let p = try Presentation(contentsOf:url), d = try p.write().data; let original = try Data(contentsOf:url); precondition(d == original); bytes = d.count
 case "edit":
     var p = try Presentation(contentsOf:url); p.slides[0].elements[0].frame?.x += 1
-    let d = try p.write(options:.init(strict:true)).data; bytes = d.count
+    let d = try p.write().data; bytes = d.count
     let reread = try Presentation(data:d); precondition(reread.slides[0].elements[0].frame?.x == 21)
 default: fatalError("unknown operation")
 }

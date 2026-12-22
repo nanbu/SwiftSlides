@@ -7,7 +7,7 @@ private let advancedFixtures = ["advanced-reading.pptx", "advanced-reading-stric
 
 @Test(arguments: advancedFixtures)
 func advancedFillsCropAndCellBorders(_ name: String) throws {
-    let p = try Presentation(data:fixture(name)), slide = p.slides[0]
+    let p = try Presentation(data:fixture(name)), slide = p.native.slides[0]
     let e = try #require(slide.elements.first { $0.name == "Gradient" })
     guard case .gradient(let gradient) = e.fill else { Issue.record("gradient missing"); return }
     #expect(gradient.stops.map(\.position) == [0,0.75,1])
@@ -25,14 +25,15 @@ func advancedFillsCropAndCellBorders(_ name: String) throws {
     let cell = try #require(slide.elements.first { $0.table != nil }?.table?.rows[0][0])
     #expect(cell.borders?.map(\.edge) == [.left,.right,.top,.bottom,.topLeftToBottomRight])
     #expect(cell.borders?.first { $0.edge == .right }?.stroke?.width == 2)
-    #expect(cell.borders?.first { $0.edge == .top }?.isExplicitlyNone == true)
-    #expect(cell.borders?.first { $0.edge == .top }?.stroke == nil)
+    let noBorder = try #require(cell.borders?.first { $0.edge == .top })
+    #expect(noBorder.isExplicitlyNone && noBorder.stroke == nil)
+    #expect(p.slides[0].elements.compactMap(\.table).first?.rows[0][0].borders.top == Stroke.none)
     #expect(try p.write().data == fixture(name))
 }
 
 @Test(arguments: advancedFixtures)
 func transitionsTimingMediaAndComments(_ name: String) throws {
-    let p = try Presentation(data:fixture(name)), slide = p.slides[0]
+    let p = try Presentation(data:fixture(name)), slide = p.native.slides[0]
     let transition = try #require(slide.transition)
     #expect(transition.effect == "push" && transition.speed == "slow")
     #expect(transition.advancesOnClick == false && transition.advanceAfterMilliseconds == 1500 && transition.durationMilliseconds == 750)
@@ -52,7 +53,7 @@ func transitionsTimingMediaAndComments(_ name: String) throws {
     #expect(comment.x == 100 && comment.y == 50)
     #expect(slide.nativeFeatures?.contains { $0.part == "ppt/comments/advanced.xml" } == true)
     let reader = try SlideReader(data:fixture(name))
-    #expect(try reader.slide(id:reader.slideDescriptors[0].id).slide == slide)
+    #expect(try reader.slide(id:reader.slideDescriptors[0].id).slide == p.slides[0])
     #expect(p.readDiagnostics.contains { $0.feature == "ANI-005" && $0.location.slideID == slide.id })
 }
 
@@ -60,24 +61,36 @@ func transitionsTimingMediaAndComments(_ name: String) throws {
 func advancedProjectionPreservesUnrelatedEditsAndRefusesMutations(_ name: String) throws {
     let source = try fixture(name), p = try Presentation(data:source)
     var moved = p; moved.slides[0].elements[0].frame?.x = 72
-    let reread = try Presentation(data:moved.write(options:.init(strict:true)).data)
-    #expect(reread.slides[0].transition == p.slides[0].transition && reread.slides[0].timing == p.slides[0].timing)
-    #expect(reread.slides[0].comments == p.slides[0].comments)
+    let result = try moved.write(), reread = try Presentation(data:result.data)
+    #expect(result.warnings.isEmpty)
+    #expect(reread.native.slides[0].transition == p.native.slides[0].transition && reread.native.slides[0].timing == p.native.slides[0].timing)
+    #expect(reread.native.slides[0].comments == p.native.slides[0].comments)
     #expect(reread.slides[0].elements.first { $0.name == "Gradient" }?.fill == p.slides[0].elements.first { $0.name == "Gradient" }?.fill)
-    let mutations: [(inout Presentation) -> Void] = [
-        { $0.slides[0].transition?.advancesOnClick = true },
-        { $0.slides[0].timing?.targetElementIDs = [] },
-        { $0.slides[0].comments?[0].text = "changed" },
-        { let i = $0.slides[0].elements.firstIndex { $0.name == "Gradient" }!; $0.slides[0].elements[i].fill = .solid(.white) },
-        { let i = $0.slides[0].elements.firstIndex { $0.name == "Pattern" }!; $0.slides[0].elements[i].fill = nil },
-        { let i = $0.slides[0].elements.firstIndex { $0.name == "Picture fill" }!; $0.slides[0].elements[i].fill = nil },
-        { let i = $0.slides[0].elements.firstIndex { $0.kind == .image }!; $0.slides[0].elements[i].image?.crop?.left = 0 },
-        { let i = $0.slides[0].elements.firstIndex { $0.name == "Audio poster" }!; $0.slides[0].elements[i].media = nil },
-        { $0.slides[0].nativeFeatures = nil }
+    func index(_ name: String) throws -> Int { try #require(p.slides[0].elements.firstIndex { $0.name == name }) }
+    let gradient = try index("Gradient"), pattern = try index("Pattern"), picture = try index("Picture fill"), poster = try index("Audio poster")
+    let image = try #require(p.slides[0].elements.firstIndex { if case .image = $0.content { true } else { false } })
+    // 段階2以降で保存する項目は、値だけ変えて黙って捨てることをしない。
+    let mutations: [(inout Presentation) throws -> Void] = [
+        { $0.slides[0].transition?.advancesOnClick = false; $0.slides[0].transition?.duration = .seconds(9) },
+        { $0.slides[0].transition = nil },
+        { $0.slides[0].comments[0].text = .init("changed") },
+        { $0.slides[0].comments = [] },
+        { try $0.slides[0].elements[image].editImage { $0.crop.left = 0 } },
+        { try $0.slides[0].elements[poster].editMedia { $0.playback.volume = 0.25 } },
+        { $0.slides[0].elements[gradient].fill = .pattern(.init(.percent50, foreground: .white, background: .black)) }
     ]
-    for mutate in mutations { var candidate = p; mutate(&candidate); #expect(throws:SlideError.self) { try candidate.write().data } }
-    let shape = try #require(p.slides[0].elements.first { $0.name == "Gradient" })
-    #expect(throws:SlideError.self) { try Presentation(slides:[Slide(elements:[shape])]).write().data }
+    for (number, mutate) in mutations.enumerated() {
+        var candidate = p; try mutate(&candidate)
+        guard candidate.slides != p.slides else { Issue.record("変更\(number)がモデルに反映されていません"); continue }
+        #expect(throws:SlideError.self, "変更\(number)") { try candidate.write().data }
+    }
+    // 単色・塗りなし・継承への置き換えは保存できる。
+    for (i, fill) in [(gradient, Fill.solid(.white)), (pattern, nil), (picture, Fill.none)] {
+        var candidate = p; candidate.slides[0].elements[i].fill = fill
+        let saved = try Presentation(data: candidate.write().data)
+        #expect(saved.slides[0].elements[i].fill == fill)
+    }
+    #expect(throws:SlideError.self) { try Presentation(slides:[Slide(elements:[p.slides[0].elements[gradient]])]).write().data }
 }
 
 @Test func tableTextPatchKeepsDistinctBordersAndAdditionalXML() throws {
@@ -89,21 +102,23 @@ func advancedProjectionPreservesUnrelatedEditsAndRefusesMutations(_ name: String
     }
     var p = try Presentation(data:data)
     let i = try #require(p.slides[0].elements.firstIndex { $0.table != nil })
-    let before = p.slides[0].elements[i].table!.rows[0][0].borders
-    p.slides[0].elements[i].table?.rows[0][0].text = .init("Changed fictional cell")
-    let result = try p.write(), q = try Presentation(data:result.data)
-    #expect(q.slides[0].elements[i].table?.rows[0][0].borders == before)
+    let before = p.native.slides[0].elements[i].table!.rows[0][0].borders
+    try p.slides[0].elements[i].editTable { $0.rows[0][0].text = .init("Changed fictional cell") }
+    let q = try Presentation(data:p.write().data)
+    #expect(q.native.slides[0].elements[i].table?.rows[0][0].borders == before)
     #expect(q.slides[0].elements[i].table?.rows[0][0].text.plainText == "Changed fictional cell")
-    #expect(q.slides[0].transition == p.slides[0].transition)
-    let sourcePart = try #require(parts(result.data)["ppt/slides/slide1.xml"])
-    let extra = try #require(MarkupNode.parse(sourcePart,part:"slide1.xml",limits:.init()).descendants("cellExtra",ns:"urn:fictional:cell").first)
-    #expect(extra.text == "Fictional extension" && extra.attr("flag") == "keep")
-    p.slides[0].elements[i].table?.rows[0][0].borders = nil
-    #expect(throws:SlideError.self) { try p.write().data }
-    for field in ["value","formula"] {
+    #expect(q.native.slides[0].transition == p.native.slides[0].transition)
+    func extra(_ data: Data) throws -> MarkupNode? { try MarkupNode.parse(#require(parts(data)["ppt/slides/slide1.xml"]),part:"slide1.xml",limits:.init()).descendants("cellExtra",ns:"urn:fictional:cell").first }
+    #expect(try extra(q.write().data)?.text == "Fictional extension")
+    // 罫線は一辺だけを変えられ、ほかの辺とセルの未対応の属性は残る。
+    try p.slides[0].elements[i].editTable { $0.rows[0][0].borders.left = .init(fill:.solid(.blue),width:3) }
+    let bordered = try p.write().data, r = try Presentation(data:bordered)
+    #expect(r.slides[0].elements[i].table?.rows[0][0].borders == p.slides[0].elements[i].table?.rows[0][0].borders)
+    #expect(r.native.slides[0].elements[i].table?.rows[0][0].borders?.filter { $0.edge != .left } == before?.filter { $0.edge != .left })
+    #expect(try extra(bordered)?.attr("flag") == "keep")
+    for number in 0..<2 {
         var candidate = q
-        if field == "value" { candidate.slides[0].elements[i].table?.rows[0][0].value = .init(type:"float",lexicalValue:"42") }
-        else { candidate.slides[0].elements[i].table?.rows[0][0].formula = "of:=1+1" }
+        try candidate.slides[0].elements[i].editTable { if number == 0 { $0.rows[0][0].value = .init(type:"float",lexicalValue:"42") } else { $0.rows[0][0].formula = "of:=1+1" } }
         #expect(throws:SlideError.self) { try candidate.write().data }
     }
 }
@@ -145,7 +160,7 @@ func advancedProjectionPreservesUnrelatedEditsAndRefusesMutations(_ name: String
         rel.set("Target","https://example.com/fictional.png"); rel.set("TargetMode","External"); parts[path] = Data(root.xml.utf8)
     }
     let p = try Presentation(data:data)
-    guard case .picture(let picture) = p.slides[0].elements.first(where: { $0.name == "Picture fill" })?.fill else { Issue.record("missing fill"); return }
+    guard case .picture(let picture) = p.native.slides[0].elements.first(where: { $0.name == "Picture fill" })?.fill else { Issue.record("missing fill"); return }
     #expect(picture.image?.path == nil && picture.image?.externalTarget == "https://example.com/fictional.png")
     #expect(try p.write().data == data)
 }
@@ -156,7 +171,7 @@ func advancedProjectionPreservesUnrelatedEditsAndRefusesMutations(_ name: String
         let cells = "<table:table-cell office:value-type=\"float\" office:value=\"12.50\" table:formula=\"of:=SUM([.A1:.A2])\"><text:p>Rounded display</text:p></table:table-cell><table:table-cell office:value-type=\"boolean\" office:boolean-value=\"false\"><text:p>No</text:p></table:table-cell>"
         parts[path] = Data(String(decoding:parts[path]!,as:UTF8.self).replacingOccurrences(of:"<table:table-cell><text:p>A</text:p></table:table-cell><table:table-cell><text:p>B</text:p></table:table-cell>",with:cells).utf8)
     }
-    let p = try Presentation(data:data), row = try #require(p.slides[0].elements.first { $0.table != nil }?.table?.rows[0])
+    let p = try Presentation(data:data), row = try #require(p.native.slides[0].elements.first { $0.table != nil }?.table?.rows[0])
     #expect(row[0].value?.lexicalValue == "12.50" && row[0].value?.number == 12.5)
     #expect(row[0].formula == "of:=SUM([.A1:.A2])" && row[0].text.plainText == "Rounded display")
     #expect(row[1].value?.boolean == false && row[1].text.plainText == "No")
@@ -180,7 +195,7 @@ func advancedProjectionPreservesUnrelatedEditsAndRefusesMutations(_ name: String
         root.content.append(.node(try MarkupNode.parse(Data("<u:timing xmlns:u=\"urn:fictional:extension\"><u:spTgt spid=\"999\"/></u:timing>".utf8),part:path,limits:.init())))
         parts[path] = Data(root.xml.utf8)
     }
-    let p = try Presentation(data:data), slide = p.slides[0]
+    let p = try Presentation(data:data), slide = p.native.slides[0]
     guard case .gradient(let gradient) = slide.elements.first(where: { $0.name == "Gradient" })?.fill,
           case .picture(let picture) = slide.elements.first(where: { $0.name == "Picture fill" })?.fill else { Issue.record("missing fill"); return }
     #expect(gradient.stops.isEmpty && gradient.angle == nil && gradient.path == "circle" && gradient.rawXML.contains("fillToRect"))
@@ -205,7 +220,7 @@ func advancedProjectionPreservesUnrelatedEditsAndRefusesMutations(_ name: String
         parts[slide] = Data(String(decoding:parts[slide]!,as:UTF8.self).replacingOccurrences(of:"audioFile",with:"videoFile").utf8)
         parts["ppt/comments/advanced.xml"] = Data("<m:cmLst xmlns:m=\"http://schemas.microsoft.com/office/powerpoint/2018/8/main\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:cm id=\"fictional\" authorId=\"reviewer\"><m:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Fictional modern comment</a:t></a:r></a:p></m:txBody></m:cm></m:cmLst>".utf8)
     }
-    let p = try Presentation(data:data), slide = p.slides[0]
+    let p = try Presentation(data:data), slide = p.native.slides[0]
     #expect(slide.comments == nil)
     #expect(slide.nativeFeatures?.contains { $0.part == "ppt/comments/advanced.xml" && $0.xml.contains("Fictional modern comment") } == true)
     let video = try #require(slide.elements.first { $0.name == "Audio poster" }?.media?.first)
@@ -216,7 +231,7 @@ func advancedProjectionPreservesUnrelatedEditsAndRefusesMutations(_ name: String
 }
 
 @Test func libreOfficeAdvancedOutputReadsProducerValues() throws {
-    let data = try fixture("libreoffice-advanced.pptx"), p = try Presentation(data:data), slide = p.slides[0]
+    let data = try fixture("libreoffice-advanced.pptx"), p = try Presentation(data:data), slide = p.native.slides[0]
     #expect(p.slides.count == 2 && slide.transition?.effect == "push")
     let gradientElement = try #require(slide.elements.first { $0.name == "Gradient" })
     guard case .gradient(let gradient) = gradientElement.fill else { Issue.record("producer gradient missing"); return }
@@ -229,11 +244,9 @@ func advancedProjectionPreservesUnrelatedEditsAndRefusesMutations(_ name: String
     #expect(try p.write().data == data)
 }
 
-@Test func advancedModelPropertiesDecodeWhenAbsentInExistingJSON() throws {
-    let source = Slide(id:"old",elements:[Element(id:"element",image:Image(path:"fictional.png"),table:Table(columnWidths:[10],rowHeights:[10],rows:[[TableCell("A")]]))])
+@Test func modelJSONRoundTripsWithoutSourceDetails() throws {
+    let source = Slide(id:"slide",elements:[.init(id:"image",content:.image(.init(asset:.init(data:Data([1]),contentType:"image/png")))),.init(id:"table",content:.table(.init(columnWidths:[10],rowHeights:[10],rows:[[TableCell("A")]])))])
     let encoded = try JSONEncoder().encode(source)
     #expect(!String(decoding:encoded,as:UTF8.self).contains("nativeFeatures"))
-    let decoded = try JSONDecoder().decode(Slide.self,from:encoded)
-    #expect(decoded == source && decoded.transition == nil && decoded.elements[0].image?.crop == nil)
-    #expect(decoded.elements[0].table?.rows[0][0].value == nil)
+    #expect(try JSONDecoder().decode(Slide.self,from:encoded) == source)
 }

@@ -28,11 +28,12 @@ run python3 scripts/check-public-content.py --history
 if python3 -c 'import pptx' 2>/dev/null; then
     run python3 scripts/verify-interop.py
     run python3 scripts/verify-clone-interop.py
+    run python3 scripts/verify-authoring-interop.py
 elif [[ -n "${CI:-}" ]]; then
     echo 'python-pptx is required in CI (pip install python-pptx==1.0.2)' >&2
     exit 1
 else
-    echo '==> SKIPPED verify-interop.py and verify-clone-interop.py: python-pptx is not installed (pip install python-pptx==1.0.2)'
+    echo '==> SKIPPED verify-interop.py, verify-clone-interop.py and verify-authoring-interop.py: python-pptx is not installed (pip install python-pptx==1.0.2)'
 fi
 run python3 scripts/verify-odp.py
 run python3 scripts/probe-keynote.py --self-test

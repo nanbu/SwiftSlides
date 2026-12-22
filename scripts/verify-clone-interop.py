@@ -21,7 +21,7 @@ let source = try Presentation(contentsOf: input)
 var duplicate = source
 try duplicate.duplicateSlide(id: source.slides[0].id, at: 1)
 try duplicate.duplicateSlide(id: source.slides[1].id)
-let plan = try duplicate.planWrite(options: .init(strict: true))
+let plan = try duplicate.planWrite()
 precondition(plan.canSave && plan.profile == .ooxmlTransitional)
 let savedDuplicate = try duplicate.write(to: output.appendingPathComponent("duplicate.pptx"), using: plan)
 precondition(savedDuplicate.warnings.isEmpty)

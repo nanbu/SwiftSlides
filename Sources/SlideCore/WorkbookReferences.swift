@@ -27,7 +27,7 @@ struct WorkbookReferenceResolver {
         guard maxCells > 0, maxDepth > 0 else { throw SlideError.invalidModel("workbook参照予算") }
         var budget = maxCells
         let ranges = try expression(formula, sheet: sheet, seen: [], depth: 0, budget: &budget)
-        var points: [ChartPoint] = [], count = 0
+        var points: [NativeDetails.ChartPoint] = [], count = 0
         for range in ranges {
             guard let source = book.sheets.first(where: { $0.name.caseInsensitiveCompare(range.sheet) == .orderedSame }) else { throw SlideError.missingPart(range.sheet) }
             let width = range.lastColumn - range.firstColumn + 1, height = range.lastRow - range.firstRow + 1

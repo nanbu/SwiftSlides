@@ -76,7 +76,7 @@ extension KeynoteSource {
             }
             if let f=try child(object.fields,12) {
                 let align=try Self.optionalInteger(f,1).flatMap { [UInt64(0):TextAlignment.left,1:.right,2:.center,3:.justified][$0] }
-                paragraph=try paragraph.overlaying(.init(alignment:align,leftMargin:number(f,11),indent:number(f,7),spaceBefore:number(f,21),spaceAfter:number(f,20)))
+                paragraph=try paragraph.overlaying(.init(alignment:align,leftMargin:number(f,11),indent:number(f,7),spaceBefore:number(f,21).map(TextSpacing.points),spaceAfter:number(f,20).map(TextSpacing.points)))
             }
         }
         return (text,paragraph)

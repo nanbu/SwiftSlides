@@ -11,7 +11,7 @@ extension PPTXReader {
         guard let node = graphic?.children.first(where:{ chartNamespaces.contains($0.namespace) && $0.name == "chart" }) else { return nil }
         guard let rid = node.rel("id") else { throw SlideError.invalidRelationship(part:part,detail:"chartのrelationshipがありません") }
         let reference = try partReference(rid,rels:rels,part:part,expected:"chart")
-        guard let path = reference.path else { warn(part,node,.unsupportedContent,"外部chartを取得しません",feature:"CHT-001"); return .init(part:reference,groups:[],axes:[],title:nil,legendPosition:nil,externalData:nil,rawXML:node.xml) }
+        guard let path = reference.path else { warn(part,node,.unsupportedContent,"外部chartを取得しません",feature:"CHT-001"); return .init(part:reference,groups:[],axes:[],title:nil,legendPosition:nil,externalData:nil,rawXML:xml(node)) }
         let root = try tree(path)
         guard chartNamespaces.contains(root.namespace), root.name == "chartSpace" else { throw SlideError.corruptedPackage("不正なchart: \(path)") }
         let ns = root.namespace
@@ -26,7 +26,7 @@ extension PPTXReader {
                 warn(path,container,.unsupportedContent,"chartのキャッシュが欠落または未対応です",feature:"CHT-004")
                 guard let ref else { return nil }
                 let source: ChartData.Source = ref.name == "numRef" ? .numberReference : ref.name == "multiLvlStrRef" ? .multiLevelStringReference : .stringReference
-                return .init(source:source,formula:child(ref,"f")?.text,pointCount:nil,formatCode:nil,points:[],rawXML:container.xml)
+                return .init(source:source,formula:child(ref,"f")?.text,pointCount:nil,formatCode:nil,points:[],rawXML:xml(container))
             }
             func points(_ node: MarkupNode) throws -> [ChartPoint] {
                 var points: [ChartPoint] = [], indices = Set<Int>()
@@ -39,7 +39,7 @@ extension PPTXReader {
                 return points
             }
             let values = try points(cache)
-            var result = ChartData(source:source,formula:child(ref,"f")?.text,pointCount:val(cache,"ptCount").flatMap(Int.init),formatCode:child(cache,"formatCode")?.text,points:values,rawXML:container.xml)
+            var result = ChartData(source:source,formula:child(ref,"f")?.text,pointCount:val(cache,"ptCount").flatMap(Int.init),formatCode:child(cache,"formatCode")?.text,points:values,rawXML:xml(container))
             if source == .multiLevelStringCache { result.levels = try cache.children.filter { $0.namespace == ns && $0.name == "lvl" }.map(points) }
             if let raw = val(cache,"ptCount") {
                 guard let count = Int(raw), count >= 0 else { throw SlideError.corruptedPackage("chart pointCount不正") }
@@ -48,6 +48,17 @@ extension PPTXReader {
             return result
         }
         let chartNode = child(root,"chart"), plot = child(chartNode,"plotArea")
+        func flag(_ node: MarkupNode?, _ name: String) -> Bool? { child(node,name).map { boolean($0.attr("val")) ?? true } }
+        func gridlines(_ axis: MarkupNode, _ name: String) throws -> Stroke? {
+            try child(axis,name).map { try stroke(child($0,"spPr")?.child("ln"),part:path) ?? .init(fill:.solid(.theme(.text1))) }
+        }
+        func labels(_ container: MarkupNode) -> SlideCore.Chart.DataLabels? {
+            guard let node = child(container,"dLbls"), flag(node,"delete") != true else { return nil }
+            let positions: [String: SlideCore.Chart.DataLabels.Position] = ["ctr":.center,"inEnd":.insideEnd,"inBase":.insideBase,"outEnd":.outsideEnd,"t":.above,"b":.below,"l":.left,"r":.right,"bestFit":.bestFit]
+            let result = SlideCore.Chart.DataLabels(showsValue:flag(node,"showVal") ?? false,showsCategory:flag(node,"showCatName") ?? false,showsSeriesName:flag(node,"showSerName") ?? false,showsPercentage:flag(node,"showPercent") ?? false,position:val(node,"dLblPos").flatMap { positions[$0] },numberFormat:child(node,"numFmt")?.attr("formatCode"))
+            return result.showsValue || result.showsCategory || result.showsSeriesName || result.showsPercentage ? result : nil
+        }
+        func ratio(_ node: MarkupNode, _ name: String) throws -> Double? { try finite(val(node,name).map { $0.replacingOccurrences(of:"%",with:"") },part:path,name:name).map { $0 / 100 } }
         guard chartNode != nil, plot != nil else { throw SlideError.corruptedPackage("chartのplotAreaがありません") }
         var groups: [ChartGroup] = [], axes: [ChartAxis] = []
         for group in plot?.children ?? [] where group.namespace == ns {
@@ -59,18 +70,27 @@ extension PPTXReader {
                 for ser in group.children where ser.namespace == ns && ser.name == "ser" {
                     let tx = child(ser,"tx"), props = child(ser,"spPr")
                     var value = ChartSeries(index:val(ser,"idx").flatMap(Int.init),order:val(ser,"order").flatMap(Int.init),title:child(tx,"v")?.text,
-                        titleData:try data(tx.flatMap { child($0,"strRef") == nil ? nil : $0 }),categories:try data(child(ser,"cat")),values:try data(child(ser,"val")),fill:try fill(props,part:path),stroke:stroke(props?.child("ln"),part:path),rawXML:ser.xml)
+                        titleData:try data(tx.flatMap { child($0,"strRef") == nil ? nil : $0 }),categories:try data(child(ser,"cat")),values:try data(child(ser,"val")),fill:try fill(props,part:path),stroke:try stroke(props?.child("ln"),part:path),rawXML:xml(ser))
+                    value.isSmoothed = flag(ser,"smooth"); value.labels = labels(ser)
+                    if let marker = child(ser,"marker"), let symbol = val(marker,"symbol").flatMap(SlideCore.Chart.Marker.Symbol.init(rawValue:)) {
+                        let props = child(marker,"spPr")
+                        value.marker = try .init(symbol,size:finite(val(marker,"size"),part:path,name:"marker size") ?? 5,fill:conversion.fill(fill(props,part:path)),stroke:stroke(props?.child("ln"),part:path))
+                    }
                     value.xValues = try data(child(ser,"xVal")); value.yValues = try data(child(ser,"yVal")); value.bubbleSizes = try data(child(ser,"bubbleSize"))
-                    value.properties = try SourceXMLNode(ser); series.append(value)
+                    if collectsDetails { value.properties = try SourceXMLNode(ser) }; series.append(value)
                 }
-                var value = ChartGroup(kind:group.name,grouping:val(group,"grouping"),orientation:val(group,"barDir"),series:series,axisIDs:group.children.filter { $0.namespace == ns && $0.name == "axId" }.compactMap { $0.attr("val") },rawXML:group.xml)
-                value.properties = try SourceXMLNode(group); groups.append(value)
+                var value = ChartGroup(kind:group.name,grouping:val(group,"grouping"),orientation:val(group,"barDir"),series:series,axisIDs:group.children.filter { $0.namespace == ns && $0.name == "axId" }.compactMap { $0.attr("val") },rawXML:xml(group))
+                value.columnGap = try ratio(group,"gapWidth"); value.columnOverlap = try ratio(group,"overlap"); value.holeSize = try ratio(group,"holeSize")
+                value.startAngle = try finite(val(group,"firstSliceAng"),part:path,name:"firstSliceAng"); value.labels = labels(group)
+                if collectsDetails { value.properties = try SourceXMLNode(group) }; groups.append(value)
                 warn(path,group,.uninterpretedFormatting,"高度なchart書式・ラベルはXMLで保持します。表示は呼出側で判断してください",feature:"CHT-001")
             } else if ["catAx","valAx","dateAx","serAx"].contains(group.name) {
                 let scaling = child(group,"scaling")
-                var axis = ChartAxis(kind:group.name,id:val(group,"axId"),crossAxisID:val(group,"crossAx"),position:val(group,"axPos"),minimum:try finite(val(scaling,"min"),part:path,name:"axis min"),maximum:try finite(val(scaling,"max"),part:path,name:"axis max"),logarithmicBase:try finite(val(scaling,"logBase"),part:path,name:"axis logBase"),numberFormat:child(group,"numFmt")?.attr("formatCode"),isDeleted:boolean(val(group,"delete")),rawXML:group.xml)
-                axis.properties = try SourceXMLNode(group)
+                var axis = ChartAxis(kind:group.name,id:val(group,"axId"),crossAxisID:val(group,"crossAx"),position:val(group,"axPos"),minimum:try finite(val(scaling,"min"),part:path,name:"axis min"),maximum:try finite(val(scaling,"max"),part:path,name:"axis max"),logarithmicBase:try finite(val(scaling,"logBase"),part:path,name:"axis logBase"),numberFormat:child(group,"numFmt")?.attr("formatCode"),isDeleted:boolean(val(group,"delete")),rawXML:xml(group))
+                if collectsDetails { axis.properties = try SourceXMLNode(group) }
                 axis.scale = try .init(majorUnit: finite(val(group,"majorUnit"),part:path,name:"majorUnit"), minorUnit: finite(val(group,"minorUnit"),part:path,name:"minorUnit"), crossesAt: finite(val(group,"crossesAt"),part:path,name:"crossesAt"), reversed: val(scaling,"orientation").map { $0 == "maxMin" }, crosses: val(group,"crosses"), majorTickMark: val(group,"majorTickMark"), minorTickMark: val(group,"minorTickMark"), tickLabelPosition: val(group,"tickLblPos"), baseTimeUnit: val(group,"baseTimeUnit"), majorTimeUnit: val(group,"majorTimeUnit"), minorTimeUnit: val(group,"minorTimeUnit"))
+                axis.title = child(group,"title").map { $0.descendants("t").map(\.text).joined() }
+                axis.majorGridlines = try gridlines(group,"majorGridlines"); axis.minorGridlines = try gridlines(group,"minorGridlines")
                 axes.append(axis)
                 if val(scaling,"logBase") != nil { warn(path,group,.uninterpretedFormatting,"log軸を保持します。表示の評価は未対応です",feature:"CHT-001") }
             }
@@ -78,20 +98,21 @@ extension PPTXReader {
         var external: PartReference?
         if let ext = child(root,"externalData"), let id = ext.rel("id") { external = try partReference(id,rels:relationships(from:path),part:path); warn(path,ext,.unsupportedContent,"外部・埋込workbookは再計算しません",feature:"CHT-004") }
         let title = child(chartNode,"title")?.descendants("t").map(\.text).joined()
-        var result = Chart(part:reference,groups:groups,axes:axes,title:title,legendPosition:val(child(chartNode,"legend"),"legendPos"),externalData:external,rawXML:root.xml)
+        var result = Chart(part:reference,groups:groups,axes:axes,title:title,legendPosition:val(child(chartNode,"legend"),"legendPos"),externalData:external,rawXML:xml(root))
+        result.legendOverlapsPlot = flag(child(chartNode,"legend"),"overlay"); result.blankDisplay = val(chartNode,"dispBlanksAs"); result.uses1904Dates = flag(root,"date1904")
         if let view = child(chartNode, "view3D") {
             func n(_ name: String) throws -> Double? { try finite(val(view, name), part: path, name: name) }
-            result.view3D = try .init(rotationX: n("rotX"), rotationY: n("rotY"), perspective: n("perspective"), depth: n("depthPercent").map { $0 / 100 }, height: n("hPercent").map { $0 / 100 }, rightAngleAxes: boolean(val(view,"rAngAx")), source: SourceXMLNode(view))
+            result.view3D = try .init(rotationX: n("rotX"), rotationY: n("rotY"), perspective: n("perspective"), depth: n("depthPercent").map { $0 / 100 }, height: n("hPercent").map { $0 / 100 }, rightAngleAxes: boolean(val(view,"rAngAx")), source: source(view))
         }
         let surfaces = try ["floor", "sideWall", "backWall"].compactMap { name -> ChartSurface? in
             guard let node = child(chartNode, name) else { return nil }; let props = child(node, "spPr")
-            return try .init(kind: name, thickness: finite(val(node, "thickness"), part: path, name: "thickness"), fill: fill(props, part: path), stroke: stroke(props?.child("ln"), part: path), scene3D: scene3D(props?.child("scene3d"), part: path), shape3D: shape3D(props?.child("sp3d"), part: path), source: SourceXMLNode(node))
+            return try .init(kind: name, thickness: finite(val(node, "thickness"), part: path, name: "thickness"), fill: fill(props, part: path), stroke: try stroke(props?.child("ln"), part: path), scene3D: scene3D(props?.child("scene3d"), part: path), shape3D: shape3D(props?.child("sp3d"), part: path), source: source(node))
         }
         result.surfaces = surfaces.isEmpty ? nil : surfaces
-        result.properties = try SourceXMLNode(root)
+        if collectsDetails { result.properties = try SourceXMLNode(root) }
         if let external {
             let bytes: Data?
-            if let internalPath = external.path { bytes = try package.archive.read(internalPath) }
+            if let internalPath = external.path { bytes = try extraParts[internalPath] ?? package.archive.read(internalPath) }
             else { bytes = try options.workbookProvider?(external) }
             if let bytes {
                 guard bytes.starts(with: [0x50, 0x4b]) else { warn(path, root, .unsupportedContent, "XLSX以外のworkbookは参照と原本に保持します", feature: "CHT-004"); return result }

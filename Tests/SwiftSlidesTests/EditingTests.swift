@@ -17,7 +17,7 @@ private enum EditingFailure: Error { case stopped }
         }
     }
     #expect(result == deck.slides[0].elements[6].children[0].name)
-    let output = try deck.write(options: .init(strict: true))
+    let output = try deck.write(options: .init())
     let reopened = try Presentation(data: output.data)
     #expect(reopened.slides[0].elements[6].children[0].id == childID)
     #expect(reopened.slides[0].elements[6].children[0].frame?.x == 740)
@@ -34,7 +34,7 @@ private enum EditingFailure: Error { case stopped }
     #expect(throws: EditingFailure.stopped) {
         try deck.editSlide(id: slide.id) { target in
             target.name = "破棄"
-            try target.editElement(id: element.id) { $0.text = .init("途中の変更") }
+            try target.editElement(id: element.id) { try $0.editText { $0 = .init("途中の変更") } }
             throw EditingFailure.stopped
         }
     }
@@ -48,13 +48,13 @@ private enum EditingFailure: Error { case stopped }
     #expect(deck.slides == [slide])
     #expect(throws: EditingFailure.stopped) {
         try deck.slides[0].elements[0].editText { text in
-            text.paragraphs[0].runs[0].text = "破棄"
+            text.paragraphs[0].runs[0].content = .text("破棄")
             throw EditingFailure.stopped
         }
     }
     #expect(deck.slides == [slide])
     let count = try deck.slides[0].elements[0].editText { text in
-        text.paragraphs[0].runs[0].text = "反映"
+        text.paragraphs[0].runs[0].content = .text("反映")
         return text.paragraphs.count
     }
     #expect(count == 1 && deck.plainText == "反映")
@@ -78,7 +78,7 @@ private enum EditingFailure: Error { case stopped }
     invalid.slides.append(invalid.slides[0])
     #expect(throws: SlideError.self) { try invalid.editSlide(id: original[0].id) { _ in called = true } }
     invalid = deck
-    invalid.slides[0].elements.append(Element(kind: .group, children: original[0].elements))
+    invalid.slides[0].elements.append(Element(content: .group(.init(children: original[0].elements, childFrame: .init(x: 0, y: 0, width: 1, height: 1)))))
     #expect(throws: SlideError.self) { try invalid.slides[0].editElement(id: original[0].elements[0].id) { _ in called = true } }
     invalid = deck
     invalid.slides[0].elements[0].id = ""
@@ -91,15 +91,17 @@ private enum EditingFailure: Error { case stopped }
     #expect(deck.slides[0] == original[0])
 }
 
-@Test func textEditingRefusesWrongKindsWithoutCallingBody() throws {
-    for kind in [Element.Kind.image, .table, .group, .opaque, .connector] {
-        var element = Element(kind: kind, text: .init("読み取り投影"))
+@Test func contentEditingRefusesWrongKindsWithoutCallingBody() throws {
+    let image = Image(asset: .init(data: Data([1]), contentType: "image/png")), point = Connector.End.point(.init(x: 0, y: 0))
+    for content in [Element.Content.image(image), .table(.init(columnWidths:[10],rowHeights:[10],rows:[[TableCell("A")]])), .group(.init(children: [], childFrame: .init(x: 0, y: 0, width: 1, height: 1))), .connector(.init(start: point, end: point))] {
+        var element = Element(content: content)
         let original = element
         #expect(throws: SlideError.self) { try element.editText { _ in Issue.record("型違いでクロージャーが呼ばれました") } }
         #expect(element == original)
     }
-    var element = Element()
-    #expect(throws: SlideError.self) { try element.editText { _ in Issue.record("文字のない要素で呼ばれました") } }
+    var element = Element(content: .shape(.init()))
+    #expect(throws: SlideError.self) { try element.editImage { _ in Issue.record("画像ではない要素で呼ばれました") } }
+    #expect(throws: SlideError.self) { try element.editTable { _ in Issue.record("表ではない要素で呼ばれました") } }
     #expect(element.text == nil)
 }
 
@@ -136,18 +138,19 @@ private enum EditingFailure: Error { case stopped }
     #expect(deck.metadata.title != "破棄" && deck.slides == original)
     #expect(try deck.write().data == data)
     #expect(throws: SlideError.self) { try deck.transaction { $0.size.width = .nan } }
-    #expect(throws: SlideError.self) { try deck.transaction { $0.slides[1].elements[0].frame?.x = 80 } }
+    #expect(throws: SlideError.self) { try deck.transaction { $0.theme.name = "変更" } }
     #expect(deck.slides == original && deck.size == originalSize)
     #expect(try deck.write().data == data)
 }
 
-@Test func transactionStrictDefaultRefusesRewriteAndOptInReturnsWarnings() throws {
-    var deck = try Presentation(data: fixture())
+@Test func transactionRefusesLossesByDefaultAndReportsThemOnRequest() throws {
+    var deck = try Presentation(data: lossyFixture())
     let original = deck.slides
-    #expect(throws: SlideError.self) { try deck.transaction { $0.slides[0].elements[0].text = .init("変更") } }
+    let change: (inout Presentation) throws -> Void = { try $0.slides[0].elements[0].editText { $0 = .init("変更") } }
+    #expect(throws: SlideError.self) { try deck.transaction(change) }
     #expect(deck.slides == original)
-    let result = try deck.transaction(options: .init(strict: false)) { $0.slides[0].elements[0].text = .init("変更") }
-    #expect(result.warnings.contains { $0.code == .rewrittenContent })
+    let result = try deck.transaction(options: .init(losses: .report), change)
+    #expect(result.warnings.contains { $0.code == .droppedContent && $0.feature == "TXT-002" })
     #expect(try Presentation(data: result.data).slides[0].elements[0].plainText == "変更")
     #expect(deck.slides[0].elements[0].plainText == "変更")
 }

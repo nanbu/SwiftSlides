@@ -13,7 +13,7 @@ swift run swiftslides sample proposal.pptx
 
 ```swift
 var slide = Slide()
-slide.addLine(from: (100, 180), to: (360, 180),
+slide.addLine(from: Point(x: 100, y: 180), to: Point(x: 360, y: 180),
     stroke: Stroke(color: .blue, width: 2, dash: .dash, endArrow: .triangle))
 ```
 
@@ -24,7 +24,7 @@ slide.addLine(from: (100, 180), to: (360, 180),
 ```swift
 let style = TextStyle(
     font: Font(family: "Aptos", size: 20, eastAsianFamily: "Yu Gothic"),
-    bold: true, color: .theme("accent1"))
+    bold: true, color: .theme(.accent1))
 var theme = Theme()
 theme.bodyFont.supplementalFamilies["Jpan"] = "Yu Gothic"
 var presentation = Presentation(theme: theme)
@@ -41,16 +41,52 @@ presentation.slides.append(slide)
 ```swift
 let paragraph = Paragraph(
     runs: [TextRun("推奨", style: TextStyle(bold: true)), TextRun("：90日間の実証")],
-    style: ParagraphStyle(spaceAfter: 8, lineSpacing: 1.2))
-let body = TextBody(paragraphs: [paragraph], insets: Insets(12), verticalAlignment: .center)
+    style: ParagraphStyle(lineSpacing: .percentage(1.2), spaceAfter: .points(8)))
+var body = TextBody(paragraphs: [paragraph])
+body.insets = Insets(12)
+body.verticalAlignment = .center
 ```
+
+## 文字の一部だけ書式を変える
+
+```swift
+try element.editText { text in
+    for range in text.ranges(of: "90日間") {
+        try text.setStyle(in: range) { $0.bold = true; $0.color = .theme(.accent1) }
+    }
+    text.replaceText("実証", with: "検証")
+}
+```
+
+変えたrunだけを書き換えます。同じ段落のほかのrun、変えたrunの未対応の属性、段落の書式は元のまま残ります。
+
+## 図形・画像・表の中身を編集する
+
+```swift
+switch element.content {
+case .image:
+    try element.editImage { $0 = try Image(contentsOf: newImage) }
+case .table:
+    try element.editTable { table in
+        table[0, 0].text = TextBody("更新")
+        table[0, 0].borders.bottom = Stroke(color: .black, width: 2)
+        table.rows.append(table.columnWidths.map { _ in TableCell() })
+        table.rowHeights.append(30)
+    }
+default:
+    break
+}
+```
+
+`element.text` / `image` / `table`は読み取り専用です。種類の違う編集は`contentMismatch`をthrowし、値を変えません。
+結合セルのある表は、セルの内容だけを編集できます。行数・列数・結合の変更は保存時に拒否します。
 
 ## 整列と均等配置
 
 ```swift
 var elements = [
-    Element(frame: Rect(x: 0, y: 0, width: 120, height: 60)),
-    Element(frame: Rect(x: 0, y: 0, width: 180, height: 60))
+    Element(content: .shape(Shape()), frame: Rect(x: 0, y: 0, width: 120, height: 60)),
+    Element(content: .shape(Shape()), frame: Rect(x: 0, y: 0, width: 180, height: 60))
 ]
 let bounds = Rect(x: 40, y: 160, width: 880, height: 160)
 Layout.align(&elements, to: .verticalCenter, in: bounds)
@@ -65,11 +101,30 @@ Layoutは座標計算です。文字計測やページへの自動流し込み�
 let input = URL(filePath: "input.pptx")
 var presentation = try Presentation(contentsOf: input)
 presentation.slides[0].elements[0].frame?.x = 60
-let result = try presentation.write(to: URL(filePath: "output.pptx"), options: WriteOptions(strict: true))
+let result = try presentation.write(to: URL(filePath: "output.pptx"))
 print(result.warnings)
 ```
 
-未対応要素は原本で保持されます。文字段落や表を書き換える際の警告も検査してください。
+未対応要素は原本で保持されます。
+
+## 損失のある保存を判断する
+
+編集した内容と一緒に、モデルに現れない内容が出力から消えることがあります。既定では保存せず、消えるものをすべて挙げてthrowします。
+
+```swift
+do {
+    _ = try presentation.write(to: output)
+} catch SlideError.lossyWrite(let losses) {
+    for loss in losses {
+        print(loss.message, loss.location, loss.feature?.rawValue ?? "")
+    }
+    // 確認したうえで、警告として受け取って保存する。
+    let result = try presentation.write(to: output, options: WriteOptions(losses: .report))
+    print(result.warnings)
+}
+```
+
+特定の機能の損失だけを認めるなら`.allow(["IMG-005"])`を使います。まだ保存できない機能を使った文書は、方針にかかわらず`unsafeEdit`で拒否します。
 
 ## async/awaitとTaskによる読み取り・保存
 
@@ -77,7 +132,7 @@ print(result.warnings)
 func updateTitle(input: URL, output: URL) async throws -> WriteResult {
     var result = try await Presentation.read(contentsOf: input)
     result.presentation.metadata.title = "更新版"
-    return try await result.presentation.write(to: output, options: .init(strict: true))
+    return try await result.presentation.write(to: output)
 }
 
 let operation = Task {
@@ -147,7 +202,7 @@ for reference in inventory.references {
     print(reference.kind, reference.knowledge, reference.sourcePart, reference.location)
 }
 deck.slides[0].elements[0].frame?.x = 60
-let plan = try deck.planWrite(options: .init(strict: true))
+let plan = try deck.planWrite()
 print(plan.actions, plan.diagnostics, plan.changedExpandedBytes)
 if plan.canSave {
     let saved = try deck.write(to: URL(filePath: "output.pptx"), using: plan)
@@ -226,7 +281,7 @@ try deck.editSlide(id: slideID) { slide in
 }
 ```
 
-グループのchildrenもIDで検索します。対象不在・重複ID・対象のID変更・クロージャーの失敗では変更を反映しません。shapeに既存の文字がある場合は`element.editText { body in ... }`でTextBodyを編集できます。モデルの編集だけでは元形式の保存可否は保証しません。
+グループのchildrenもIDで検索します。対象不在・重複ID・対象のID変更・クロージャーの失敗では変更を反映しません。モデルの編集だけでは元形式の保存可否は保証しません。
 
 ## 複数の編集を検査してから確定する
 
@@ -241,7 +296,7 @@ print(checked.warnings)
 try FileTarget(URL(filePath: "output.pptx")).write(checked.data)
 ```
 
-transactionは現在の元形式のwriterを使い、成功時だけdeckへ反映します。既定のstrict=trueは警告のある書き換えも拒否します。失敗時は文書と原本を維持し、ファイル保存はしません。警告を許容する場合は`options: .init(strict: false)`を明示し、返されたwarningsを確認します。事前エンコードが必要な同期APIです。
+transactionは現在の元形式のwriterを使い、成功時だけdeckへ反映します。既定では損失のある書き換えも拒否します。失敗時は文書と原本を維持し、ファイル保存はしません。損失を認める場合は`options: .init(losses: .report)`を明示し、返されたwarningsを確認します。事前エンコードが必要な同期APIです。
 
 ## 形式指定・登録照会・非同期の計画エンコード
 
@@ -264,43 +319,63 @@ umbrellaのread/inspectにも同じ`format:`があります。同期コードで
 ## 単位付き間隔とフィールドの評価
 
 ```swift
-let paragraph = ParagraphStyle(lineSpacingValue: .points(18),
-                               spaceBeforeValue: .percentage(0.5))
-let direct = ParagraphStyle(lineSpacingValue: .percentage(1.2))
-let resolvedSpacing = paragraph.overlaying(direct).effectiveLineSpacing
-// resolvedSpacingはpercentage(1.2)。割合の測定・配置はレンダラーが行う。
-let field = TextField(id: "{11111111-1111-1111-1111-111111111111}",
-                      type: "slidenum", cachedText: "1")
+let inherited = ParagraphStyle(lineSpacing: .points(18), spaceBefore: .percentage(0.5))
+let direct = ParagraphStyle(lineSpacing: .percentage(1.2))
+let spacing = inherited.overlaying(direct).lineSpacing
+// percentage(1.2)。割合の測定・配置はレンダラーが行う。
+let field = TextField(.slideNumber, cachedText: "1")
 let context = TextFieldContext(slideNumber: 2, date: Date(timeIntervalSince1970: 0),
                               localeIdentifier: "en_US_POSIX", timeZoneIdentifier: "UTC")
 let evaluated = TextFieldEvaluator.evaluate(field, context: context)
 // evaluated.textとdiagnosticsを使う。モデル・原本は変更しない。
 ```
 
-## 継承元と色変換の読取
+## 色とテーマ
 
 ```swift
-let layoutPath = presentation.slides[0].layoutPath!
-let layout = try presentation.readLayout(at: layoutPath)
-let master = try presentation.readMaster(at: layout.layout.masterPath!)
-// layout/masterのelementsは直接値。サンプル文字をslideへ自動追加しない。
-let color = Color.value(ColorValue(base: .scheme("accent1"), transforms: [
-    ColorTransform(name: "alpha", value: "50000")
-]))
-let resolution = ColorResolver.resolve(color, theme: presentation.sourceThemes[0].colors)
-// 未解決時はcolor=nilと診断。theme/colorMap/phClrは呼出側で選ぶ。
+let tint = Color.theme(.accent1).lightened(by: 0.4)
+let shade = Color.theme(.accent1).darkened(by: 0.25)
+let translucent = Color.black.opacity(0.5)
+let resolution = ColorResolver.resolve(translucent, theme: presentation.theme.colors.bySchemeName)
+// 解決できない変換があればcolor=nilと診断。
 ```
 
-Element.customGeometry / effects / chart / diagramは読取投影です。書換え・新規生成と描画は限定契約の対象外です。単位付き間隔とfieldの基本保存は可能ですが、field更新時はrun.textとfield.cachedTextを一致させます。詳しい境界は[表示用API](display-values.md)を参照してください。
+## マスターとレイアウトを読む
+
+```swift
+for master in presentation.masters {
+    print(master.name, master.theme.name, master.layouts.map(\.name))
+}
+let slide = presentation.slides[0]
+let layout = presentation.masters.flatMap(\.layouts).first { $0.id == slide.layoutID }
+print(layout?.elements.compactMap(\.placeholder) ?? [])
+```
+
+elementsはマスター・レイアウトの直接値です。スライドへ自動で追加しません。マスターとレイアウトの変更はまだ保存できません。
+
+## 元形式だけにある詳細な値と原本のXML
+
+```swift
+let slide = presentation.slides[0], element = slide.elements[0]
+if let details = try presentation.nativeDetails(ofElement: element.id, onSlide: slide.id) {
+    print(details.customGeometry as Any, details.effects as Any, details.scene3D as Any)
+}
+if let source = try presentation.sourceXML(ofElement: element.id, onSlide: slide.id) {
+    print(source.qualifiedName, source.attributes)
+}
+```
+
+呼ばれたときに、原本のそのスライドだけを読み直します。モデルを変更した後も、返すのは原本の値です。新しく作った要素では`nil`です。
 
 
 ## 読み取り値をJSONで確認する
 
 ```sh
 swift run swiftslides read-json source.pptx > reading.json
+swift run swiftslides details-json source.pptx > details.json
 ```
 
-スライド・要素の直接値、テーマ、診断を取得します。PPTX/PPTM/ODP/Keynoteの共通モデルの確認用で、原本パッケージ全体のJSON化ではありません。`Slide.transition` / `timing` / `comments`、`Element.media` / `nativeFeatures`、画像cropや追加の塗りも含みます。読み取り値を編集して保存できるとは限りません。
+スライド・要素の直接値、マスター、診断を取得します。PPTX/PPTM/ODP/Keynoteの共通モデルの確認用で、原本パッケージ全体のJSON化ではありません。元形式だけにある詳細な値は`details-json`に出ます。読み取り値を編集して保存できるとは限りません。
 
 ## Keynoteと暗号文書を読む
 
@@ -335,30 +410,30 @@ print(resolved.element, resolved.origins, resolved.diagnostics)
 PPTXのOMML数式と図形の直接3D属性を読む場合:
 
 ```swift
-for element in presentation.slides[0].elements {
+let slide = presentation.slides[0]
+for element in slide.elements {
     for paragraph in element.text?.paragraphs ?? [] {
         for run in paragraph.runs {
             if let equation = run.equation {
-                print(equation.root.kind, equation.root.children)
                 // 字句の連結。分数線や総和記号を補った線形式ではない。
                 print(equation.lexicalText)
             }
         }
     }
-    if let scene = element.scene3D {
-        print(scene.cameraPreset, scene.cameraRotation as Any)
-    }
-    print(element.shape3D?.extrusionHeight as Any) // pt。省略はnil。
+    print(element.scene3D?.camera as Any, element.shape3D?.depth as Any)
+    let details = try presentation.nativeDetails(ofElement: element.id, onSlide: slide.id)
+    print(details?.shape3D?.extrusionHeight as Any) // pt。省略はnil。
 }
 ```
 
-数式を含む文字領域の再構成と3D投影の変更・新規保存は拒否する。位置や表幅の変更では原本を保持する。計算・描画は提供しない。実効値はresolveElementで解決する。
+数式の構造（分数・添字・行列など）は`NativeDetails.TextRun.equation`の`root`にある。数式に触れない編集は、数式を元のまま残して保存する。数式の作成・変更と3Dの変更・新規保存は拒否する。位置や表幅の変更では原本を保持する。計算・描画は提供しない。実効値はresolveElementで解決する。
 
 ODPの埋込数式・高度図形を読む場合:
 
 ```swift
 let odp = try Presentation(contentsOf: URL(fileURLWithPath: "fictional.odp"))
-for element in odp.slides[0].elements {
+let details = try odp.nativeDetails(ofSlide: odp.slides[0].id)
+for element in details?.elements ?? [] {
     if let equation = element.equation {
         print(equation.dialect, equation.root.children, equation.lexicalText)
     }
@@ -371,7 +446,7 @@ for element in odp.slides[0].elements {
 }
 ```
 
-段落内のMathMLはTextRun.equationを参照する。annotationは原本に残し、字句連結には含めない。未知pathはnilと診断を返す。ODPは読取専用。geometryのguideはGeometryEvaluatorで評価できる。数式の再計算と保存は提供しない。
+段落内のMathMLは`NativeDetails.TextRun.equation`を参照する。annotationは原本に残し、字句連結には含めない。未知pathはnilと診断を返す。ODPは読取専用。geometryのguideはGeometryEvaluatorで評価できる。数式の再計算と保存は提供しない。
 
 ## 読取cacheの予算と並列選択
 
@@ -392,11 +467,12 @@ let values = try workbook.resolve("Sales", sheet: "Sheet1") // 名前付き範�
 print(values.points, values.ranges as Any)
 let formula = try WorkbookFormulaResolver.translate("A1+$B$2", from: "C1", to: "C2")
 
-if let geometry = element.customGeometry {
+let details = try presentation.nativeDetails(ofElement: element.id, onSlide: slide.id)
+if let geometry = details?.customGeometry {
     let result = try GeometryEvaluator.evaluate(geometry, width: 200, height: 100)
     print(result.guides, result.paths) // 図形固有の座標・正確な楕円弧
 }
-if let reference = element.model3D {
+if let reference = details?.model3D {
     let model = try presentation.readModel3D(reference)
     print(model.nodes, try model.materials, model.warnings)
     if !model.accessors.isEmpty { print(try model.values(forAccessor: 0)) }

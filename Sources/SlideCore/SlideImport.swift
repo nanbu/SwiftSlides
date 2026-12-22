@@ -43,6 +43,8 @@ package struct CloneSlideLink: Sendable, Codable {
 /// writerが原本XMLとして扱う、不変の取り込みsnapshot。
 package struct SlideClone: Sendable, Codable {
     package let baseline: Slide
+    /// この取り込みで加えたマスター。
+    package let masters: [SlideMaster]
     package let slidePath: String
     package let notesPath: String?
     package let notesOmitted: Bool
@@ -51,9 +53,9 @@ package struct SlideClone: Sendable, Codable {
     package let links: [CloneSlideLink]
     package let graph: PackageGraph
     package let origins: [String: String]
-    package init(baseline: Slide, slidePath: String, notesPath: String?, notesOmitted: Bool, parts: [String: Data],
+    package init(baseline: Slide, masters: [SlideMaster], slidePath: String, notesPath: String?, notesOmitted: Bool, parts: [String: Data],
                  contentTypes: [String: String], links: [CloneSlideLink], graph: PackageGraph, origins: [String: String]) {
-        self.baseline = baseline; self.slidePath = slidePath; self.notesPath = notesPath; self.notesOmitted = notesOmitted
+        self.baseline = baseline; self.masters = masters; self.slidePath = slidePath; self.notesPath = notesPath; self.notesOmitted = notesOmitted
         self.parts = parts; self.contentTypes = contentTypes; self.links = links; self.graph = graph; self.origins = origins
     }
 }

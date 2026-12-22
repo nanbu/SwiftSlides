@@ -35,16 +35,14 @@ private struct ModelSnapshot: Encodable {
     let size: Size
     let slides: [Slide]
     let metadata: Metadata
-    let theme: Theme
+    let masters: [SlideMaster]
     let sourceFormat: PresentationFormat?
-    let sourceThemes: [ThemePart]
     let firstSlideNumber: Int?
-    let defaultTextStyle: TextListStyle?
 }
 
 extension Presentation {
     package func modelFingerprint() throws -> String {
-        try Fingerprint.encode(ModelSnapshot(size: size, slides: slides, metadata: metadata, theme: theme, sourceFormat: sourceFormat, sourceThemes: sourceThemes, firstSlideNumber: firstSlideNumber, defaultTextStyle: defaultTextStyle))
+        try Fingerprint.encode(ModelSnapshot(size: size, slides: slides, metadata: metadata, masters: masters, sourceFormat: sourceFormat, firstSlideNumber: firstSlideNumber))
     }
     package func sourceFingerprint() throws -> String {
         struct Snapshot: Encodable { let original: String; let clones: [String: SlideClone] }
@@ -62,6 +60,9 @@ extension CodecSet {
         do {
             let encoded = try codec(destination).write(presentation, options: options)
             result = encoded; diagnostics = encoded.diagnostics
+        } catch SlideError.lossyWrite(let losses) {
+            result = nil
+            diagnostics = losses
         } catch let error as SlideError {
             let code: DiagnosticCode
             switch error {
@@ -111,6 +112,8 @@ extension CodecSet {
               try presentation.modelFingerprint() == plan.modelFingerprint,
               try Fingerprint.encode(options ?? plan.options) == plan.optionsFingerprint else { throw SlideError.stalePlan }
         guard plan.canSave, let result = plan.result else {
+            let losses = plan.diagnostics.filter { $0.action == .dropped || $0.action == .substituted }
+            if !losses.isEmpty { throw SlideError.lossyWrite(losses) }
             throw SlideError.unsafeEdit(plan.diagnostics.map(\.message).joined(separator: "; "))
         }
         try Task.checkCancellation(); return result

@@ -28,6 +28,9 @@ public struct SourceXMLNode: Sendable, Equatable, Codable {
         }
         return result
     }
+    /// 写しを求められていない読み取りで使う、内容のない値。
+    package static let empty = SourceXMLNode()
+    private init() { name = ""; namespace = ""; qualifiedName = ""; namespaceBindings = [:]; attributes = [:]; attributeNames = [:]; content = [] }
     package init(_ node: MarkupNode) throws {
         try Task.checkCancellation()
         name = node.name; namespace = node.namespace; qualifiedName = node.qualifiedName
@@ -54,26 +57,4 @@ extension Presentation {
     }
     @concurrent public func readSourceXML(at path: String) async throws -> SourceXMLReadResult { try sourceXMLSync(at: path) }
     private func sourceXMLSync(at path: String) throws -> SourceXMLReadResult { try readSourceXML(at: path) }
-}
-
-/// Officeの新コメント。replyの順序・省略属性・anchor/taskの構造を維持する。
-public struct CommentThread: Sendable, Equatable, Codable {
-    public let id: String
-    public let authorID: String
-    public let authorName: String?
-    public let authorInitials: String?
-    public let authorProperties: [String: String]?
-    public let created: String?
-    public let status: String?
-    public let text: TextBody
-    public let x: Double?
-    public let y: Double?
-    public let attributes: [String: String]
-    public let anchors: [SourceXMLNode]
-    public let replies: [CommentThread]
-    public let part: String
-    public let rawXML: String
-    public init(id: String, authorID: String, authorName: String? = nil, authorInitials: String? = nil, authorProperties: [String: String]? = nil, created: String? = nil, status: String? = nil, text: TextBody, x: Double? = nil, y: Double? = nil, attributes: [String: String] = [:], anchors: [SourceXMLNode] = [], replies: [CommentThread] = [], part: String, rawXML: String = "") {
-        self.id = id; self.authorID = authorID; self.authorName = authorName; self.authorInitials = authorInitials; self.authorProperties = authorProperties; self.created = created; self.status = status; self.text = text; self.x = x; self.y = y; self.attributes = attributes; self.anchors = anchors; self.replies = replies; self.part = part; self.rawXML = rawXML
-    }
 }

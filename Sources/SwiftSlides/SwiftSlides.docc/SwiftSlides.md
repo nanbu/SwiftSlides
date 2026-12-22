@@ -22,56 +22,69 @@ print(result.warnings)
 
 ## Topics
 
+### ガイド
+
+- <doc:Reading>
+- <doc:Cookbook>
+- <doc:display-values>
+
 ### 読み取りと保存
 
 - ``Presentation``
 - ``PresentationSummary``
 - ``PresentationFormat``
 - ``ReadOptions``
+- ``InspectOptions``
 - ``WriteOptions``
+- ``LossPolicy``
 - ``ReadResult``
 - ``WriteResult``
 - ``SlideWarning``
 - ``SlideError``
 - ``PackageLimits``
-- ``PackagePart``
 - ``Metadata``
 - ``PreservationSummary``
-- ``PackageGraph``
-- ``PackageReference``
-- ``ReferenceLocation``
-- ``SourceIdentity``
 - ``SavePlan``
 - ``SavePartAction``
 - ``SlideImportOptions``
+- ``Asset``
+- ``FileTarget``
 
-### スライド・図形・線・レイアウト
+### スライドと要素
 
 - ``Slide``
 - ``Element``
-- ``CustomGeometry``
-- ``GeometryPath``
-- ``PathCommand``
-- ``GeometryPoint``
-- ``GeometryGuide``
-- ``ElementEffects``
-- ``VisualEffect``
-- ``OuterShadow``
-- ``StyleReference``
-- ``SlideLayoutPart``
-- ``SlideMasterPart``
-- ``SlideLayoutReadResult``
-- ``SlideMasterReadResult``
-- ``Chart``
-- ``ChartGroup``
-- ``ChartSeries``
-- ``ChartData``
-- ``ChartPoint``
-- ``ChartAxis``
-- ``Diagram``
-- ``PartReference``
+- ``Shape``
+- ``Connector``
+- ``Group``
+- ``OpaqueContent``
+- ``Placeholder``
+- ``PlaceholderSelector``
+- ``Layout``
+- ``Point``
+- ``Rect``
+- ``Size``
+- ``Insets``
+
+### 図形・塗り・線・効果
+
 - ``ShapeGeometry``
+- ``ShapePath``
+- ``PathPoint``
 - ``Fill``
+- ``GradientFill``
+- ``PatternFill``
+- ``ImageFill``
+- ``Stroke``
+- ``Arrowhead``
+- ``Effects``
+- ``Shadow``
+- ``InnerShadow``
+- ``Glow``
+- ``Reflection``
+
+### 色
+
 - ``Color``
 - ``ColorValue``
 - ``ColorBase``
@@ -79,50 +92,113 @@ print(result.warnings)
 - ``ColorResolver``
 - ``ColorResolution``
 - ``ResolvedColor``
-- ``Stroke``
-- ``Arrowhead``
+
+### 画像・メディア・立体
+
 - ``Image``
-- ``Placeholder``
-- ``Rect``
-- ``Size``
-- ``Insets``
-- ``Layout``
+- ``Media``
+- ``Model3D``
+- ``Scene3D``
+- ``Shape3D``
+- ``Bevel``
 
 ### 文字とフォント
 
 - ``TextBody``
 - ``Paragraph``
 - ``TextRun``
+- ``TextPosition``
+- ``TextStyle``
+- ``Font``
+- ``Underline``
+- ``ParagraphStyle``
 - ``TextSpacing``
-- ``TextListStyle``
-- ``TextStyleLevel``
+- ``TextAlignment``
+- ``VerticalAlignment``
+- ``TabStop``
+- ``Bullet``
+- ``Link``
+- ``TextLevelStyle``
 - ``TextField``
 - ``TextFieldContext``
 - ``TextFieldEvaluator``
 - ``TextFieldEvaluation``
-- ``TextStyle``
-- ``Font``
-- ``ParagraphStyle``
-- ``TextAlignment``
-- ``VerticalAlignment``
-- ``Bullet``
-- ``Link``
-- ``Theme``
-- ``ThemePart``
+- ``Equation``
+- ``MathExpression``
 
-### 表
+### 表・チャート・図解
 
 - ``Table``
 - ``TableCell``
+- ``TableRange``
+- ``TableStyle``
+- ``CellBorders``
+- ``Chart``
+- ``Diagram``
+- ``ShapeDiagram``
 
-### コーデックとガイド
+### マスター・レイアウト・テーマ
 
+- ``SlideMaster``
+- ``SlideLayout``
+- ``LayoutSelector``
+- ``Theme``
+- ``ThemeColor``
+- ``ThemeColors``
+
+### 画面切り替え・アニメーション・コメント
+
+- ``SlideTransition``
+- ``SlideAnimation``
+- ``SlideEdge``
+- ``SlideComment``
+- ``CommentStyle``
+
+### 元形式の値
+
+- ``NativeDetails``
+- ``SourceXMLNode``
+- ``SourceXMLReadResult``
+- ``ElementStyleResolution``
+- ``StyleOrigin``
+- ``PackagePart``
+- ``PackageGraph``
+- ``PackageReference``
+- ``PartReference``
+- ``ReferenceLocation``
+- ``SourceIdentity``
+- ``CustomGeometry``
+- ``GeometryPath``
+- ``PathCommand``
+- ``GeometryPoint``
+- ``GeometryGuide``
+- ``GeometryEvaluator``
+- ``EnhancedGeometry``
+- ``TableCellValue``
+- ``CellFormula``
+- ``WorkbookData``
+- ``WorkbookDataReader``
+- ``Model3DReader``
+
+### 一枚ずつの読み取り
+
+- ``SlideReader``
+- ``SlideReadResult``
+- ``SlideDescriptor``
+- ``SlideSelection``
+- ``ReaderCacheBudget``
+- ``ReadingCacheStatistics``
+
+### コーデックと対応状況
+
+- ``Codec``
+- ``CodecSet``
 - ``PresentationCodec``
 - ``PreservationInspectingCodec``
 - ``SlideImportingCodec``
-- ``Codec``
-- ``CodecSet``
-- ``Codec``
+- ``SlideReadingCodec``
+- ``FileSlideReadingCodec``
+- ``PresentationSlideSource``
 - ``CodecCapabilities``
 - ``CapabilityOperation``
 - ``CapabilityStatus``
@@ -130,32 +206,12 @@ print(result.warnings)
 - ``CapabilityProfile``
 - ``FeatureCapability``
 - ``CapabilityEvidence``
+
+### 診断
+
 - ``SlideDiagnostic``
 - ``DiagnosticCode``
 - ``DiagnosticLocation``
 - ``DiagnosticStage``
 - ``DiagnosticSeverity``
 - ``DiagnosticAction``
-- <doc:Reading>
-- <doc:Cookbook>
-
-### 表示用の情報
-
-- <doc:display-values>
-
-
-### 追加の読み取り値
-
-- ``GradientFill``
-- ``GradientStop``
-- ``PatternFill``
-- ``PictureFill``
-- ``ImageCrop``
-- ``TableCellBorder``
-- ``TableCellValue``
-- ``SlideTransition``
-- ``SlideTiming``
-- ``TimingNode``
-- ``MediaReference``
-- ``SlideComment``
-- ``NativeFeatureDescriptor``

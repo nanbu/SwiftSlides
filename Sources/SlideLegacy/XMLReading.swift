@@ -15,7 +15,7 @@ extension Codec {
     public static let keynoteLegacy = Codec(try! LegacyXMLCodec(format: .keynoteLegacy))
     public static let sxi = Codec(try! LegacyXMLCodec(format: .sxi))
 }
-private struct LegacyXMLSource: PresentationSlideSource {
+private struct LegacyXMLSource: NativeSlideSource {
     let data: Data, archive: PackageArchive, options: ReadOptions, format: PresentationFormat, summary: PresentationSummary, main: String
     let pages: [SourceXMLNode], descriptors: [SlideDescriptor]
     var slideDescriptors: [SlideDescriptor] { descriptors }
@@ -56,7 +56,7 @@ private struct LegacyXMLSource: PresentationSlideSource {
         summary = .init(format: format, size: size, slideCount: nodes.count, metadata: .init(), parts: parts)
     }
     private static func length(_ raw: String) throws -> Double { let units: [(String, Double)] = [("cm", 72 / 2.54), ("mm", 72 / 25.4), ("in", 72), ("pt", 1)]; for (unit, scale) in units where raw.hasSuffix(unit) { guard let n = Double(raw.dropLast(unit.count)), n.isFinite else { break }; return n * scale }; throw SlideError.corruptedPackage("SXI長さ") }
-    func slide(at index: Int) throws -> SlideReadResult {
+    func nativeSlide(at index: Int) throws -> (slide: Slide, warnings: [SlideWarning]) {
         guard pages.indices.contains(index) else { throw SlideError.invalidModel("旧XML slide index") }
         let page = pages[index]; var elements: [Element] = [], noteTexts: [String] = [], textBytes = 0
         func visit(_ node: SourceXMLNode) throws {
@@ -78,14 +78,14 @@ private struct LegacyXMLSource: PresentationSlideSource {
         var original = Element(id: "legacy-page-source", kind: .opaque, geometry: nil)
         original.sourceProperties = page; elements.append(original)
         let slide = Slide(id: descriptors[index].id, name: descriptors[index].name, elements: elements, notes: noteTexts.isEmpty ? nil : .init(noteTexts.joined(separator: "\n")))
-        return .init(slide: slide, warnings: [.init(code: .unsupportedContent, part: main, element: "legacyXML", message: "旧XMLの高度書式・画像・参照・時間構造は原本に保持します", slideID: slide.id)])
+        return (slide, [.init(code: .unsupportedContent, part: main, element: "legacyXML", message: "旧XMLの高度書式・画像・参照・時間構造は原本に保持します", slideID: slide.id)])
     }
     func asset(at path: String) throws -> Data { try archive.read(path) }
     func read() throws -> ReadResult {
-        var slides: [Slide] = [], warnings: [SlideWarning] = [], count = 0
+        var slides: [SlideCore.Slide] = [], warnings: [SlideWarning] = [], count = 0
         for index in pages.indices { let r = try slide(at: index); count += r.slide.plainText.utf8.count; guard count <= options.limits.maxExpandedBytes else { throw SlideError.limitExceeded("旧XML全文字予算") }; slides.append(r.slide); warnings += r.warnings }
-        var p = Presentation(size: summary.size, slides: slides)
-        p.preserve(.init(data: data, archive: archive, mainPart: main, limits: options.limits, originalSize: p.size, originalSlides: slides, originalMetadata: p.metadata, originalTheme: p.theme, slidePaths: Dictionary(uniqueKeysWithValues: slides.map { ($0.id, main) }), notesPaths: [:], notesOmitted: !options.includesNotes), format: format, warnings: warnings, parts: summary.parts, themes: [])
+        var p = Presentation(size: summary.size, slides: slides); p.masters = []
+        p.preserve(.init(data: data, archive: archive, mainPart: main, limits: options.limits, original: p, slidePaths: Dictionary(uniqueKeysWithValues: slides.map { ($0.id, main) }), notesPaths: [:], notesOmitted: !options.includesNotes), format: format, warnings: warnings, parts: summary.parts, details: .init { [format, options] in try LegacyXMLSource($0, format: format, options: options) })
         return .init(presentation: p)
     }
 }

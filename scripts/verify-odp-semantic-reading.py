@@ -20,7 +20,7 @@ def main():
     parser.add_argument("--schema-rng", type=Path)
     args = parser.parse_args()
     path = ROOT / "Tests/SwiftSlidesTests/Fixtures/semantic-reading.odp"
-    model = json.loads(subprocess.check_output([str(args.cli.resolve()), "read-json", str(path)], text=True))
+    model = json.loads(subprocess.check_output([str(args.cli.resolve()), "details-json", str(path)], text=True))
     with zipfile.ZipFile(path) as package:
         content = ET.fromstring(package.read("content.xml"))
         element = next(n for n in content.iter(f"{{{DRAW}}}custom-shape") if n.get(f"{{{XML}}}id") == "enhanced")

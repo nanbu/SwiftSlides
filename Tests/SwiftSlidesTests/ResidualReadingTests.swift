@@ -46,15 +46,15 @@ import SwiftSlides
     #expect(try PresentationFormat.detect(data) == .keynote)
     let p=try Presentation(data:data)
     #expect(p.sourceFormat == .keynote && p.size == .init(width:960,height:540))
-    #expect(p.slides.map(\.id) == ["20","21"] && p.slides[1].isHidden == true)
-    #expect(p.slides[0].elements.map(\.nativeObjectID) == [30,31,32])
-    #expect(p.slides[0].elements[0].frame == .init(x:12,y:24,width:200,height:80))
-    #expect(p.slides[0].elements[0].text?.plainText == "Fictional title\nSecond line")
-    #expect(abs(p.slides[0].elements[0].rotation-0.5*180 / .pi) < 0.0001)
-    #expect(p.slides[0].notes?.plainText == "Fictional notes")
-    #expect(p.slides[0].elements[1].image?.path == "Data/fixture.png")
+    #expect(p.slides.map(\.id) == ["20","21"] && p.native.slides[1].isHidden == true)
+    #expect(p.native.slides[0].elements.map(\.nativeObjectID) == [30,31,32])
+    #expect(p.native.slides[0].elements[0].frame == .init(x:12,y:24,width:200,height:80))
+    #expect(p.native.slides[0].elements[0].text?.plainText == "Fictional title\nSecond line")
+    #expect(abs(p.native.slides[0].elements[0].rotation-0.5*180 / .pi) < 0.0001)
+    #expect(p.native.slides[0].notes?.plainText == "Fictional notes")
+    #expect(p.native.slides[0].elements[1].image?.path == "Data/fixture.png")
     #expect(try p.asset(at:"Data/fixture.png") == fixture("fixture.png"))
-    #expect(p.slides[0].elements[2].kind == .opaque)
+    #expect(p.native.slides[0].elements[2].kind == .opaque)
     let inventory=try p.readKeynoteObjects(),unknown=try #require(inventory.objects.first { $0.id == 32 })
     #expect(unknown.type == 9999 && unknown.fields[0].number == 99)
     #expect(unknown.fields[0].bytes == Data([0,255])+Data("Fictional unknown".utf8))
@@ -99,7 +99,7 @@ import SwiftSlides
     #expect(try JSONDecoder().decode(SourceXMLNode.self,from:JSONEncoder().encode(read.root)) == read.root)
     #expect(!read.diagnostics.isEmpty)
     #expect(throws:SlideError.self) { try p.readSourceXML(at:"ppt/media/image1.png") }
-    #expect(p.slides[0].elements[0].sourceProperties?.name == "sp")
+    #expect(p.native.slides[0].elements[0].sourceProperties?.name == "sp")
 }
 
 @Test func passwordAsyncAPIsAndCancellation() async throws {
@@ -174,22 +174,22 @@ import SwiftSlides
         theme.child("themeElements")?.child("fmtScheme")?.replace("effectStyleLst",with:try MarkupNode.fragment("<a:effectStyleLst><a:effectStyle><a:effectLst><a:outerShdw dist=\"38100\" dir=\"5400000\"><a:schemeClr val=\"phClr\"/></a:outerShdw></a:effectLst></a:effectStyle></a:effectStyleLst>"))
         parts[themePath]=Data(theme.xml.utf8)
     }
-    let p=try Presentation(data:data),slide=p.slides[0],element=slide.elements[0]
+    let p=try Presentation(data:data),slide=p.native.slides[0],element=slide.elements[0]
     let read=try p.resolveElement(slideID:slide.id,elementID:element.id)
     #expect(element.frame == nil)
-    #expect(read.element.frame == .init(x:10,y:20,width:100,height:50))
+    #expect(read.details.frame == .init(x:10,y:20,width:100,height:50))
     #expect(read.origins["frame"]?.kind == .layout)
-    #expect(read.element.rotation == 90 && read.element.isFlippedHorizontally && !read.element.isFlippedVertically)
-    #expect(read.element.fill == .solid(.theme("accent1")))
+    #expect(read.details.rotation == 90 && read.details.isFlippedHorizontally && !read.details.isFlippedVertically)
+    #expect(read.details.fill == .solid(.theme(.accent1)))
     #expect(read.origins["fill"]?.kind == .theme)
-    #expect(read.element.stroke?.color == .rgb("ABCDEF") && read.element.stroke?.width == 2)
-    #expect(read.element.geometry == nil && read.element.customGeometry?.paths.first?.commands.count == 2)
-    #expect(read.element.effects?.direct == [.outerShadow(.init(distance:3,direction:90,color:.rgb("114477")))])
+    #expect(read.details.stroke?.fill == .solid(.rgb("ABCDEF")) && read.details.stroke?.width == 2)
+    #expect(read.details.geometry == nil && read.details.customGeometry?.paths.first?.commands.count == 2)
+    #expect(read.details.effects?.direct == [.outerShadow(.init(distance:3,direction:90,color:.rgb("114477")))])
     #expect(read.origins["effects"]?.kind == .theme)
-    #expect(read.element.text?.paragraphs[0].runs[0].style.font.size == 20)
-    #expect(read.element.text?.paragraphs[0].runs[0].style.bold == false)
-    #expect(read.element.text?.paragraphs[0].runs[0].style.font.family == read.theme?.bodyFont.family)
-    #expect(read.element.text?.paragraphs[0].style.alignment == .right)
+    #expect(read.details.text?.paragraphs[0].runs[0].style.font.size == 20)
+    #expect(read.details.text?.paragraphs[0].runs[0].style.bold == false)
+    #expect(read.details.text?.paragraphs[0].runs[0].style.font.family == read.theme?.bodyFont.family)
+    #expect(read.details.text?.paragraphs[0].style.alignment == .right)
     #expect(read.colorMap["accent1"] == "accent2")
     #expect(try p.write().data == data)
     // 明示的な空の効果リストは継承した影を消す。
@@ -198,16 +198,16 @@ import SwiftSlides
     root.descendants("sp").first?.child("spPr")?.content.append(.node(try MarkupNode.fragment("<a:effectLst/>")))
     directParts[path]=Data(root.xml.utf8)
     let cleared=try Presentation(data:ZIPWriter.write(directParts,compress:false))
-    let empty=try cleared.resolveElement(slideID:cleared.slides[0].id,elementID:cleared.slides[0].elements[0].id)
-    #expect(empty.element.effects?.direct == [] && empty.origins["effects"]?.kind == .direct)
+    let empty=try cleared.resolveElement(slideID:cleared.native.slides[0].id,elementID:cleared.native.slides[0].elements[0].id)
+    #expect(empty.details.effects?.direct == [] && empty.origins["effects"]?.kind == .direct)
     // 解決不能な上位参照を継承元の値へ置き換えて成功扱いしない。
     let invalidShape=try #require(root.descendants("sp").first)
     invalidShape.child("spPr")?.remove(["effectLst"])
     invalidShape.replace("style",with:try MarkupNode.fragment("<p:style><a:fillRef idx=\"999\"/><a:lnRef idx=\"999\"/><a:effectRef idx=\"999\"/></p:style>"))
     directParts[path]=Data(root.xml.utf8)
     let invalid=try Presentation(data:ZIPWriter.write(directParts,compress:false))
-    let unresolved=try invalid.resolveElement(slideID:invalid.slides[0].id,elementID:invalid.slides[0].elements[0].id)
-    #expect(unresolved.element.fill == nil && unresolved.element.stroke == nil && unresolved.element.effects == nil)
+    let unresolved=try invalid.resolveElement(slideID:invalid.native.slides[0].id,elementID:invalid.native.slides[0].elements[0].id)
+    #expect(unresolved.details.fill == nil && unresolved.details.stroke == nil && unresolved.details.effects == nil)
     #expect(unresolved.origins["fill"] == nil && unresolved.origins["stroke"] == nil && unresolved.origins["effects"] == nil)
     #expect(unresolved.diagnostics.filter { $0.code == "styleUnresolved" && $0.message.contains("999") }.count == 3)
 }
@@ -218,7 +218,7 @@ import SwiftSlides
         let cache="<c:numLit><c:ptCount val=\"3\"/><c:pt idx=\"2\"><c:v>42</c:v></c:pt></c:numLit>"
         parts[path]=Data("<c:chartSpace xmlns:c=\"\(ns)\"><c:chart><c:plotArea><c:bubbleChart><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:xVal>\(cache)</c:xVal><c:yVal>\(cache)</c:yVal><c:bubbleSize>\(cache)</c:bubbleSize><c:cat><c:multiLvlStrRef><c:f>Sheet1!A1:B3</c:f><c:multiLvlStrCache><c:ptCount val=\"3\"/><c:lvl><c:pt idx=\"0\"><c:v>Outer</c:v></c:pt></c:lvl><c:lvl><c:pt idx=\"2\"><c:v>Inner</c:v></c:pt></c:lvl></c:multiLvlStrCache></c:multiLvlStrRef></c:cat><c:trendline><c:trendlineType val=\"linear\"/></c:trendline></c:ser></c:bubbleChart></c:plotArea></c:chart></c:chartSpace>".utf8)
     }
-    let p=try Presentation(data:data),chart=try #require(p.slides[0].elements[1].chart),series=try #require(chart.groups.first?.series.first)
+    let p=try Presentation(data:data),chart=try #require(p.native.slides[0].elements[1].chart),series=try #require(chart.groups.first?.series.first)
     #expect(chart.groups[0].kind == "bubbleChart")
     #expect(series.xValues?.points.map(\.index) == [2])
     #expect(series.yValues?.points[0].number == 42 && series.bubbleSizes?.pointCount == 3)
@@ -235,7 +235,7 @@ import SwiftSlides
         let xml="<wrapper xmlns:anim=\"urn:oasis:names:tc:opendocument:xmlns:animation:1.0\" xmlns:smil=\"urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><anim:par smil:begin=\"rect-one.click\"><anim:animate smil:targetElement=\"rect-one\" smil:dur=\"2s\"/><anim:audio xlink:href=\"https://example.com/fictional.wav\"/></anim:par><office:annotation office:name=\"fictional-comment\"><dc:creator>Fictional Reviewer</dc:creator><dc:date>2026-01-01T00:00:00Z</dc:date><text:p>Fictional review</text:p></office:annotation><draw:custom-shape draw:id=\"custom\"><draw:enhanced-geometry draw:enhanced-path=\"M 0 0 L 10 10 Z\"/></draw:custom-shape></wrapper>"
         let extra=try MarkupNode.parse(Data(xml.utf8),part:path,limits:.init());page.content += extra.children.map { .node($0) };parts[path]=Data(root.xml.utf8)
     }
-    let p=try Presentation(data:data),slide=p.slides[0]
+    let p=try Presentation(data:data),slide=p.native.slides[0]
     #expect(slide.timing?.targetElementIDs == ["rect-one"])
     #expect(slide.timing?.root.children.first?.attributes["urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0|begin"] == "rect-one.click")
     #expect(slide.media?.first?.reference.externalTarget == "https://example.com/fictional.wav")
@@ -256,14 +256,15 @@ import SwiftSlides
         parts["ppt/authors/fictional.xml"]=Data("<m:authorLst xmlns:m=\"\(namespace)\"><m:author id=\"a1\" name=\"Fictional Reviewer\" initials=\"FR\" providerId=\"fictional\"/></m:authorLst>".utf8)
         parts["ppt/comments/fictional.xml"]=Data("<m:cmLst xmlns:m=\"\(namespace)\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:cm id=\"c1\" authorId=\"a1\" status=\"resolved\" created=\"2026-01-01T00:00:00Z\"><m:pos x=\"12700\" y=\"25400\"/><m:txBody><a:bodyPr/><a:p><a:r><a:rPr b=\"1\"/><a:t>Fictional review</a:t></a:r></a:p></m:txBody><m:spMkLst><m:spMk id=\"2\"/></m:spMkLst><m:task completed=\"1\"/><m:replyLst><m:reply id=\"r1\" authorId=\"a1\"><m:txBody><a:bodyPr/><a:p><a:r><a:t>Fictional reply</a:t></a:r></a:p></m:txBody></m:reply></m:replyLst></m:cm></m:cmLst>".utf8)
     }
-    let p=try Presentation(data:data),thread=try #require(p.slides[0].commentThreads?.first)
+    let p=try Presentation(data:data),thread=try #require(p.native.slides[0].commentThreads?.first)
     #expect(thread.authorName == "Fictional Reviewer" && thread.authorProperties?["providerId"] == "fictional")
     #expect(thread.x == 1 && thread.y == 2 && thread.status == "resolved")
     #expect(thread.text.paragraphs[0].runs[0].style.bold == true)
     #expect(thread.anchors.map(\.name) == ["spMkLst","task"])
     #expect(thread.replies.first?.text.plainText == "Fictional reply")
     #expect(try p.write().data == data)
-    var edited=p;edited.slides[0].commentThreads=[]
+    #expect(p.slides[0].comments.first?.replies.count == 1)
+    var edited=p;edited.slides[0].comments=[]
     #expect(throws:SlideError.self) { try edited.write().data }
     var duplicateParts=try parts(data)
     duplicateParts["ppt/comments/fictional.xml"]=Data(String(decoding:duplicateParts["ppt/comments/fictional.xml"]!,as:UTF8.self).replacingOccurrences(of:"id=\"r1\"",with:"id=\"c1\"").utf8)
@@ -271,7 +272,7 @@ import SwiftSlides
 }
 
 @Test func keynoteNativeStylesTablesChartsAndBuilds() throws {
-    let data=try fixture("native-advanced.keynote.zip"),p=try Presentation(data:data),slide=p.slides[0]
+    let data=try fixture("native-advanced.keynote.zip"),p=try Presentation(data:data),slide=p.native.slides[0]
     let shape=slide.elements[0],table=try #require(slide.elements[1].table),chart=try #require(slide.elements[2].chart)
     #expect(shape.fill == .solid(.rgb("FF0000")))
     #expect(shape.text?.plainText == "A😀B\n次の行")
@@ -301,8 +302,8 @@ import SwiftSlides
         let masterPath="ppt/slideMasters/slideMaster1.xml",master=try MarkupNode.parse(parts[masterPath]!,part:masterPath,limits:.init())
         master.child("cSld")?.replace("bg",with:try MarkupNode.fragment("<p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></p:bgPr></p:bg>"));parts[masterPath]=Data(master.xml.utf8)
     }
-    let p=try Presentation(data:data),slide=p.slides[0],resolved=try p.resolveElement(slideID:slide.id,elementID:slide.elements[0].id)
-    #expect(resolved.element.stroke == nil && resolved.origins["stroke"]?.kind == .direct)
+    let p=try Presentation(data:data),slide=p.native.slides[0],resolved=try p.resolveElement(slideID:slide.id,elementID:slide.elements[0].id)
+    #expect(resolved.element.stroke == Stroke.none && resolved.origins["stroke"]?.kind == .direct)
     #expect(resolved.background == Fill.none)
 }
 
@@ -313,7 +314,7 @@ import SwiftSlides
         page.content.append(.node(frame));parts[path]=Data(root.xml.utf8)
         parts["ObjectFictional/content.xml"]=Data("<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:chart=\"urn:oasis:names:tc:opendocument:xmlns:chart:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\"><office:body><office:chart><chart:chart chart:class=\"chart:bar\"><chart:plot-area><chart:axis chart:dimension=\"x\"><chart:categories table:cell-range-address=\"$local-table.$A$2:.$A$3\"/></chart:axis><chart:series chart:label-cell-address=\"$local-table.$B$1\" chart:values-cell-range-address=\"$local-table.$B$2:.$B$3\"/></chart:plot-area><table:table table:name=\"local-table\"><table:table-row><table:table-cell/><table:table-cell><text:p>Fictional series</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell><text:p>A</text:p></table:table-cell><table:table-cell office:value-type=\"float\" office:value=\"12.5\"/></table:table-row><table:table-row><table:table-cell><text:p>B</text:p></table:table-cell><table:table-cell/></table:table-row></table:table></chart:chart></office:chart></office:body></office:document-content>".utf8)
     }
-    let p=try Presentation(data:data),chart=try #require(p.slides[0].elements.last?.chart),series=chart.groups[0].series[0]
+    let p=try Presentation(data:data),chart=try #require(p.native.slides[0].elements.last?.chart),series=chart.groups[0].series[0]
     #expect(chart.part.path == "ObjectFictional/content.xml" && chart.properties?.name == "document-content")
     #expect(series.title == "Fictional series" && series.categories?.points.map(\.text) == ["A","B"])
     #expect(series.values?.points.map(\.index) == [0] && series.values?.points[0].number == 12.5)
@@ -321,22 +322,22 @@ import SwiftSlides
     var source=try parts(data)
     source["ObjectFictional/content.xml"]=Data(String(decoding:source["ObjectFictional/content.xml"]!,as:UTF8.self).replacingOccurrences(of:"$local-table.$B$2",with:"$external-table.$B$2").utf8)
     let external=try Presentation(data:ZIPWriter.write(source,compress:false))
-    #expect(external.slides[0].elements.last?.chart?.groups[0].series[0].values?.points == [])
+    #expect(external.native.slides[0].elements.last?.chart?.groups[0].series[0].values?.points == [])
     #expect(external.readWarnings.contains { $0.message.contains("rangeを解決") })
 }
 
 @Test func keynoteUnsupportedCellsRemainOpaque() throws {
-    let data=try fixture("native-unsupported-cell.keynote.zip"),p=try Presentation(data:data),table=p.slides[0].elements[1]
+    let data=try fixture("native-unsupported-cell.keynote.zip"),p=try Presentation(data:data),table=p.native.slides[0].elements[1]
     #expect(table.kind == .opaque && table.table == nil && table.nativeObjectID == 80)
     #expect(p.readWarnings.contains { $0.message.contains("セルstorage版6") })
     let original=try #require(parts(data)["Index/Document.iwa"])
     #expect(try p.asset(at:"Index/Document.iwa") == original)
     #expect(try p.readKeynoteObjects().objects.contains { $0.type == 6002 })
-    #expect(p.slides[0].elements[2].chart != nil)
+    #expect(p.native.slides[0].elements[2].chart != nil)
 }
 
 @Test func keynoteNativeBezierPathsAndConnectors() throws {
-    let presentation=try Presentation(data:fixture("native-paths.keynote.zip")),elements=presentation.slides[0].elements
+    let presentation=try Presentation(data:fixture("native-paths.keynote.zip")),elements=presentation.native.slides[0].elements
     #expect(elements.map(\.kind) == [.shape,.connector])
     #expect(elements[0].isFlippedHorizontally && !elements[0].isFlippedVertically)
     let path=try #require(elements[0].customGeometry?.paths.first)
@@ -348,6 +349,6 @@ import SwiftSlides
     #expect(throws:SlideError.self) { try Presentation(data:fixture("native-invalid-path.keynote.zip")) }
     let unknown=try Presentation(data:fixture("native-unknown-path.keynote.zip"))
     let rawUnknown=try unknown.readKeynoteObjects()
-    #expect(unknown.slides[0].elements[0].customGeometry == nil)
+    #expect(unknown.native.slides[0].elements[0].customGeometry == nil)
     #expect(!unknown.readWarnings.isEmpty && rawUnknown.objects(id:30).first?.rawData.isEmpty == false)
 }

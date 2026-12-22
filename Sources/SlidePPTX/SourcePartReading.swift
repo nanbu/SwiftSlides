@@ -48,27 +48,38 @@ extension PPTXReader {
 }
 
 extension Presentation {
-    func sourcePartReader() throws -> PPTXReader {
+    func sourcePartReader(collectsDetails: Bool = false) throws -> PPTXReader {
         try Task.checkCancellation()
         guard sourceFormat == nil || sourceFormat == .pptx || sourceFormat == .pptm else { throw SlideError.unsafeEdit("この形式のmaster/layout読取は未対応です") }
         if let storage {
             var extra: [String:Data] = [:], types: [String:String] = [:]
             for clone in slideClones.values { extra.merge(clone.parts,uniquingKeysWith:{ a,_ in a }); types.merge(clone.contentTypes,uniquingKeysWith:{ a,_ in a }) }
-            return try PPTXReader(storage.data,options:.init(limits:storage.limits),extraParts:extra,extraTypes:types)
+            return try PPTXReader(storage.data,options:.init(limits:storage.limits,workbookProvider:storage.workbookProvider),extraParts:extra,extraTypes:types,collectsDetails:collectsDetails)
         }
         guard !slideClones.isEmpty else { throw SlideError.missingPart("原本master/layout") }
-        return try PPTXReader(CodecSet([.pptx]).write(self).data,options:.init())
+        return try PPTXReader(CodecSet([.pptx]).write(self).data,options:.init(),collectsDetails:collectsDetails)
     }
-    public func readLayout(at path: String) throws -> SlideLayoutReadResult {
-        let reader = try sourcePartReader(); let layout = try reader.layout(at:path)
-        return .init(layout:layout,warnings:reader.warnings.result)
+}
+
+extension NativeDetailSource {
+    /// 原本と取り込んだパーツから、求められたスライドだけを読む。
+    static let pptx = NativeDetailSource(document: { presentation in
+        let reader = try presentation.sourcePartReader(collectsDetails: true)
+        let root = try reader.tree(reader.package.mainPart)
+        return try .init(defaultTextStyle: reader.listStyle(root.child("defaultTextStyle"), part: reader.package.mainPart), themes: reader.themes())
+    }, slide: { presentation, id in
+        guard let path = presentation.slideClones[id]?.slidePath ?? presentation.storage?.slidePaths[id] else { return nil }
+        return try presentation.sourcePartReader(collectsDetails: true).readSlide(id: id, path: path)
+    }, layout: { presentation, id in
+        guard presentation.hasSourcePart(id) else { return nil }
+        return try presentation.sourcePartReader(collectsDetails: true).layout(at: id)
+    }, master: { presentation, id in
+        guard presentation.hasSourcePart(id) else { return nil }
+        return try presentation.sourcePartReader(collectsDetails: true).master(at: id)
+    })
+}
+extension Presentation {
+    fileprivate func hasSourcePart(_ path: String) -> Bool {
+        storage?.archive.entries[path] != nil || slideClones.values.contains { $0.parts[path] != nil }
     }
-    public func readMaster(at path: String) throws -> SlideMasterReadResult {
-        let reader = try sourcePartReader(); let master = try reader.master(at:path)
-        return .init(master:master,warnings:reader.warnings.result)
-    }
-    @concurrent public func readLayout(at path: String) async throws -> SlideLayoutReadResult { try readLayoutSync(at:path) }
-    @concurrent public func readMaster(at path: String) async throws -> SlideMasterReadResult { try readMasterSync(at:path) }
-    private func readLayoutSync(at path: String) throws -> SlideLayoutReadResult { try readLayout(at:path) }
-    private func readMasterSync(at path: String) throws -> SlideMasterReadResult { try readMaster(at:path) }
 }

@@ -68,7 +68,7 @@ enum PPTXInventory {
                 guard nodes.count == elements.count else { throw SlideError.unsafeEdit("原本要素の位置対応が不明です") }
                 for (element, node) in zip(elements, nodes) {
                     owners[ObjectIdentifier(node)] = element.id
-                    if element.kind == .group { try bind(element.children, to: node) }
+                    if case .group(let group) = element.content { try bind(group.children, to: node) }
                 }
             }
             if let id = slides[part.path], let slide = storage.originalSlides.first(where: { $0.id == id }), let tree = root.child("cSld")?.child("spTree") {

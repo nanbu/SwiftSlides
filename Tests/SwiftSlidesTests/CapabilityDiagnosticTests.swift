@@ -12,7 +12,8 @@ import SwiftSlides
     #expect(font.evidence.first?.fixtureSHA256.count == 64)
     // 詳細宣言のない機能は、形式全体のpartialや別profileから補完しない。
     #expect(pptx.capability(for: "TXT-003", operation: .read, profile: .ooxmlStrict).status == .unverified)
-    #expect(pptx.capability(for: "TXT-003", operation: .create, profile: .ooxmlTransitional).status == .unverified)
+    #expect(pptx.capability(for: "TXT-003", operation: .create, profile: .ooxmlTransitional).status == .partial)
+    #expect(pptx.capability(for: "TXT-003", operation: .edit, profile: .ooxmlTransitional).status == .unverified)
     #expect(pptx.capability(for: "TXT-003", operation: .read, profile: "futureProfile").status == .unverified)
     #expect(pptx.capability(for: "FUTURE-001", operation: .read, profile: .ooxmlTransitional).evidence.isEmpty)
     let pptm = try CodecSet.all.capabilities(for: .pptm)
@@ -81,17 +82,17 @@ import SwiftSlides
     #expect(opaque.location.slideID == read.presentation.slides[1].id)
     #expect(opaque.location.elementID == read.presentation.slides[1].elements[0].id)
     #expect(opaque.location.sourceElement == "graphicFrame")
-    var presentation = read.presentation
-    presentation.slides[0].elements[0].text = .init("更新本文")
-    let write = try presentation.write()
+    var presentation = try Presentation(data: lossyFixture())
+    try presentation.slides[0].elements[0].editText { $0 = .init("更新本文") }
+    let write = try presentation.write(options: .init(losses: .report))
     let text = try #require(write.diagnostics.first { $0.feature == "TXT-002" })
     #expect(text.stage == .write)
-    #expect(text.action == .rewritten)
+    #expect(text.action == .dropped)
     #expect(text.location.slideID == presentation.slides[0].id)
     #expect(text.location.elementID == presentation.slides[0].elements[0].id)
-    #expect(text.location.sourceElement == "txBody")
+    #expect(text.location.sourceElement == "inline")
     #expect(write.diagnostics.map(\.count) == write.warnings.map(\.count))
-    #expect(throws: SlideError.self) { try presentation.write(options: .init(strict: true)) }
+    #expect(throws: SlideError.self) { try presentation.write() }
     #expect(try read.presentation.write().diagnostics.isEmpty)
     #expect(try read.presentation.write().data == source)
 }

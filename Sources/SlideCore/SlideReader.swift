@@ -20,9 +20,14 @@ public protocol PresentationSlideSource: Sendable {
     var summary: PresentationSummary { get }
     var slideDescriptors: [SlideDescriptor] { get }
     func slide(at index: Int) throws -> SlideReadResult
+    /// 元形式だけにある詳細な値。提供しないcodecではnil。
+    func nativeDetails(at index: Int) throws -> NativeDetails.Slide?
     func asset(at path: String) throws -> Data
 }
-extension PresentationSlideSource { public var cacheStatistics: ReadingCacheStatistics? { nil } }
+extension PresentationSlideSource {
+    public var cacheStatistics: ReadingCacheStatistics? { nil }
+    public func nativeDetails(at index: Int) throws -> NativeDetails.Slide? { nil }
+}
 /// 選択読取を追加するcodecの能力。既存PresentationCodecの実装を変更しない。
 public protocol SlideReadingCodec: PresentationCodec {
     func openSlides(_ data: Data, options: ReadOptions) throws -> any PresentationSlideSource
@@ -90,6 +95,15 @@ public struct SlideReader: Sendable {
         try Task.checkCancellation()
         guard let index = indices[id] else { throw SlideError.slideNotFound(id: id) }
         let result = try source.slide(at:index); try Task.checkCancellation(); return result
+    }
+    /// 元形式だけにある詳細な値を、そのスライドだけ読む。
+    public func nativeDetails(ofSlide id: String) throws -> NativeDetails.Slide? {
+        try Task.checkCancellation()
+        guard let index = indices[id] else { throw SlideError.slideNotFound(id: id) }
+        let result = try source.nativeDetails(at: index); try Task.checkCancellation(); return result
+    }
+    public func nativeDetails(ofElement elementID: String, onSlide slideID: String) throws -> NativeDetails.Element? {
+        try nativeDetails(ofSlide: slideID)?.element(id: elementID)
     }
     public func asset(at path: String) throws -> Data { try assetSync(at: path) }
     @concurrent public func asset(at path: String) async throws -> Data { try assetSync(at: path) }
@@ -168,6 +182,7 @@ private struct FileGuardedSource: PresentationSlideSource {
     var cacheStatistics: ReadingCacheStatistics? { source.cacheStatistics }
     var slideDescriptors: [SlideDescriptor] { source.slideDescriptors }
     func slide(at index: Int) throws -> SlideReadResult { try archive.validateFile(); let result = try source.slide(at: index); try archive.validateFile(); return result }
+    func nativeDetails(at index: Int) throws -> NativeDetails.Slide? { try archive.validateFile(); let result = try source.nativeDetails(at: index); try archive.validateFile(); return result }
     func asset(at path: String) throws -> Data { try archive.validateFile(); let result = try source.asset(at: path); try archive.validateFile(); return result }
 }
 extension CodecSet {

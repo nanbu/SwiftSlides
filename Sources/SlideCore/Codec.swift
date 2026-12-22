@@ -31,8 +31,12 @@ public enum SlideError: Error, Sendable, Equatable, CustomStringConvertible {
     case invalidModel(String)
     case slideNotFound(id: String)
     case elementNotFound(id: String)
+    /// 要素の種類が、編集しようとした種類と違う。
+    case contentMismatch(expected: String, actual: String)
     case outputFormatMismatch(format: PresentationFormat, fileExtension: String)
     case unsafeEdit(String)
+    /// 保存すると失う内容がある。すべての箇所を含む。
+    case lossyWrite([SlideDiagnostic])
     case stalePlan
     case wrongPassword
     case unsupportedEncryption(detail: String)
@@ -49,8 +53,10 @@ public enum SlideError: Error, Sendable, Equatable, CustomStringConvertible {
         case .invalidModel(let s): "モデルが不正です: \(s)"
         case .slideNotFound(let id): "スライドがありません: \(id)"
         case .elementNotFound(let id): "要素がありません: \(id)"
+        case .contentMismatch(let expected, let actual): "要素の種類が違います。必要な種類: \(expected)、実際の種類: \(actual)"
         case .outputFormatMismatch(let format, let ext): "保存形式 \(format.rawValue) と保存先の拡張子 .\(ext) が一致しません。"
         case .unsafeEdit(let s): "安全に保存できない編集: \(s)"
+        case .lossyWrite(let losses): "保存すると失う内容があります（\(losses.count)件）: " + losses.prefix(5).map(\.message).joined(separator: " / ")
         case .stalePlan: "保存計画の作成後に原本・モデル・保存条件・コーデック登録が変わりました。再計画してください。"
         case .wrongPassword: "パスワードが一致しません。"
         case .unsupportedEncryption(let s): "未対応の暗号方式: \(s)"
@@ -93,15 +99,58 @@ public struct ReadOptions: Sendable {
         self.geometryProvider = geometryProvider; self.workbookProvider = workbookProvider
     }
 }
-/// 保存に伴う警告を許容するか。strictは変更に伴う警告があればthrow。
+/// 保存で失う内容の扱い。
+public enum LossPolicy: Sendable, Equatable, Codable {
+    /// 失う内容があれば、すべての箇所を挙げてthrowする。
+    case reject
+    /// 保存し、失った内容をwarningsで返す。
+    case report
+    /// 指定した機能の損失だけを認める。
+    case allow(Set<FeatureID>)
+
+    private enum CodingKeys: String, CodingKey { case policy, features }
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        switch try c.decode(String.self, forKey: .policy) {
+        case "reject": self = .reject
+        case "report": self = .report
+        case "allow": self = .allow(Set(try c.decode([FeatureID].self, forKey: .features)))
+        case let name: throw DecodingError.dataCorruptedError(forKey: .policy, in: c, debugDescription: "未知の損失規則: \(name)")
+        }
+    }
+    /// 機能の順番をそろえ、同じ規則から同じfingerprintを作る。
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .reject: try c.encode("reject", forKey: .policy)
+        case .report: try c.encode("report", forKey: .policy)
+        case .allow(let features): try c.encode("allow", forKey: .policy); try c.encode(features.sorted { $0.rawValue < $1.rawValue }, forKey: .features)
+        }
+    }
+}
 public struct WriteOptions: Sendable, Equatable, Codable {
-    public var strict: Bool
+    public var losses: LossPolicy
+    /// コメントの保存を提供するまで、結果に影響しない。
+    public var commentStyle: CommentStyle
     public var compress: Bool
-    public init(strict: Bool = false, compress: Bool = true) { self.strict = strict; self.compress = compress }
+    public init(losses: LossPolicy = .reject, commentStyle: CommentStyle = .threaded, compress: Bool = true) {
+        self.losses = losses; self.commentStyle = commentStyle; self.compress = compress
+    }
+    /// 認めていない損失を全件まとめてthrowする。
+    package func checkLosses(_ warnings: [SlideWarning]) throws {
+        let losses = warnings.filter { $0.code == .droppedContent || $0.code == .substitutedContent }.filter { warning in
+            switch self.losses {
+            case .reject: true
+            case .report: false
+            case .allow(let features): warning.feature.map { !features.contains($0) } ?? true
+            }
+        }
+        if !losses.isEmpty { throw SlideError.lossyWrite(losses.map { var loss = $0.diagnostic(stage: .write); loss.severity = .error; return loss }) }
+    }
 }
 /// 機械的に判定できる警告。part/element単位に件数を集約する。
 public struct SlideWarning: Sendable, Equatable, Codable {
-    public enum Code: String, Sendable, Codable { case unsupportedContent, uninterpretedFormatting, unsupportedPart, notesOmitted, macrosPreserved, rewrittenContent, orphanedParts }
+    public enum Code: String, Sendable, Codable { case unsupportedContent, uninterpretedFormatting, unsupportedPart, notesOmitted, macrosPreserved, rewrittenContent, orphanedParts, droppedContent, substitutedContent }
     public var code: Code
     public var part: String
     public var element: String

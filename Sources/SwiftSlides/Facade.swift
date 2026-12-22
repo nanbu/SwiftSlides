@@ -45,7 +45,7 @@ extension Presentation {
     public func write(to url: URL, as format: PresentationFormat? = nil, options: WriteOptions = .init()) throws -> WriteResult { try CodecSet.all.write(self,to:url,as:format,options:options) }
 
     /// writerで検査できた変更だけを反映する。戻り値の警告を確認してから保存する。
-    public mutating func transaction(options: WriteOptions = .init(strict: true), _ body: (inout Presentation) throws -> Void) throws -> WriteResult {
+    public mutating func transaction(options: WriteOptions = .init(), _ body: (inout Presentation) throws -> Void) throws -> WriteResult {
         try CodecSet.all.transaction(&self, options: options, body)
     }
 

@@ -146,23 +146,23 @@ private func completionWire(_ field: UInt32, _ bytes: Data) -> Data { completion
     let data = try fixture("completion-flat.fodp"), p = try Presentation(data:data)
     #expect(try p.asset(at:"flat.xml") == data)
     #expect(try PresentationFormat.detect(data) == .odp)
-    #expect(p.size == .init(width:100,height:80) && p.slides[0].sizeOverride == nil)
-    #expect(p.slides[1].sizeOverride == .init(width:200,height:150) && p.slides[0].plainText == "Fictional")
-    #expect(try JSONDecoder().decode(Slide.self,from:JSONEncoder().encode(p.slides[1])) == p.slides[1])
+    #expect(p.size == .init(width:100,height:80) && p.native.slides[0].sizeOverride == nil)
+    #expect(p.native.slides[1].sizeOverride == .init(width:200,height:150) && p.native.slides[0].plainText == "Fictional")
+    #expect(try JSONDecoder().decode(NativeDetails.Slide.self,from:JSONEncoder().encode(p.native.slides[1])) == p.native.slides[1])
     #expect(throws:SlideError.self) { try p.write().data }
 }
 
 @Test func textAppearanceExplicitClearOverridesInheritedValues() throws {
-    var base = TextStyle(underline:true); base.appearance = .init(spacing:2,underlineStyle:"wavy",outline:.init(color:.rgb("000000"),width:1))
-    var direct = TextStyle(underline:false); direct.appearance = .init(outlineIsNone:true)
+    var base = NativeDetails.TextStyle(underline:true); base.appearance = .init(spacing:2,underlineStyle:"wavy",outline:.init(color:.rgb("000000"),width:1))
+    var direct = NativeDetails.TextStyle(underline:false); direct.appearance = .init(outlineIsNone:true)
     let merged = base.overlaying(direct)
     #expect(merged.appearance?.spacing == 2 && merged.appearance?.underlineStyle == "none")
     #expect(merged.appearance?.outline == nil && merged.appearance?.outlineIsNone == true)
     base.appearance = .init(fill:.gradient(.init(stops:[.init(position:0,color:.rgb("111111"))])))
     #expect(base.overlaying(.init(color:.rgb("FF0000"))).appearance?.fill == .solid(.rgb("FF0000")))
-    let shape = try Shape3D(extrusionHeight:3,source:SourceXMLNode(MarkupNode(name:"sp3d",namespace:NS.a,qualifiedName:"a:sp3d")))
-    #expect(TextAppearance(shape3D:shape).overlaying(.init(flatTextDepth:0)).shape3D == nil)
-    #expect(TextAppearance(flatTextDepth:0).overlaying(.init(shape3D:shape)).flatTextDepth == nil)
+    let shape = try NativeDetails.Shape3D(extrusionHeight:3,source:SourceXMLNode(MarkupNode(name:"sp3d",namespace:NS.a,qualifiedName:"a:sp3d")))
+    #expect(NativeDetails.TextAppearance(shape3D:shape).overlaying(.init(flatTextDepth:0)).shape3D == nil)
+    #expect(NativeDetails.TextAppearance(flatTextDepth:0).overlaying(.init(shape3D:shape)).flatTextDepth == nil)
 }
 
 @Test func spatialTransformsAndAnalyticGeometry() throws {
@@ -193,11 +193,11 @@ private func completionWire(_ field: UInt32, _ bytes: Data) -> Data { completion
         }
         parts[path] = Data(root.xml.utf8)
     }
-    let p = try Presentation(data:data), chart = try #require(p.slides.flatMap(\.elements).compactMap(\.chart).first)
+    let p = try Presentation(data:data), chart = try #require(p.native.slides.flatMap(\.elements).compactMap(\.chart).first)
     #expect(chart.view3D?.rotationX == 30 && chart.view3D?.depth == 1.25)
     #expect(chart.surfaces?.first?.fill == .solid(.rgb("123456")))
     #expect(chart.axes.first { $0.kind == "valAx" }?.scale?.minorUnit == 2)
-    #expect(try JSONDecoder().decode(Chart.self,from:JSONEncoder().encode(chart)) == chart)
+    #expect(try JSONDecoder().decode(NativeDetails.Chart.self,from:JSONEncoder().encode(chart)) == chart)
 }
 
 @Test func customODPEngineRequiresExplicitProvider() throws {
@@ -208,14 +208,14 @@ private func completionWire(_ field: UInt32, _ bytes: Data) -> Data { completion
         parts["content.xml"] = Data(root.xml.utf8)
     }
     let opaque = try Presentation(data:data)
-    #expect(opaque.slides[0].elements.first { $0.geometryEngine == "fictional.engine" }?.kind == .opaque)
+    #expect(opaque.native.slides[0].elements.first { $0.geometryEngine == "fictional.engine" }?.kind == .opaque)
     var options = ReadOptions()
     options.geometryProvider = { request in
         #expect(request.engine == "fictional.engine")
         return .init(viewBox:.init(x:0,y:0,width:12,height:13),source:request.source)
     }
     let parsed = try Presentation(data:data,options:options)
-    #expect(parsed.slides[0].elements.first { $0.geometryEngine == "fictional.engine" }?.enhancedGeometry?.viewBox?.width == 12)
+    #expect(parsed.native.slides[0].elements.first { $0.geometryEngine == "fictional.engine" }?.enhancedGeometry?.viewBox?.width == 12)
 }
 
 @Test func contentMathMLBindingsAndNumericComponents() throws {
@@ -225,7 +225,7 @@ private func completionWire(_ field: UInt32, _ bytes: Data) -> Data { completion
         parts[path] = Data("<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><apply><plus/><cn type=\"rational\">1<sep/>2</cn><bind><csymbol cd=\"fns1\">lambda</csymbol><bvar><ci>x</ci></bvar><apply><times/><ci>x</ci><cn>2</cn></apply></bind></apply></math>".utf8)
     }
     let p = try Presentation(data:data)
-    let equation = try #require(p.slides.flatMap(\.elements).compactMap(\.equation).first { $0.root.children.first?.kind == .application })
+    let equation = try #require(p.native.slides.flatMap(\.elements).compactMap(\.equation).first { $0.root.children.first?.kind == .application })
     let apply = equation.root.children[0]
     #expect(apply.appliedOperator?.kind == .contentOperator && apply.appliedOperator?.name == "plus")
     #expect(apply.children[1].tokenParts == ["1","2"])
@@ -248,7 +248,7 @@ private func completionWire(_ field: UInt32, _ bytes: Data) -> Data { completion
         geometry.set("urn:oasis:names:tc:opendocument:xmlns:drawing:1.0|text-path-mode","path"); geometry.attributeNames["urn:oasis:names:tc:opendocument:xmlns:drawing:1.0|text-path-mode"] = "draw:text-path-mode"
         parts[path] = Data(root.xml.utf8)
     }
-    let p = try Presentation(data:data), shape = try #require(p.slides[0].elements.first { $0.enhancedGeometry != nil })
+    let p = try Presentation(data:data), shape = try #require(p.native.slides[0].elements.first { $0.enhancedGeometry != nil })
     #expect(shape.transform2D?.matrix.tx == 3 && shape.transform2D?.matrix.ty == 4)
     #expect(shape.textPath?.enabled == true && shape.textPath?.mode == "path")
 }
@@ -279,7 +279,7 @@ private func completionWire(_ field: UInt32, _ bytes: Data) -> Data { completion
         parts["CompletionChart/content.xml"] = Data(##"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:chart="urn:oasis:names:tc:opendocument:xmlns:chart:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"><office:automatic-styles><style:style style:name="axis" style:family="chart" style:parent-style-name="base"><style:chart-properties chart:maximum="100" chart:reverse-direction="true"/></style:style><style:style style:name="plot" style:family="chart"><style:chart-properties chart:stacked="true"/></style:style><style:style style:name="surface" style:family="chart"><style:graphic-properties draw:fill="solid" draw:fill-color="#123456"/></style:style></office:automatic-styles><office:body><office:chart><chart:chart chart:class="chart:bar"><chart:plot-area chart:style-name="plot"><chart:axis chart:dimension="y" chart:style-name="axis"/><chart:series chart:style-name="surface"/><chart:floor chart:style-name="surface"/></chart:plot-area></chart:chart></office:chart></office:body></office:document-content>"##.utf8)
         parts["CompletionChart/styles.xml"] = Data(#"<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:chart="urn:oasis:names:tc:opendocument:xmlns:chart:1.0"><office:styles><style:style style:name="base" style:family="chart"><style:chart-properties chart:minimum="0" chart:interval-major="20" chart:interval-minor-divisor="4"/></style:style></office:styles></office:document-styles>"#.utf8)
     }
-    let p = try Presentation(data:data), chart = try #require(p.slides[0].elements.last?.chart)
+    let p = try Presentation(data:data), chart = try #require(p.native.slides[0].elements.last?.chart)
     #expect(chart.axes[0].minimum == 0 && chart.axes[0].maximum == 100)
     #expect(chart.axes[0].scale?.minorUnit == 5 && chart.axes[0].scale?.reversed == true)
     #expect(chart.groups[0].grouping == "stacked" && chart.groups[0].series[0].fill == .solid(.rgb("123456")))

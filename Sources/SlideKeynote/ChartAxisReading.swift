@@ -28,8 +28,9 @@ extension KeynoteSource {
                 else if let bytes = field.bytes {
                     values["wire:" + name] = bytes.base64EncodedString(); typed[name] = .bytes(bytes)
                     if name.hasSuffix("stroke"), let stroke = try nativeStroke(field.message(maxFields:options.limits.maxXMLNodes)) {
-                        var properties: [String:NativeValue] = ["width":.number(stroke.width),"source":.bytes(bytes)]
-                        if case .rgb(let hex) = stroke.color { properties["sRGB"] = .string(hex) }
+                        var properties: [String:NativeValue] = ["source":.bytes(bytes)]
+                        if let width = stroke.width { properties["width"] = .number(width) }
+                        if case .solid(let color) = stroke.fill, case .rgb(let hex) = color { properties["sRGB"] = .string(hex) }
                         typed[name] = .object(properties)
                     }
                 }

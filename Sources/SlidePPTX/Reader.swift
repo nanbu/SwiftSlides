@@ -42,6 +42,64 @@ extension Codec {
 }
 
 struct PPTXReader {
+    // 元形式の値を組み立てる場所なので、短い型名は詳細値を指す。
+    typealias Element = NativeDetails.Element
+    typealias Slide = NativeDetails.Slide
+    typealias ThemePart = NativeDetails.ThemePart
+    typealias SlideLayoutPart = NativeDetails.SlideLayoutPart
+    typealias SlideMasterPart = NativeDetails.SlideMasterPart
+    typealias NativeFeatureDescriptor = NativeDetails.NativeFeatureDescriptor
+    typealias MediaReference = NativeDetails.MediaReference
+    typealias Model3DReference = NativeDetails.Model3DReference
+    typealias Diagram = NativeDetails.Diagram
+    typealias SlideTransition = NativeDetails.SlideTransition
+    typealias TimingNode = NativeDetails.TimingNode
+    typealias SlideTiming = NativeDetails.SlideTiming
+    typealias SlideComment = NativeDetails.SlideComment
+    typealias CommentThread = NativeDetails.CommentThread
+    typealias TextStyle = NativeDetails.TextStyle
+    typealias TextAppearance = NativeDetails.TextAppearance
+    typealias TextRun = NativeDetails.TextRun
+    typealias TextField = NativeDetails.TextField
+    typealias Paragraph = NativeDetails.Paragraph
+    typealias TextBody = NativeDetails.TextBody
+    typealias TextStyleLevel = NativeDetails.TextStyleLevel
+    typealias TextListStyle = NativeDetails.TextListStyle
+    typealias EquationNode = NativeDetails.EquationNode
+    typealias Equation = NativeDetails.Equation
+    typealias Fill = NativeDetails.Fill
+    typealias GradientStop = NativeDetails.GradientStop
+    typealias GradientFill = NativeDetails.GradientFill
+    typealias PatternFill = NativeDetails.PatternFill
+    typealias PictureFill = NativeDetails.PictureFill
+    typealias ShapeGeometry = NativeDetails.ShapeGeometry
+    typealias ImageCrop = NativeDetails.ImageCrop
+    typealias Image = NativeDetails.Image
+    typealias StyleReference = NativeDetails.StyleReference
+    typealias OuterShadow = NativeDetails.OuterShadow
+    typealias VisualEffect = NativeDetails.VisualEffect
+    typealias ElementEffects = NativeDetails.ElementEffects
+    typealias DrawingEffect = NativeDetails.DrawingEffect
+    typealias Rotation3D = NativeDetails.Rotation3D
+    typealias Scene3D = NativeDetails.Scene3D
+    typealias Bevel3D = NativeDetails.Bevel3D
+    typealias Shape3D = NativeDetails.Shape3D
+    typealias TableCell = NativeDetails.TableCell
+    typealias Table = NativeDetails.Table
+    typealias TableCellBorder = NativeDetails.TableCellBorder
+    typealias Placeholder = NativeDetails.Placeholder
+    typealias ChartPoint = NativeDetails.ChartPoint
+    typealias ChartData = NativeDetails.ChartData
+    typealias ChartSeries = NativeDetails.ChartSeries
+    typealias ChartGroup = NativeDetails.ChartGroup
+    typealias ChartAxis = NativeDetails.ChartAxis
+    typealias Chart = NativeDetails.Chart
+    typealias ChartView3D = NativeDetails.ChartView3D
+    typealias ChartSurface = NativeDetails.ChartSurface
+    typealias ChartAxisScale = NativeDetails.ChartAxisScale
+
+    /// 原本XMLの写しと詳細値も集める。通常の読み取りでは作らない。
+    let collectsDetails: Bool
     let data: Data
     let package: OPCPackage
     let options: ReadOptions
@@ -49,8 +107,12 @@ struct PPTXReader {
     let extraTypes: [String: String]
     let warnings = WarningCollector()
     let tableBudget = TableReadBudget()
-    init(_ data: Data, options: ReadOptions, package: OPCPackage? = nil, extraParts: [String: Data] = [:], extraTypes: [String: String] = [:]) throws { self.extraParts = extraParts; self.extraTypes = extraTypes; self.data = data; self.options = options; self.package = try package ?? OPCPackage(data, limits: options.limits) }
+    init(_ data: Data, options: ReadOptions, package: OPCPackage? = nil, extraParts: [String: Data] = [:], extraTypes: [String: String] = [:], collectsDetails: Bool = false) throws { self.collectsDetails = collectsDetails; self.extraParts = extraParts; self.extraTypes = extraTypes; self.data = data; self.options = options; self.package = try package ?? OPCPackage(data, limits: options.limits) }
     func tree(_ part: String) throws -> MarkupNode { try MarkupNode.parse(extraParts[part] ?? package.archive.read(part), part: part, limits: options.limits) }
+    func xml(_ node: MarkupNode) -> String { collectsDetails ? node.xml : "" }
+    func source(_ node: MarkupNode) throws -> SourceXMLNode { collectsDetails ? try .init(node) : .empty }
+    func contentType(_ path: String) -> String? { extraTypes[path] ?? package.type(of: path) }
+    var conversion: ModelConversion { .init(contentType: contentType) }
     func warn(_ part: String, _ node: MarkupNode, _ code: SlideWarning.Code = .unsupportedContent, _ message: String = "未対応の要素を原本に保持します",
               feature: FeatureID? = nil, slideID: String? = nil, elementID: String? = nil) {
         warnings.add(code, part: part, element: node.name, message: message, feature: feature, slideID: slideID, elementID: elementID)
@@ -82,10 +144,11 @@ struct PPTXReader {
     func read() throws -> ReadResult {
         let (root,size,list,_) = try header()
         let metadata = try metadata()
-        var slides: [Slide] = [], slidePaths: [String:String] = [:], notesPaths: [String:String] = [:]
+        var conversion = conversion
+        var slides: [SlideCore.Slide] = [], slidePaths: [String:String] = [:], notesPaths: [String:String] = [:]
         for (id,path) in list {
             try Task.checkCancellation()
-            let slide = try readSlide(id:id,path:path)
+            let slide = try conversion.slide(readSlide(id:id,path:path))
             if let notes = try relationships(from:path).values.first(where: { $0.type == "notesSlide" })?.path { notesPaths[id] = notes }
             slidePaths[id] = path; slides.append(slide)
         }
@@ -96,13 +159,13 @@ struct PPTXReader {
             if part.path.hasSuffix("vbaProject.bin") { warnings.add(.macrosPreserved, part: part.path, element: "VBA", message: "マクロを原本のまま保持します。実行しません", feature: "SEC-005") }
             if let type = part.contentType, ["chart","diagram","oleObject","video","audio"].contains(where: { type.localizedCaseInsensitiveContains($0) }) { warnings.add(.unsupportedPart, part: part.path, element: "part", message: "未解釈パーツを保持します") }
         }
-        let sourceThemes = try themes()
         var presentation = Presentation(size: size, slides: slides, metadata: metadata)
+        presentation.masters = try masters(root, relationships: try relationships(from: package.mainPart), conversion: &conversion)
         if let raw = root.attr("firstSlideNum"), Int(raw) == nil { throw SlideError.corruptedPackage("最初のスライド番号が不正です") }
         presentation.firstSlideNumber = root.attr("firstSlideNum").flatMap(Int.init)
-        presentation.setDefaultTextStyle(listStyle(root.child("defaultTextStyle"), part: package.mainPart))
-        let storage = Preservation(data: data, archive: package.archive, mainPart: package.mainPart, limits: options.limits, originalSize: size, originalSlides: slides, originalMetadata: metadata, originalTheme: presentation.theme, slidePaths: slidePaths, notesPaths: notesPaths, notesOmitted: !options.includesNotes, originalFirstSlideNumber: presentation.firstSlideNumber)
-        presentation.preserve(storage, format: package.format, warnings: warnings.result, parts: package.parts, themes: sourceThemes)
+        var storage = Preservation(data: data, archive: package.archive, mainPart: package.mainPart, limits: options.limits, original: presentation, slidePaths: slidePaths, notesPaths: notesPaths, notesOmitted: !options.includesNotes)
+        storage.workbookProvider = options.workbookProvider
+        presentation.preserve(storage, format: package.format, warnings: warnings.result, parts: package.parts, details: .pptx)
         try Task.checkCancellation()
         return .init(presentation: presentation)
     }
@@ -137,7 +200,7 @@ struct PPTXReader {
         slide.media = try media(in: node.child("transition"), rels: rels, part: path)
         var native = commentResult.native
         for child in node.children where !(child.isP && ["cSld","clrMapOvr"].contains(child.name)) {
-            if child.isP, child.name == "transition" { slide.transition = try transition(child,part:path,slideID:id) }
+            if child.isP, child.name == "transition" { slide.transition = try transition(child,rels:rels,part:path,slideID:id) }
             else if child.isP, child.name == "timing" { slide.timing = try timing(child,part:path,slideID:id) }
             else { warn(path,child,slideID:id); native.append(try nativeFeature(child,rels:rels,part:path)) }
         }
@@ -145,22 +208,35 @@ struct PPTXReader {
         if let bgRef = c.child("bg")?.child("bgRef") { warn(path,bgRef,.uninterpretedFormatting,"テーマ背景参照を保持します。実効色は未解決です") }
         return slide
     }
-    func themes() throws -> [ThemePart] {
-        try package.parts.filter { ["application/vnd.openxmlformats-officedocument.theme+xml", "application/vnd.openxmlformats-officedocument.themeOverride+xml"].contains($0.contentType ?? "") }.map { part in
-            let root = try tree(part.path)
-            let isOverride = root.name == "themeOverride"
-            guard root.isA, root.name == "theme" || isOverride, let elements = isOverride ? root : root.child("themeElements") else { throw SlideError.corruptedPackage("不正なテーマ") }
-            func font(_ node: MarkupNode?) -> Font {
-                var supplemental: [String:String] = [:]
-                for f in node?.named("font") ?? [] { if let script = f.attr("script"), let face = f.attr("typeface") { supplemental[script] = face } }
-                return .init(family:node?.child("latin")?.attr("typeface"),eastAsianFamily:node?.child("ea")?.attr("typeface"),complexScriptFamily:node?.child("cs")?.attr("typeface"),supplementalFamilies:supplemental)
-            }
-            var colors: [String:Color] = [:]
-            for slot in elements.child("clrScheme")?.children ?? [] {
-                if let c = color(slot,part:part.path) { colors[slot.name] = c }
-            }
-            return ThemePart(path:part.path,name:root.attr("name") ?? "",titleFont:font(elements.child("fontScheme")?.child("majorFont")),bodyFont:font(elements.child("fontScheme")?.child("minorFont")),colors:colors,effectStyles:elements.child("fmtScheme")?.child("effectStyleLst")?.named("effectStyle").map { effects($0,style:nil,part:part.path) ?? .init(direct: []) },isOverride:isOverride)
+    /// マスターとレイアウトを文書の順に読む。
+    func masters(_ root: MarkupNode, relationships: [String: Relationship], conversion: inout ModelConversion) throws -> [SlideMaster] {
+        var result: [SlideMaster] = []
+        for entry in root.child("sldMasterIdLst")?.named("sldMasterId") ?? [] {
+            try Task.checkCancellation()
+            guard let id = entry.rel("id"), let path = relationships[id]?.path, relationships[id]?.type == "slideMaster" else { throw SlideError.invalidRelationship(part: package.mainPart, detail: "マスターの参照が不正です") }
+            let native = try master(at: path)
+            let theme = try native.themePath.map { try ModelConversion.theme(self.theme(at: $0)) } ?? .init()
+            result.append(try conversion.master(native, theme: theme, layouts: native.layoutPaths.map { try conversion.layout(layout(at: $0)) }))
         }
+        return result
+    }
+    func themes() throws -> [ThemePart] {
+        try package.parts.filter { ["application/vnd.openxmlformats-officedocument.theme+xml", "application/vnd.openxmlformats-officedocument.themeOverride+xml"].contains($0.contentType ?? "") }.map { try theme(at: $0.path) }
+    }
+    func theme(at path: String) throws -> ThemePart {
+        let root = try tree(path)
+        let isOverride = root.name == "themeOverride"
+        guard root.isA, root.name == "theme" || isOverride, let elements = isOverride ? root : root.child("themeElements") else { throw SlideError.corruptedPackage("不正なテーマ") }
+        func font(_ node: MarkupNode?) -> Font {
+            var supplemental: [String:String] = [:]
+            for f in node?.named("font") ?? [] { if let script = f.attr("script"), let face = f.attr("typeface") { supplemental[script] = face } }
+            return .init(family:node?.child("latin")?.attr("typeface"),eastAsianFamily:node?.child("ea")?.attr("typeface"),complexScriptFamily:node?.child("cs")?.attr("typeface"),supplementalFamilies:supplemental)
+        }
+        var colors: [String:Color] = [:]
+        for slot in elements.child("clrScheme")?.children ?? [] {
+            if let c = color(slot,part:path) { colors[slot.name] = c }
+        }
+        return ThemePart(path:path,name:root.attr("name") ?? "",titleFont:font(elements.child("fontScheme")?.child("majorFont")),bodyFont:font(elements.child("fontScheme")?.child("minorFont")),colors:colors,effectStyles:!collectsDetails ? nil : elements.child("fmtScheme")?.child("effectStyleLst")?.named("effectStyle").map { effects($0,style:nil,part:path) ?? .init(direct: []) },isOverride:isOverride)
     }
     func elements(_ parent: MarkupNode, rels: [String:Relationship], part: String, slideID: String?, ids: inout Set<String>) throws -> [Element] {
         var result: [Element] = []
@@ -183,8 +259,20 @@ struct PPTXReader {
             else { id = "opaque-\(result.count)-\(ids.count)"; guard ids.insert(id).inserted else { throw SlideError.corruptedPackage("opaque IDの重複") } }
             let props = node.child(kind == .group ? "grpSpPr" : "spPr")
             let xfrm = props?.child("xfrm") ?? node.child("xfrm")
-            var e = Element(id: id, name: cnv?.attr("name") ?? "", kind: kind, frame: rect(xfrm), geometry: props?.child("prstGeom").flatMap { $0.attr("prst") }.map { ShapeGeometry($0) }, fill: try fill(props, part: part), stroke: stroke(props?.child("ln"), part: part))
-            e.sourceProperties = try SourceXMLNode(node)
+            var e = Element(id: id, name: cnv?.attr("name") ?? "", kind: kind, frame: rect(xfrm), geometry: props?.child("prstGeom").flatMap { $0.attr("prst") }.map { ShapeGeometry($0, adjustments: adjustments(props?.child("prstGeom")?.child("avLst"))) }, fill: try fill(props, part: part), stroke: try stroke(props?.child("ln"), part: part))
+            if collectsDetails { e.sourceProperties = try SourceXMLNode(node) }
+            e.isHidden = boolean(cnv?.attr("hidden")); e.alternativeText = cnv?.attr("descr").flatMap { $0.isEmpty ? nil : $0 }
+            if let link = cnv?.child("hlinkClick") { e.link = try self.link(link, rels: rels, part: part) }
+            for ext in cnv?.child("extLst")?.children ?? [] {
+                if let value = ext.children.first(where: { $0.name == "decorative" && $0.namespace == "http://schemas.microsoft.com/office/drawing/2017/decorative" }) { e.isDecorative = boolean(value.attr("val")) ?? true }
+            }
+            if kind == .connector {
+                func connection(_ name: String) -> NativeDetails.ConnectionReference? {
+                    guard let end = drawingChild(node.child(nvName)?.child("cNvCxnSpPr"), name), let target = end.attr("id"), let site = end.attr("idx").flatMap(Int.init) else { return nil }
+                    return .init(elementID: target, site: site)
+                }
+                e.startConnection = connection("stCxn"); e.endConnection = connection("endCxn")
+            }
             e.customGeometry = try customGeometry(props?.child("custGeom"), part: part)
             e.effects = effects(props,style:node.child("style"),part:part)
             e.scene3D = try scene3D(drawingChild(props, "scene3d"), part: part)
@@ -196,9 +284,11 @@ struct PPTXReader {
             if let body = node.child("txBody") { e.text = try text(body, rels: rels, part: part) }
             if kind == .image {
                 guard let blip = node.child("blipFill")?.child("blip") else { throw SlideError.corruptedPackage("画像参照がありません") }
-                if let embed = blip.rel("embed"), let imageRel = rels[embed], imageRel.type == "image", let path = imageRel.path { e.image = .init(path: path, contentType: extraTypes[path] ?? package.type(of: path), alternativeText: cnv?.attr("descr") ?? "") }
-                else if let link = blip.rel("link"), let rel = rels[link], rel.isExternal { warn(part, blip, .unsupportedContent, "外部画像の参照を保持し、取得しません") }
+                if let embed = blip.rel("embed"), let imageRel = rels[embed], imageRel.type == "image", let path = imageRel.path { e.image = .init(path: path, contentType: contentType(path), alternativeText: cnv?.attr("descr") ?? "") }
+                else if let link = blip.rel("link"), let rel = rels[link], rel.isExternal { e.image = .init(externalTarget: rel.target); warn(part, blip, .unsupportedContent, "外部画像の参照を保持し、取得しません") }
                 else { throw SlideError.corruptedPackage("画像relationshipが不正です") }
+                e.image?.adjustments = imageAdjustments(blip, part: part)
+                if let vector = blip.descendants("svgBlip", ns: "http://schemas.microsoft.com/office/drawing/2016/SVG/main").first, let id = vector.rel("embed") { e.image?.vectorPath = rels[id]?.path }
                 e.image?.crop = try imageCrop(drawingChild(node.child("blipFill"),"srcRect"), part: part)
             }
             if kind == .table, let tbl = node.child("graphic")?.child("graphicData")?.child("tbl") { e.table = try table(tbl, rels: rels, part: part) }
@@ -208,16 +298,17 @@ struct PPTXReader {
                 e.chart = try chart(graphic, rels: rels, part: part)
                 e.model3D = try model3D(graphic, rels: rels, part: part)
                 e.diagram = try diagram(graphic, rels: rels, part: part)
-                e.setRawXML(node.xml); warn(part,node,feature: "OBJ-011",slideID: slideID,elementID: id) }
+                e.sourceKind = graphic?.children.first?.name ?? node.name
+                if collectsDetails { e.setRawXML(node.xml) }
+                warn(part,node,feature: "OBJ-011",slideID: slideID,elementID: id) }
             let extraProperties = props?.children.filter { !($0.isA && ["xfrm","prstGeom","custGeom","effectLst","effectDag","solidFill","noFill","gradFill","pattFill","blipFill","ln"].contains($0.name)) } ?? []
             for child in extraProperties { warn(part,child,.uninterpretedFormatting) }
-            if let av = props?.child("prstGeom")?.child("avLst"), !av.children.isEmpty { warn(part,av,.uninterpretedFormatting,"図形の調整値を原本で保持します") }
             if let style = node.child("style") { warn(part,style,.uninterpretedFormatting,"テーマ由来の図形書式参照を保持します。実効値は未解決です") }
             for child in node.children where ![nvName,"spPr","grpSpPr","txBody","style","blipFill","xfrm","graphic","sp","cxnSp","pic","graphicFrame","grpSp"].contains(child.name) { warn(part,child) }
             e.media = try media(in: node.child(nvName)?.child("nvPr"), rels: rels, part: part)
             let extra = node.children.filter { ![nvName,"spPr","grpSpPr","txBody","style","blipFill","xfrm","graphic","sp","cxnSp","pic","graphicFrame","grpSp"].contains($0.name) }
                 + extraProperties + (node.child(nvName)?.child("nvPr")?.children.filter { !($0.isP && $0.name == "ph") } ?? [])
-            if !extra.isEmpty { e.nativeFeatures = try extra.map { try nativeFeature($0, rels: rels, part: part) } }
+            if !extra.isEmpty, collectsDetails || kind == .opaque { e.nativeFeatures = try extra.map { try nativeFeature($0, rels: rels, part: part) } }
             result.append(e)
         }
         return result
@@ -244,20 +335,40 @@ struct PPTXReader {
             default: warn(part,c,.uninterpretedFormatting,"未解決の色を原本で保持します"); continue
             }
             switch base { case .system, .scRGB, .hsl, .preset: warn(part,c,.uninterpretedFormatting,"この基本色の実効値計算は未対応です",feature:"PNT-001"); default: break }
-            if c.children.isEmpty { switch base { case .sRGB(let s): return .rgb(s); case .scheme(let s): return .theme(s); default: break } }
-            let transforms = c.children.map { ColorTransform(name:$0.name,value:$0.attr("val"),namespace:$0.namespace) }
-            if transforms.contains(where: { !["alpha","alphaMod","alphaOff"].contains($0.name) || !$0.namespace.contains("drawingml") }) { warn(part,c,.uninterpretedFormatting,"未対応の色変換を順番付きで保持します",feature:"PNT-002") }
+            if c.children.isEmpty { switch base { case .sRGB(let s): return .rgb(s); case .scheme(let s): return .theme(.init(rawValue: s)); default: break } }
+            let transforms = c.children.map { ColorTransform(name:$0.name,value:$0.attr("val"),namespace:$0.isA ? NS.a : $0.namespace) }
+            if transforms.contains(where: { !["alpha","alphaMod","alphaOff"].contains($0.name) || !$0.namespace.contains("drawingml") }) { warn(part,c,.uninterpretedFormatting,"色変換は順番ごと保持します。実効値の計算は未対応です",feature:"PNT-002") }
             return .value(.init(base:base,transforms:transforms))
         }
         return nil
     }
-    func stroke(_ node: MarkupNode?, part: String) -> Stroke? {
+    func adjustments(_ node: MarkupNode?) -> [String: Double] {
+        var result: [String: Double] = [:]
+        for guide in node?.named("gd") ?? [] {
+            if let name = guide.attr("name"), let formula = guide.attr("fmla"), formula.hasPrefix("val "), let value = Double(formula.dropFirst(4)), value.isFinite { result[name] = value }
+        }
+        return result
+    }
+    func link(_ node: MarkupNode, rels: [String:Relationship], part: String) throws -> Link? {
+        guard let id = node.rel("id"), !id.isEmpty else { warn(part, node, .unsupportedContent, "参照先のない動作を原本に保持します", feature: "SHW-001"); return nil }
+        guard let rel = rels[id] else { throw SlideError.invalidRelationship(part: part, detail: "テキストリンクの参照がありません") }
+        if rel.isExternal { return .external(rel.target) }
+        if rel.type == "slide", let path = rel.path { return .slide(path) }
+        warn(part, node); return nil
+    }
+    /// 線なしは明示的な値として返す。塗りの指定がない線はtx1とみなす。
+    func stroke(_ node: MarkupNode?, part: String) throws -> Stroke? {
         guard let node else { return nil }
-        if node.child("noFill") != nil { return nil }
-        let c = color(node.child("solidFill"), part: part) ?? .theme("tx1")
-        let result = Stroke(color: c, width: (node.attr("w").flatMap(Double.init) ?? 12_700) / 12_700, dash: Stroke.Dash(rawValue: node.child("prstDash")?.attr("val") ?? "solid") ?? .solid, startArrow: Arrowhead(rawValue: node.child("headEnd")?.attr("type") ?? "none") ?? .none, endArrow: Arrowhead(rawValue: node.child("tailEnd")?.attr("type") ?? "none") ?? .none)
-        for c in node.children where !["solidFill","prstDash","headEnd","tailEnd"].contains(c.name) { warn(part,c,.uninterpretedFormatting) }
-        if !node.attributes.keys.filter({ $0 != "w" }).isEmpty { warn(part,node,.uninterpretedFormatting,"線の追加属性を原本で保持します") }
+        if node.child("noFill") != nil { return Stroke.none }
+        var result = Stroke(fill: conversion.fill(try fill(node, part: part)) ?? .solid(.theme(.text1)), width: node.attr("w").flatMap(Double.init).map { $0 / 12_700 },
+                            dash: Stroke.Dash(rawValue: node.child("prstDash")?.attr("val") ?? "solid") ?? .solid)
+        result.cap = node.attr("cap").flatMap { ["flat": .flat, "rnd": .round, "sq": .square][$0] }
+        if node.child("round") != nil { result.join = .round } else if node.child("bevel") != nil { result.join = .bevel }
+        else if let miter = node.child("miter") { result.join = .miter(limit: percentage(miter.attr("lim"))) }
+        result.startArrow = Arrowhead(rawValue: node.child("headEnd")?.attr("type") ?? "none") ?? .none
+        result.endArrow = Arrowhead(rawValue: node.child("tailEnd")?.attr("type") ?? "none") ?? .none
+        for c in node.children where !["solidFill","gradFill","pattFill","prstDash","headEnd","tailEnd","round","bevel","miter"].contains(c.name) { warn(part,c,.uninterpretedFormatting) }
+        if node.attributes.keys.contains(where: { !["w","cap"].contains($0) }) { warn(part,node,.uninterpretedFormatting,"線の追加属性を原本で保持します") }
         return result
     }
     func textStyle(_ node: MarkupNode?, part: String) -> TextStyle {
@@ -265,7 +376,7 @@ struct PPTXReader {
         var result = TextStyle(font: .init(family: node.child("latin")?.attr("typeface"), size: node.attr("sz").flatMap(Double.init).map { $0 / 100 }, eastAsianFamily: node.child("ea")?.attr("typeface"), complexScriptFamily: node.child("cs")?.attr("typeface")), bold: boolean(node.attr("b")), italic: boolean(node.attr("i")), underline: node.attr("u").map { $0 != "none" }, color: color(node.child("solidFill"), part: part), language: node.attr("lang"))
         result.appearance = textAppearance(node, part: part)
         for key in node.attributes.keys where !["sz","b","i","u","lang","dirty","smtClean","spc","baseline","cap","strike","kern"].contains(key) { warnings.add(.uninterpretedFormatting, part: part, element: key, message: "未対応の文字属性を原本で保持します") }
-        for c in node.children where !["latin","ea","cs","solidFill","hlinkClick","ln","effectLst","effectDag","scene3d","sp3d","gradFill","noFill","pattFill","blipFill"].contains(c.name) { warn(part,c,.uninterpretedFormatting) }
+        for c in node.children where !["latin","ea","cs","solidFill","hlinkClick","ln","effectLst","effectDag","scene3d","sp3d","gradFill","noFill","pattFill","blipFill","highlight"].contains(c.name) { warn(part,c,.uninterpretedFormatting) }
         if result.font.size?.isFinite == false { result.font.size = nil; warn(part,node,.uninterpretedFormatting) }
         return result
     }
@@ -286,10 +397,7 @@ struct PPTXReader {
                 switch child.isA ? child.name : "" {
                 case "r","fld":
                     var run = TextRun(child.child("t")?.text ?? "", style: textStyle(child.child("rPr"), part: part))
-                    if let link = child.child("rPr")?.child("hlinkClick"), let rid = link.rel("id") {
-                        guard let rel = rels[rid] else { throw SlideError.invalidRelationship(part: part, detail: "テキストリンクの参照がありません") }
-                        if rel.isExternal { run.link = .external(rel.target) } else if rel.type == "slide", let path = rel.path { run.link = .slide(path) } else { warn(part,link) }
-                    }
+                    if let link = child.child("rPr")?.child("hlinkClick"), link.rel("id") != nil { run.link = try self.link(link, rels: rels, part: part) }
                     runs.append(run)
                     if child.name == "fld" {
                         runs[runs.count - 1].field = .init(id: child.attr("id") ?? "", type: child.attr("type") ?? "", cachedText: run.text, paragraphStyle: child.child("pPr").map { styleLevel($0, part: part) })
@@ -307,10 +415,23 @@ struct PPTXReader {
             func margin(_ key: String, _ fallback: Double) -> Double { (body.attr(key).flatMap(Double.init) ?? fallback) / 12_700 }
             insets = Insets(top:margin("tIns",45_720),left:margin("lIns",91_440),bottom:margin("bIns",45_720),right:margin("rIns",91_440))
         }
-        if let body { for key in body.attributes.keys where !["lIns","rIns","tIns","bIns","anchor","wrap"].contains(key) { warnings.add(.uninterpretedFormatting,part:part,element:key,message:"テキスト領域の追加属性を原本で保持します") }; for child in body.children { warn(part,child,.uninterpretedFormatting) } }
+        if let body { for key in body.attributes.keys where !["lIns","rIns","tIns","bIns","anchor","wrap","vert","numCol","spcCol"].contains(key) { warnings.add(.uninterpretedFormatting,part:part,element:key,message:"テキスト領域の追加属性を原本で保持します") }; for child in body.children where !["noAutofit","normAutofit","spAutoFit"].contains(child.name) { warn(part,child,.uninterpretedFormatting) } }
         var result = TextBody(paragraphs:paragraphs,insets:insets,verticalAlignment:body?.attr("anchor").flatMap(VerticalAlignment.init),wrapsText:body?.attr("wrap").map { $0 != "none" },listStyle:node.child("lstStyle").flatMap { $0.children.isEmpty ? nil : listStyle($0,part:part) })
-        if let body { result.appearance = textAppearance(body, part: part) }
+        if let body {
+            if collectsDetails { result.appearance = textAppearance(body, part: part) }
+            if body.child("noAutofit") != nil { result.autofit = SlideCore.TextBody.Autofit.none }
+            else if let shrink = body.child("normAutofit") { result.autofit = .shrinkText(scale: percentage(shrink.attr("fontScale")) ?? 1) }
+            else if body.child("spAutoFit") != nil { result.autofit = .resizeShape }
+            result.direction = direction(body.attr("vert"), body, part: part)
+            result.columnCount = body.attr("numCol").flatMap(Int.init); result.columnSpacing = body.attr("spcCol").flatMap(Double.init).map { $0 / 12_700 }
+        }
         return result
+    }
+    func direction(_ raw: String?, _ node: MarkupNode, part: String) -> SlideCore.TextBody.Direction? {
+        guard let raw else { return nil }
+        let value: SlideCore.TextBody.Direction? = ["horz": .horizontal, "wordArtVert": .vertical, "eaVert": .verticalEastAsian, "vert": .rotated90, "vert270": .rotated270][raw]
+        if value == nil { warn(part, node, .uninterpretedFormatting, "未対応の文字の向きを原本で保持します: \(raw)", feature: "TXT-015") }
+        return value
     }
     func table(_ node: MarkupNode, rels: [String:Relationship], part: String) throws -> Table {
         let rowNodes = node.named("tr")
@@ -322,17 +443,20 @@ struct PPTXReader {
             var cells: [TableCell] = []
             for cell in row.named("tc") {
                 let properties = cell.child("tcPr")
-                var result = TableCell(fill: try fill(properties,part:part),border:stroke(properties?.child("lnL"),part:part),rowSpan:cell.attr("rowSpan").flatMap(Int.init) ?? 1,columnSpan:cell.attr("gridSpan").flatMap(Int.init) ?? 1,isMergeContinuation:on(cell.attr("hMerge")) || on(cell.attr("vMerge")))
+                var result = TableCell(fill: try fill(properties,part:part),rowSpan:cell.attr("rowSpan").flatMap(Int.init) ?? 1,columnSpan:cell.attr("gridSpan").flatMap(Int.init) ?? 1,isMergeContinuation:on(cell.attr("hMerge")) || on(cell.attr("vMerge")))
                 if let tx = cell.child("txBody") { result.text = try text(tx,rels:rels,part:part) }
                 if let properties, ["marL","marR","marT","marB"].contains(where:{ properties.attr($0) != nil }) {
                     func margin(_ key: String, _ fallback: Double) -> Double { (properties.attr(key).flatMap(Double.init) ?? fallback) / 12_700 }
                     result.insets = Insets(top:margin("marT",45_720),left:margin("marL",91_440),bottom:margin("marB",45_720),right:margin("marR",91_440))
                 }
                 let edges: [(String, TableCellBorder.Edge)] = [("lnL",.left),("lnR",.right),("lnT",.top),("lnB",.bottom),("lnTlToBr",.topLeftToBottomRight),("lnBlToTr",.bottomLeftToTopRight)]
-                let borders = edges.compactMap { name, edge -> TableCellBorder? in
+                let borders = try edges.compactMap { name, edge -> TableCellBorder? in
                     guard let border = drawingChild(properties,name) else { return nil }
-                    return .init(edge: edge, stroke: stroke(border,part:part), isExplicitlyNone: drawingChild(border,"noFill") != nil, rawXML: border.xml)
+                    let isNone = drawingChild(border,"noFill") != nil
+                    return .init(edge: edge, stroke: isNone ? nil : try stroke(border,part:part), isExplicitlyNone: isNone, rawXML: xml(border))
                 }
+                result.verticalAlignment = properties?.attr("anchor").flatMap(VerticalAlignment.init)
+                if let properties { result.textDirection = direction(properties.attr("vert"), properties, part: part) }
                 result.borders = borders.isEmpty ? nil : borders
                 for c in properties?.children ?? [] where !(c.isA && ["solidFill","noFill","gradFill","pattFill","blipFill","lnL","lnR","lnT","lnB","lnTlToBr","lnBlToTr"].contains(c.name)) { warn(part,c,.uninterpretedFormatting,"セルの個別辺・追加書式を原本で保持します") }
                 cells.append(result)
@@ -340,8 +464,13 @@ struct PPTXReader {
             rows.append(cells)
         }
         guard !widths.isEmpty, rows.allSatisfy({ $0.count == widths.count }) else { throw SlideError.corruptedPackage("表の列数が不整合です") }
-        if let pr = node.child("tblPr"), !pr.attributes.isEmpty { warn(part,pr,.uninterpretedFormatting,"表スタイルの適用フラグを原本で保持します") }
-        return .init(columnWidths:widths,rowHeights:heights,rows:rows,styleID:node.child("tblPr")?.child("tableStyleId")?.text)
+        var result = Table(columnWidths:widths,rowHeights:heights,rows:rows,styleID:node.child("tblPr")?.child("tableStyleId")?.text)
+        let flags = ["firstRow","lastRow","firstCol","lastCol","bandRow","bandCol"]
+        if let pr = node.child("tblPr") {
+            result.styleFlags = Set(flags.filter { on(pr.attr($0)) })
+            if pr.attributes.keys.contains(where: { !flags.contains($0) }) || pr.children.contains(where: { $0.name != "tableStyleId" }) { warn(part,pr,.uninterpretedFormatting,"表の追加書式を原本で保持します") }
+        }
+        return result
     }
 }
 
@@ -366,8 +495,13 @@ private struct PPTXSlideSource: PresentationSlideSource {
     func slide(at index: Int) throws -> SlideReadResult {
         guard list.indices.contains(index) else { throw SlideError.invalidModel("reader index範囲外") }
         let reader = try PPTXReader(data,options:options,package:package)
-        let slide = try reader.readSlide(id:list[index].0,path:list[index].1)
+        var conversion = reader.conversion
+        let slide = try conversion.slide(reader.readSlide(id:list[index].0,path:list[index].1))
         return .init(slide:slide,warnings:reader.warnings.result)
+    }
+    func nativeDetails(at index: Int) throws -> NativeDetails.Slide? {
+        guard list.indices.contains(index) else { throw SlideError.invalidModel("reader index範囲外") }
+        return try PPTXReader(data,options:options,package:package,collectsDetails:true).readSlide(id:list[index].0,path:list[index].1)
     }
     func asset(at path: String) throws -> Data { try package.archive.read(path) }
 }
