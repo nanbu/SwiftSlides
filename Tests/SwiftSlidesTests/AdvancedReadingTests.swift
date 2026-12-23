@@ -69,28 +69,28 @@ func advancedProjectionPreservesUnrelatedEditsAndRefusesMutations(_ name: String
     func index(_ name: String) throws -> Int { try #require(p.slides[0].elements.firstIndex { $0.name == name }) }
     let gradient = try index("Gradient"), pattern = try index("Pattern"), picture = try index("Picture fill"), poster = try index("Audio poster")
     let image = try #require(p.slides[0].elements.firstIndex { if case .image = $0.content { true } else { false } })
-    // 段階2以降で保存する項目は、値だけ変えて黙って捨てることをしない。
+    // まだ保存できない項目は、値だけ変えて黙って捨てることをしない。
     let mutations: [(inout Presentation) throws -> Void] = [
         { $0.slides[0].transition?.advancesOnClick = false; $0.slides[0].transition?.duration = .seconds(9) },
         { $0.slides[0].transition = nil },
         { $0.slides[0].comments[0].text = .init("changed") },
         { $0.slides[0].comments = [] },
-        { try $0.slides[0].elements[image].editImage { $0.crop.left = 0 } },
-        { try $0.slides[0].elements[poster].editMedia { $0.playback.volume = 0.25 } },
-        { $0.slides[0].elements[gradient].fill = .pattern(.init(.percent50, foreground: .white, background: .black)) }
+        { try $0.slides[0].elements[poster].editMedia { $0.playback.volume = 0.25 } }
     ]
     for (number, mutate) in mutations.enumerated() {
         var candidate = p; try mutate(&candidate)
         guard candidate.slides != p.slides else { Issue.record("変更\(number)がモデルに反映されていません"); continue }
         #expect(throws:SlideError.self, "変更\(number)") { try candidate.write().data }
     }
-    // 単色・塗りなし・継承への置き換えは保存できる。
-    for (i, fill) in [(gradient, Fill.solid(.white)), (pattern, nil), (picture, Fill.none)] {
+    // 別の種類の塗りと、継承への置き換えは保存できる。
+    for (i, fill) in [(gradient, Fill.solid(.white)), (gradient, .pattern(.init(.percent50, foreground: .white, background: .black))), (pattern, nil), (picture, Fill.none)] {
         var candidate = p; candidate.slides[0].elements[i].fill = fill
         let saved = try Presentation(data: candidate.write().data)
         #expect(saved.slides[0].elements[i].fill == fill)
     }
-    #expect(throws:SlideError.self) { try Presentation(slides:[Slide(elements:[p.slides[0].elements[gradient]])]).write().data }
+    var cropped = p; try cropped.slides[0].elements[image].editImage { $0.crop.left = 0 }
+    #expect(try Presentation(data: cropped.write().data).slides[0].elements[image].image?.crop == cropped.slides[0].elements[image].image?.crop)
+    #expect(try Presentation(data: Presentation(slides:[Slide(elements:[p.slides[0].elements[gradient]])]).write().data).slides[0].elements[0].fill == p.slides[0].elements[gradient].fill)
 }
 
 @Test func tableTextPatchKeepsDistinctBordersAndAdditionalXML() throws {

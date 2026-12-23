@@ -3,12 +3,12 @@
 提案書・分析資料をSwiftで作成し、PowerPointファイルを読み書きするMITライブラリ。
 テキスト、図形、線、フォント、レイアウトを同じ価値モデルで扱います。
 
-**0.2.0** — 開発中。 API互換性は未保証。PowerPointの全仕様への完全対応を意味しません。
+**0.3.0** — 開発中。 API互換性は未保証。PowerPointの全仕様への完全対応を意味しません。
 Swift 6.4+（Swift 6言語モード）、macOS 14+、iOS 17+。Foundation/FoundationXMLとシステムzlib、外部Swift依存なし。
 
 [APIリファレンス](https://nanbu.github.io/SwiftSlides/) · [復号APIのガイド](Sources/SlideDecrypt/SlideDecrypt.docc/SlideDecrypt.md) · [作例](docs/cookbook.md) · [仕様](docs/implementation-spec.md) · [形式設計](docs/format-design.md) · [検証](docs/verification.md)
 
-設計資料: [形式調査](docs/format-research.md) · [機能台帳](docs/feature-catalog.md) · [API将来設計](docs/api-design.md) · [作成・編集APIの設計（段階1まで実装）](docs/authoring-api.md) · [0.1.0からの移行](docs/api-migration.md) · [実装計画](docs/implementation-roadmap.md) · [APIの共通規約とSwiftSheets比較](docs/api-consistency.md)。原本の参照inventory、保存計画、スライドの明示的な複製・取り込みを提供します。選択readerとODP・Keynoteの読取専用codec、独立製品SlideDecryptの復号入口を提供します。機能別の現行能力とfixtureの証拠は[詳細能力台帳](docs/capabilities.json)に記録しています。Keynoteの実アプリ確認は検証時点の最新版だけを対象にします。
+設計資料: [形式調査](docs/format-research.md) · [機能台帳](docs/feature-catalog.md) · [API将来設計](docs/api-design.md) · [作成・編集APIの設計（段階2まで実装）](docs/authoring-api.md) · [0.1.0からの移行](docs/api-migration.md) · [実装計画](docs/implementation-roadmap.md) · [APIの共通規約とSwiftSheets比較](docs/api-consistency.md)。原本の参照inventory、保存計画、スライドの明示的な複製・取り込みを提供します。選択readerとODP・Keynoteの読取専用codec、独立製品SlideDecryptの復号入口を提供します。機能別の現行能力とfixtureの証拠は[詳細能力台帳](docs/capabilities.json)に記録しています。Keynoteの実アプリ確認は検証時点の最新版だけを対象にします。
 
 ```swift
 import Foundation
@@ -37,7 +37,7 @@ print(result.warnings)
 タグ公開前はmainを参照し、再現性のためPackage.resolvedのrevisionを固定します。
 
 ```swift
-.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "0.2.0")
+.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "0.3.0")
 // target dependency:
 .product(name: "SwiftSlides", package: "SwiftSlides")
 ```
@@ -97,20 +97,20 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 |---|---|---|---|
 | 寸法・スライド順・非表示 | 対応 | 対応 | Size / Slide |
 | テキスト・段落・リンク | 対応 | 対応（変えたrunだけを書換え） | TextBody / Paragraph / TextRun / Link、編集はeditText |
-| フォント・文字書式 | 直接指定を読取 | 対応（単色の塗り・輪郭まで） | Font / TextStyle、下線・取り消し線・文字間隔・蛍光ペン等 |
-| 図形・線・矢印・破線 | プリセット/直接指定 | プリセット・調整値・単色の塗りと線 | Element.Content / ShapeGeometry / Fill / Stroke |
+| フォント・文字書式 | 直接指定を読取 | 対応（塗り・輪郭・効果を含む） | Font / TextStyle、下線・取り消し線・文字間隔・蛍光ペン等 |
+| 図形・線・矢印・破線 | プリセット/直接指定 | プリセット・調整値・塗りと線 | Element.Content / ShapeGeometry / Fill / Stroke |
 | グループ・ローカル座標 | 対応 | 対応 | Element.Content.group / Group.childFrame |
 | 配置・整列・均等配置 | 座標を読取 | 生成時の座標計算 | Rect / Insets / Layout |
-| 画像・代替文 | 必要時にbytesを展開 | 対応（代替文は全種類の要素） | Image / Element.alternativeText / data(for:) |
-| 表 | 結合情報も読取 | 生成・編集・行列の増減、結合表は内容だけ編集 | Table / TableCell / CellBorders |
+| 画像・代替文 | 必要時にbytesを展開 | 対応（切り抜き・形・補正・SVGと代替画像） | Image / Element.alternativeText / data(for:) |
+| 表 | 結合情報も読取 | 生成・編集・結合・行列の増減 | Table / TableCell / insertRows等、並べ替えなし |
 | ノート・メタデータ | 対応 | 対応 | notes / Metadata |
 | テーマ・script別フォント | マスターごとに読取 | 新規Themeのみ | SlideMaster.theme / Theme / Font |
 | master/layoutの型付き読取 | 直接要素・表・参照鎖・文字既定 | 原本を保持・変更を拒否 | Presentation.masters / Slide.layoutID、継承の自動適用なし |
 | Chart/SmartArt/OLE | chart・保存済みdiagram、OLEはopaque | 原本を保持・内容の変更を拒否 | Element.chart / diagram、描画・再計算なし |
 | アニメーション・遷移・拡張XML | 効果・時刻・timing木・拡張XML | 原本を保持・変更を拒否 | Slide.transition / animations、元の時間構造はNativeDetails、再生なし |
-| PPTM・マクロ | 保持/警告 | 既存形式で保持 | 実行・新規VBA作成なし |
+| PPTM・マクロ | 保持/警告 | 追加・別文書からの移動・除去、PPTX⇔PPTM | Presentation.macroProject、実行・解析・VBAの生成なし |
 | Strict/ZIP64/変則パーツ名 | 対応 | Strict編集・ZIP32保存 | Strict新規slide生成は拒否、原本複製可 |
-| 署名付きパッケージ | 未検証として警告 | 未変更保存のみ | 編集は拒否 |
+| 署名付きパッケージ | 未検証として警告 | 未変更保存、署名を取り除けば編集可 | signatureStatus / removeSignatures、検証・再署名なし |
 | ODP読取専用 | ODF 1.2/1.3/1.4・Flat ODPの基本値・原本保持 | 新規・編集・変換を拒否 | SlideODP、未知要素は診断、実アプリ確認範囲は検証記録参照 |
 | async/await・協調キャンセル | 対応 | atomic確定直前まで確認 | @concurrent / CancellationError |
 | 上限付き一括読取 | 入力順・TaskGroup | 対象外 | 同時文書数の上限、全体RSS予算ではない |
@@ -131,10 +131,12 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | 単位付き行間・段落余白 | points/percentage・明示的0・直接既定 | 基本生成・編集 | TextSpacing、文字測定・実効継承なし |
 | フィールド保持と明示評価 | 種類・cache・初期番号 | 表示文字と種類の保存 | TextField / TextFieldEvaluator、Gregorian日時・番号 |
 | 順序付き色変換 | 基本値と変換、透明度系の解決 | 色変換ごと保存 | Color / ColorResolver、明るさ・不透明度、他の変換は診断 |
-| 自由曲線・外側の影 | Bezier/close・数値座標・影・effectRef | 原本保持・変更を拒否 | ShapePath / Effects、式と元の値はNativeDetails |
-| gradient/pattern/image fill | 直接値・参照・原本XML | 原本を保持、単色・なし・継承へは変更可 | Fill、継承・描画の自動適用なし |
-| 画像crop | 上下左右の倍率・負値 | 原本を保持・変更を拒否 | Image.crop |
-| セルの個別辺・対角罫線 | 各辺と明示noFill | 単色の罫線と明示的ななし | TableCell.borders: CellBorders |
+| 自由曲線 | Bezier/arc/close・数値座標 | 作成・変更（座標は整数へ丸める） | ShapePath、式と元の値はNativeDetails |
+| 図形・文字の効果 | 影・光彩・反射・ぼかし・effectRef | 作成・変更、型にない効果は保持 | Effects、合成グラフは置換えのみ |
+| 図形への接続線 | 接続先・接続点の番号 | 作成・つなぎ替え・切り離し | Slide.addConnector、図形を避ける経路の計算なし |
+| gradient/pattern/image fill | 直接値・参照・原本XML | 作成・変更（線の画像塗りを除く） | Fill、継承・描画の自動適用なし |
+| 画像crop | 上下左右の倍率・負値 | 作成・変更、元画像のbytesは不変 | Image.crop |
+| セルの個別辺・対角罫線 | 各辺と明示noFill | 単色・グラデーション・模様と明示的ななし | TableCell.borders: CellBorders |
 | 音声・動画参照 | 内部/外部参照・content type | 原本を保持・変更を拒否 | Element.media、取得・再生・デコードなし |
 | コメント | 従来コメント・新thread/reply・作者・位置 | 原本を保持・変更を拒否 | Slide.comments、元の構造はNativeDetails |
 | ODPセルの型付き値・式 | 型・字句キャッシュ・通貨・原本式 | 未提供 | TableCell.value / formula、再計算なし |
@@ -153,7 +155,7 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | PPTX図形の3D属性 | 直接camera/light・押出し・bevel・色 | 原本保持・変更/新規生成を拒否 | Element.scene3D / shape3D、詳細はNativeDetails、描画なし |
 | ODP MathML数式 | 内部object・inline・token/引数順・annotation原本 | 未提供 | NativeDetails.Element.equation / TextRun.equation、計算/描画なし |
 | ODP高度図形 | 16命令・viewBox・modifier/guide・text area | 未提供 | EnhancedGeometryとGeometryEvaluator、独自座標評価、未知pathは未解決 |
-| 追加文字外観とDrawingML効果 | 間隔・baseline・caps・strike・underline・効果tree | 文字の書式は対応、効果は拒否 | TextStyle / NativeDetails.DrawingEffect、未知属性は原本 |
+| 追加文字外観とDrawingML効果 | 間隔・baseline・caps・strike・underline・効果tree | 文字の書式と効果は対応、効果treeの合成は原本を保持 | TextStyle / NativeDetails.DrawingEffect、未知属性は原本 |
 | ODP立体図形 | scene/cube/light・vector/matrix・extrusion属性 | 未提供 | SpatialGeometry.evaluated、3D変形・cube/ellipsoid・断面と原本、描画なし |
 | 埋込・外部workbook | 保存済み値・式・shared strings・疎なA1範囲 | 未提供 | 呼出側bytes供給、cacheと別値、再計算なし |
 | Keynote式・結合・chart軸 | TSCE token/cache・merge・UFF/PreUFF軸 | 未提供 | 確認済みUID/handle/入れ子、schema拡張、原本と診断、再計算なし |

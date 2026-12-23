@@ -149,8 +149,6 @@ func projectionPreservesSourceAndRefusesUnsupportedEdits(_ name: String) throws 
     let reopened = try Presentation(data:output)
     #expect(reopened.native.slides[0].elements[0].customGeometry == p.native.slides[0].elements[0].customGeometry)
     let mutations: [(inout Presentation) throws -> Void] = [
-        { var path = ShapePath(size:.init(width:10,height:10)); path.move(to:.init(x:0,y:0)); $0.slides[0].elements[0].content = .shape(.init(.init(path),text:$0.slides[0].elements[0].text)) },
-        { $0.slides[0].elements[0].effects = nil },
         { try $0.slides[0].elements[1].editChart { $0.title = "変更" } },
         { try $0.slides[0].elements[2].editDiagram { $0.nodes.append(.init(id:"new",text:.init("追加"))) } },
         { $0.slides[0].elements[2].frame?.width += 10 }

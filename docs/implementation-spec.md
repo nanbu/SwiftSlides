@@ -2,6 +2,65 @@
 
 この仕様はAPIと対応境界の正典。初期開発版、API互換性は未保証。
 
+## 0.3.0の契約: 見た目・接続・表の構造・マクロと署名
+
+[作成・編集APIの設計](authoring-api.md)の段階2。0.2.0のAPIへの追加だけで、呼出側の変更は要らない。0.2.0の節と食い違う点は本節を優先する。
+
+### 塗りと線
+
+- `Fill.gradient` / `.pattern` / `.image`を、図形・グループ・文字・表のセル・スライド背景で保存する。線と文字の輪郭にはグラデーションと模様を使える。線の画像塗りはDrawingMLにないため`invalidModel`とする。
+- グラデーションには2個以上の色と、0〜1の位置が必要。角度は0以上360未満。模様の名前はDrawingMLの一覧にあるものだけを通す。画像の塗りの`image.mask`は使えない（長方形以外は`invalidModel`）。
+- 同じ種類の塗りへ変えるときは、元のノードの変わった部分だけを書く。モデルに現れない属性（グラデーションの`flip`・`tileRect`、並べ方の`algn`など）は残る。別の種類へ変えるときは、塗りごと置き換える。
+
+### 効果
+
+- `Element.effects`は図形・接続線・画像・動画・グループで、`TextStyle.effects`はすべての文字で保存する。表・チャート・図解の要素の効果は`unsafeEdit`とする。
+- `nil`は効果の指定を取り除き（継承）、`Effects.none`は空の一覧を書く。種類ごとに、変わった属性だけを書く。影の揃え位置や傾きなど、型にない属性は残る。
+- `hasUnmodeledEffects`がtrueのまま編集した値では、型で表せない効果を残す。falseの新しい値や`nil`へ置き換えると、その効果は消えるため、損失`PNT-009`として数える。合成グラフ`effectDag`を持つ要素の効果は、置き換えるか消すことだけができる。
+- 反射は、図形の下に上下を反転して置く。この標準の向きは、読み取りで`hasUnmodeledEffects`にしない。
+
+### 画像
+
+- `crop`・`mask`・`adjustments`を新しい画像と既存の画像で保存する。元の画像のbytesは変えない。見える範囲が残らない`crop`は`invalidModel`。補正は値の変わったものだけを書き、未対応の補正と加工情報は残す。画像そのものを差し替えたときだけ、元の画像の加工情報が消える（損失`IMG-005`）。
+- `Image(svg:fallback:)`は、代替画像とSVGの両方を保存する。
+- 同じbytesの新しい画像は、一つの保存で一つのパーツにまとめる。
+- 外部画像への参照の新規保存は、0.2.0と同じく`unsafeEdit`とする。
+
+### 自由曲線
+
+- `ShapePath`を図形・接続線・画像の形として保存する。最初の命令は`move`でなければならない。
+- DrawingMLの座標は整数である。すべての座標が整数ならそのまま書く。小数を含むときは、`size`・座標・半径のすべてを12,700倍して整数へ丸める。描かれる形は同じで、読み直すと拡大後の値になる。
+- 既存の自由曲線の変更では、接続点・文字領域などほかの定義を残す。`hasUnmodeledContent`がtrueの形は、変えずに残すか、新しい`ShapePath`か組込図形へ置き換える。
+
+### 接続線
+
+- `Slide.addConnector(from:to:stroke:geometry:)`は、接続点の位置から`frame`・回転・反転を決める。スライドにない要素、一つに決まらない接続点はthrowし、何も加えない。
+- `.edge`は、接続点の並びを確認した図形だけで使える: 長方形・角丸・楕円・ひし形・三角形と、主なフローチャート図形。画像は`mask`の形で判断する。ほかの図形では`invalidModel`をthrowする。`.site`は番号をそのまま保存し、並びの分からない図形では、位置を相手に近い辺の中点で近似する。
+- 折れ線・曲線の既定の接続線は、出る辺と入る辺が直角なら折れ1回の形に変え、上下の辺から出るときは90度回す。図形を避ける経路の計算はしない。
+- 保存した接続は`.site`として読み戻る。`.point`は接続を持たない端になる。
+- 接続先を動かしても線の`frame`は変えない。この保存で端点が接続点から0.5pt以上離れた接続線は、`connectorDetached`の警告を返す。損失には数えない。接続点の位置が分からない図形は調べない。
+- 接続先の要素を消すには、同じ編集で接続を外すか、別の要素へつなぐ。どちらもしなければ`unsafeEdit`。
+
+### 表
+
+- 結合の作成・変更・解除を保存する。
+- `insertRows` / `insertColumns`は、`index`の前に加える。直前の行・列（先頭なら元の先頭）の寸法と書式を引き継ぎ、文字は空にする。結合の途中なら結合を広げる。
+- `deleteRows` / `deleteColumns`は、結合を縮める。結合の左上が消えるときは、その内容を残った範囲の左上へ移す。1セルになった結合は解く。すべての行・列は消せない。
+- 範囲外と0以下の`count`はthrowし、表を変えない。表の`Element.frame`は変えない。
+
+### マクロと署名
+
+- `Presentation.macroProject`は`vbaProject.bin`。PPTMを開くと、bytesを持つ`Asset`になるので、そのまま別の文書へ代入できる。解析・実行・生成はしない。
+- 代入できるのは、Content-Typeが`application/vnd.ms-office.vbaProject`で、複合ファイルの先頭bytesを持つものだけ。違えば`invalidModel`。
+- 保存形式は`write(as:)`で明示する。PPTXとPPTMの間は、既存の文書でも形式を変えて保存できる。マクロが残ったままのPPTX保存は`unsafeEdit`。マクロのないPPTM保存は通す。
+- `macroProject = nil`は、マクロのパーツ・関連・マクロの署名を出力から取り除く。マクロを呼ぶリンクやボタンは変えない。別のマクロへの置き換えでも、マクロの署名は取り除く。
+- `signatureStatus`は、PPTX・PPTMの署名の数を返す。有効性は確かめない。`removeSignatures()`を呼ぶと、保存で署名のパーツ・関連を取り除き、編集を保存できるようになる。呼ばずに編集した保存は`unsafeEdit`。署名がなければ何もしない。
+- スライドの複製は、マクロや署名の扱いを変えない。別文書からの取り込みは、0.2.0と同じくPPTX同士に限る。
+
+### まだ保存できないもの
+
+要素リンク、装飾の指定、立体、チャート・図解・動画・3D・数式の作成と変更、画面切り替え・アニメーション・コメントの変更、テーマ・マスター・レイアウトの変更、プレースホルダーの作成。元からある値は、変えなければ残る。
+
 ## 0.2.0の契約: 編集できるモデルと損失の規則（2026-12-22）
 
 [作成・編集APIの設計](authoring-api.md)の段階1。型の宣言は同書の2〜18節を正典とし、ここには0.2.0で実際に動く範囲と、保存の規則を記す。以下の節と食い違う点は本節を優先する。0.1.0の別名は残さず、0.1.0のJSONは読まない。
@@ -178,7 +237,7 @@ Data入口の`Presentation(data:format:options:)`、`Presentation.read(_:format:
 
 `Presentation.editSlide(id:_:)`、`Slide.editElement(id:_:)`、`Element.editText(_:)`はクロージャーの戻り値を返し、正常終了時だけ変更を反映する。対象不在は`slideNotFound(id:)` / `elementNotFound(id:)`、重複・空ID・対象のID変更は`invalidModel`、中身の種類違いは`contentMismatch`で拒否する。elementの検索はgroupのchildrenも含む。slide IDは文書内、element IDはgroupも含めスライド内で一意。同名slideと別slide間の同じelement IDは許容する。editTextは図形だけに使え、opaque・画像・表・connectorへ文字を追加しない。失敗時は値と原本保持情報を維持する。
 
-これらの編集はIDの整合性を検査するモデル操作であり、全書式・元形式の保存可否はwrite/planWriteで検査する。`CodecSet.transaction(_:options:_:)`とumbrellaの`Presentation.transaction(options:_:)`は複数の編集を仮の値へ適用し、現在の元形式（新規ならPPTX）でエンコード検査が成功した場合だけ文書へ反映する。戻り値は検査で生成した`WriteResult(data,warnings)`。`losses`の既定は`write`と同じ`.reject`。クロージャー失敗・不正モデル・危険編集・損失による拒否・キャンセルでは文書を変更しない。ファイルへは保存しない。エンコード時間と出力Dataのメモリが必要で、COW編集の高速性は未測定。第三者codecの検査内容はそのwrite契約に従う。
+これらの編集はIDの整合性を検査するモデル操作であり、全書式・元形式の保存可否はwrite/planWriteで検査する。`CodecSet.transaction(_:options:_:)`とumbrellaの`Presentation.transaction(options:_:)`は複数の編集を仮の値へ適用し、現在の元形式（新規ならPPTX、編集後にマクロがあればPPTM）でエンコード検査が成功した場合だけ文書へ反映する。戻り値は検査で生成した`WriteResult(data,warnings)`。`losses`の既定は`write`と同じ`.reject`。クロージャー失敗・不正モデル・危険編集・損失による拒否・キャンセルでは文書を変更しない。ファイルへは保存しない。エンコード時間と出力Dataのメモリが必要で、COW編集の高速性は未測定。第三者codecの検査内容はそのwrite契約に従う。
 
 Presentation(data:)/contentsOf、read、inspect。CodecSetで個別リンクも同じ操作。
 OPCのroot relationshipからmainPart、スライドrelationshipから順序を解決。固定パスを仮定しない。

@@ -66,14 +66,15 @@ extension Element {
 
 extension CodecSet {
     /// 複数の編集を元形式のwriterで検査し、成功時だけ確定する。ファイル保存はしない。
-    /// 検査で生成したbytesと警告を返す。
+    /// マクロを持つ編集結果はPPTMで検査する。検査で生成したbytesと警告を返す。
     public func transaction(_ presentation: inout Presentation, options: WriteOptions = .init(),
                             _ body: (inout Presentation) throws -> Void) throws -> WriteResult {
         try Task.checkCancellation()
-        let format = presentation.sourceFormat ?? .pptx
         var candidate = presentation
         try body(&candidate)
         try candidate.validateIdentities()
+        // マクロを加えた編集は、マクロを入れられる形式で検査する。
+        let format = candidate.macroProject == nil ? presentation.sourceFormat ?? .pptx : .pptm
         let result = try write(candidate, as: format, options: options)
         try Task.checkCancellation()
         presentation = candidate

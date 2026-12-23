@@ -9,11 +9,13 @@ import json
 import shutil
 import subprocess
 import tempfile
+import zipfile
 from pathlib import Path
 
 from lxml import etree
 from pptx import Presentation
-from pptx.enum.shapes import MSO_SHAPE_TYPE
+from pptx.enum.dml import MSO_FILL_TYPE
+from pptx.enum.shapes import MSO_SHAPE, MSO_SHAPE_TYPE
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / 'Tests/SwiftSlidesTests/Fixtures'
@@ -45,7 +47,34 @@ func create(_ image: URL) throws -> Presentation {
     slide.addImage(try .init(contentsOf: image), frame: .init(x: 500, y: 320, width: 100, height: 100), alternativeText: "架空の画像")
     let child = Element(name: "子", content: .shape(.init(.triangle)), frame: .init(x: 10, y: 10, width: 40, height: 40))
     slide.elements.append(.init(name: "組", content: .group(.init(children: [child], childFrame: .init(x: 0, y: 0, width: 100, height: 100))), frame: .init(x: 700, y: 320, width: 200, height: 200)))
-    return Presentation(slides: [Slide(name: "表紙"), slide], metadata: .init(title: "作成の検証"))
+    return Presentation(slides: [Slide(name: "表紙"), slide, try appearance(image)], metadata: .init(title: "作成の検証"))
+}
+func appearance(_ image: URL) throws -> Slide {
+    var slide = Slide(name: "見た目", background: .gradient(.init(from: .white, to: .theme(.accent1).lightened(by: 0.8), angle: 90)))
+    let left = slide.addShape(frame: .init(x: 40, y: 40, width: 140, height: 60), fill: .gradient(.init(kind: .linear(angle: 45), stops: [.init(0, .theme(.accent1)), .init(0.4, .white), .init(1, .theme(.accent2))])), text: .init("線形"), name: "線形")
+    let right = slide.addShape(.ellipse, frame: .init(x: 300, y: 120, width: 120, height: 80), fill: .gradient(.radial(from: .white, to: .theme(.accent3))), text: .init("放射"), name: "放射")
+    slide.addShape(.diamond, frame: .init(x: 460, y: 40, width: 100, height: 80), fill: .pattern(.init(.percent50, foreground: .theme(.accent4), background: .white)), name: "模様")
+    slide.addShape(frame: .init(x: 600, y: 40, width: 120, height: 80), fill: .image(.init(try .init(contentsOf: image), mode: .tile(scaleX: 0.5, scaleY: 0.5, offset: .init(x: 0, y: 0)))), name: "画像の塗り")
+    slide.elements[0].effects = .init(shadow: .init(), glow: .init(color: .theme(.accent2).opacity(0.4), radius: 6))
+    slide.elements[1].effects = .init(reflection: .init()); slide.elements[1].stroke = .init(fill: .gradient(.init(from: .black, to: .blue)), width: 3)
+    slide.elements[2].effects = .init(innerShadow: .init(), softEdgeRadius: 2)
+    var outline = ShapePath(size: .init(width: 100, height: 60))
+    outline.move(to: .init(x: 0, y: 30)); outline.addCurve(to: .init(x: 100, y: 30), control1: .init(x: 30, y: -20), control2: .init(x: 70, y: 80)); outline.addLine(to: .init(x: 100, y: 60))
+    outline.addArc(radiusX: 50, radiusY: 10, startAngle: 0, sweepAngle: 180); outline.close()
+    slide.addShape(.init(outline), frame: .init(x: 760, y: 40, width: 150, height: 90), fill: .solid(.theme(.accent5)), name: "自由曲線")
+    var picture = try Image(contentsOf: image); picture.crop = .init(top: 0.1, left: 0.25, bottom: 0, right: 0.125); picture.mask = .roundedRectangle(cornerRadius: 0.2); picture.adjustments = .init(opacity: 0.8, brightness: 0.1, contrast: -0.2)
+    slide.addImage(picture, frame: .init(x: 40, y: 240, width: 120, height: 90), alternativeText: "切り抜いた画像"); slide.elements[5].name = "切り抜き"; slide.elements[5].stroke = .init(color: .black, width: 2)
+    let vector = Data("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"4\" fill=\"#C00000\"/></svg>".utf8)
+    slide.addImage(try .init(svg: vector, fallback: Data(contentsOf: image)), frame: .init(x: 200, y: 240, width: 80, height: 80), alternativeText: "SVG"); slide.elements[6].name = "SVG"
+    var table = Table(columnWidths: [80, 80, 80], rowHeights: [30, 30, 30], rows: [["A", "B", "C"], ["D", "E", "F"], ["G", "H", "I"]].map { $0.map { TableCell($0) } })
+    // LibreOfficeは、結合が最終行まで届く表の位置と文字を失う。python-pptxで作った表でも同じ。
+    try table.merge(.init(rows: 0..<2, columns: 0..<2)); try table.insertRows(at: 1); table[0, 2].fill = .gradient(.init(from: .white, to: .theme(.accent6)))
+    slide.addTable(table, frame: .init(x: 460, y: 240, width: 240, height: 120))
+    var style = TextStyle(font: .init(size: 32), bold: true); style.fill = .gradient(.init(from: .theme(.accent1), to: .theme(.accent2))); style.effects = .init(shadow: .init())
+    slide.addText("飾り文字", frame: .init(x: 40, y: 380, width: 300, height: 60), style: style, name: "飾り文字")
+    try slide.addConnector(from: .edge(.right, of: left), to: .edge(.top, of: right), stroke: .init(color: .black, width: 2, endArrow: .triangle)); slide.elements[9].name = "折れ線"
+    try slide.addConnector(from: .edge(.bottom, of: left), to: .edge(.left, of: right), geometry: .straightConnector); slide.elements[10].name = "直線"
+    return slide
 }
 func edit(_ source: URL, _ image: URL) throws -> Presentation {
     var p = try Presentation(contentsOf: source)
@@ -63,7 +92,7 @@ func edit(_ source: URL, _ image: URL) throws -> Presentation {
         }
         if p.slides[0].elements[index].image != nil { p.slides[0].elements[index].content = .image(try .init(contentsOf: image)) }
     }
-    p.slides[0].elements[1].fill = .solid(.theme(.accent3)); p.slides[0].notes = .init("変更したノート")
+    p.slides[0].elements[1].fill = .gradient(.init(from: .theme(.accent3), to: .white)); p.slides[0].elements[1].effects = .init(shadow: .init()); p.slides[0].notes = .init("変更したノート")
     return p
 }
 let folder = URL(filePath: CommandLine.arguments[1]), image = URL(filePath: CommandLine.arguments[3])
@@ -72,12 +101,16 @@ for (name, p) in [("created.pptx", created), ("edited.pptx", edited)] {
     let result = try p.write(to: folder.appending(path: name))
     precondition(result.warnings.isEmpty, "\(result.warnings)")
 }
+var macros = edited; macros.macroProject = .init(data: Data([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) + Data("fictional".utf8), contentType: "application/vnd.ms-office.vbaProject")
+_ = try macros.write(to: folder.appending(path: "macros.pptm"), as: .pptm)
+var plain = try Presentation(contentsOf: folder.appending(path: "macros.pptm")); plain.macroProject = nil
+_ = try plain.write(to: folder.appending(path: "without-macros.pptx"), as: .pptx)
 '''
 
 
 def check_created(path, resaved=False):
     deck = Presentation(path)
-    assert len(deck.slides) == 2
+    assert len(deck.slides) == 3
     shapes = {s.name: s for s in deck.slides[1].shapes}
     text = shapes['書式'].text_frame
     assert text.paragraphs[0].text.replace('\v', '\n') == '強調と通常\n改行のあと2リンク', repr(text.paragraphs[0].text)
@@ -100,6 +133,58 @@ def check_created(path, resaved=False):
     names = [etree.QName(n).localname for n in properties]
     assert names == sorted(names, key=order.index), names
     assert [b.start_num if hasattr(b, 'start_num') else b.get('startAt') for b in text._txBody.iter(A + 'buAutoNum')] == ['3']
+
+
+def check_order(root):
+    # DrawingMLが定める順序。
+    orders = {
+        'spPr': ['xfrm', 'custGeom', 'prstGeom', 'noFill', 'solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill', 'ln', 'effectLst', 'effectDag', 'scene3d', 'sp3d', 'extLst'],
+        'effectLst': ['blur', 'fillOverlay', 'glow', 'innerShdw', 'outerShdw', 'prstShdw', 'reflection', 'softEdge'],
+        'gradFill': ['gsLst', 'lin', 'path', 'tileRect'], 'pattFill': ['fgClr', 'bgClr'], 'blipFill': ['blip', 'srcRect', 'tile', 'stretch'],
+        'custGeom': ['avLst', 'gdLst', 'ahLst', 'cxnLst', 'rect', 'pathLst'], 'cNvCxnSpPr': ['cxnSpLocks', 'stCxn', 'endCxn', 'extLst'],
+        'tcPr': ['lnL', 'lnR', 'lnT', 'lnB', 'lnTlToBr', 'lnBlToTr', 'cell3D', 'noFill', 'solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill', 'headers', 'extLst'],
+    }
+    for node in root.iter(etree.Element):
+        order = orders.get(etree.QName(node).localname)
+        if order:
+            names = [etree.QName(n).localname for n in node]
+            assert names == sorted(names, key=order.index), (node.tag, names)
+
+
+def check_appearance(path, resaved=False):
+    slide = Presentation(path).slides[2]
+    shapes = {s.name: s for s in slide.shapes}
+    assert shapes['SVG'].shape_type == MSO_SHAPE_TYPE.PICTURE
+    # LibreOfficeは、形で切り抜いた画像を画像で塗った図形として保存する。
+    assert next(shapes['切り抜き']._element.iter(A + 'blip')) is not None
+    table = [s for s in slide.shapes if s.has_table][0].table
+    origin = table.cell(0, 0)
+    assert origin.is_merge_origin and (origin.span_height, origin.span_width) == (3, 2) and table.cell(2, 1).is_spanned and origin.text == 'A'
+    assert [table.cell(row, 2).text for row in range(4)] == ['C', '', 'F', 'I']
+    assert shapes['線形'].fill.type == MSO_FILL_TYPE.GRADIENT and shapes['自由曲線'].shape_type == MSO_SHAPE_TYPE.FREEFORM
+    assert shapes['飾り文字'].text_frame.text == '飾り文字'
+    ends = {name: [shapes[name]._element.find('.//' + A + tag) for tag in ('stCxn', 'endCxn')] for name in ('折れ線', '直線')}
+    for name, (start, end) in ends.items():
+        assert int(start.get('id')) == shapes['線形'].shape_id and int(end.get('id')) == shapes['放射'].shape_id, name
+    if resaved:
+        return
+    check_order(slide._element)
+    picture = shapes['切り抜き']
+    assert picture.shape_type == MSO_SHAPE_TYPE.PICTURE and picture.auto_shape_type == MSO_SHAPE.ROUNDED_RECTANGLE
+    assert abs(picture.crop_left - 0.25) < 1e-6 and abs(picture.crop_right - 0.125) < 1e-6
+    assert [stop.position for stop in shapes['線形'].fill.gradient_stops] == [0, 0.4, 1]
+    assert shapes['模様'].fill.type == MSO_FILL_TYPE.PATTERNED and shapes['画像の塗り'].fill.type == MSO_FILL_TYPE.PICTURE
+    assert [(s.get('idx'), e.get('idx')) for s, e in ends.values()] == [('3', '0'), ('2', '2')]
+    line = shapes['直線']
+    assert [round(v.pt) for v in (line.begin_x, line.begin_y, line.end_x, line.end_y)] == [110, 100, 300, 160]
+
+
+def check_macros(folder):
+    with zipfile.ZipFile(folder / 'macros.pptm') as file:
+        assert 'ppt/vbaProject.bin' in file.namelist() and b'macroEnabled.main+xml' in file.read('[Content_Types].xml')
+    with zipfile.ZipFile(folder / 'without-macros.pptx') as file:
+        assert not any(b'vba' in file.read(n).lower() for n in file.namelist() if n.endswith(('.rels', '[Content_Types].xml')))
+    check_edited(folder / 'without-macros.pptx', FIXTURES / 'python-pptx.pptx')
 
 
 def check_edited(path, original, resaved=False):
@@ -135,8 +220,14 @@ def main():
         subprocess.run(['swift', 'run', '--package-path', str(temp), '--scratch-path', str(ROOT / '.build/authoring-interop'),
                         'Authoring', str(temp), str(original), str(FIXTURES / 'fixture.png')], check=True)
         check_created(temp / 'created.pptx')
+        check_appearance(temp / 'created.pptx')
+        check_macros(temp)
         check_edited(temp / 'edited.pptx', original)
-        print('Authoring: python-pptx checks passed for a created and an edited deck')
+        print('Authoring: python-pptx checks passed for created, edited and macro-enabled decks')
+        if args.keep:
+            args.keep.mkdir(parents=True, exist_ok=True)
+            for name in ['created.pptx', 'edited.pptx', 'macros.pptm', 'without-macros.pptx']:
+                shutil.copyfile(temp / name, args.keep / name)
         if args.libreoffice:
             mac = Path('/Applications/LibreOffice.app/Contents/MacOS/soffice')
             soffice = shutil.which('soffice') or (str(mac) if mac.exists() else None)
@@ -146,12 +237,9 @@ def main():
             subprocess.run([soffice, '-env:UserInstallation=' + (temp / 'profile').as_uri(), '--headless', '--convert-to',
                             'pptx:Impress MS PowerPoint 2007 XML', '--outdir', str(out), str(temp / 'created.pptx'), str(temp / 'edited.pptx')], check=True, timeout=120)
             check_created(out / 'created.pptx', resaved=True)
+            check_appearance(out / 'created.pptx', resaved=True)
             check_edited(out / 'edited.pptx', original, resaved=True)
             print('Authoring: LibreOffice resave checks passed')
-        if args.keep:
-            args.keep.mkdir(parents=True, exist_ok=True)
-            for name in ['created.pptx', 'edited.pptx']:
-                shutil.copyfile(temp / name, args.keep / name)
 
 
 if __name__ == '__main__':

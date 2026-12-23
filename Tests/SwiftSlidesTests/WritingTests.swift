@@ -91,11 +91,11 @@ func noOpIsByteIdentical(_ name: String) throws { let data = try fixture(name); 
     var p = try Presentation(data:data); p.slides[0].elements.removeFirst()
     #expect(throws:SlideError.self) { try p.write().data }
 }
-@Test func newMergedTableRefused() throws {
+@Test func newMergedTableReadsBack() throws {
     var p = textPresentation(), table = Table(columnWidths:[50,50],rowHeights:[30],rows:[[TableCell("Merged"),TableCell("")]])
     try table.merge(.init(rows:0..<1,columns:0..<2))
     p.slides[0].addTable(table,frame:.init(x:0,y:0,width:100,height:30))
-    #expect(throws:SlideError.self) { try p.write().data }
+    #expect(try Presentation(data:p.write().data).slides[0].elements.last?.table?.merges == table.merges)
 }
 @Test func libreOfficeFixtureReadAndFrameEdit() throws {
     var p = try Presentation(data:fixture("libreoffice.pptx"))

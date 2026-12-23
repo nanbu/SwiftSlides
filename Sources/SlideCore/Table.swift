@@ -59,6 +59,17 @@ public struct TableCell: Sendable, Equatable, Codable {
     public init(_ text: String = "", style: TextStyle = .init(), fill: Fill? = nil, borders: CellBorders = .init(), insets: Insets? = nil) {
         self.text = .init(text, style: style); self.fill = fill; self.insets = insets; self.borders = borders
     }
+    /// 書式だけを残し、一つの空のrunにする。
+    fileprivate var blankCopy: TableCell {
+        var result = self
+        var paragraph = text.paragraphs.first ?? Paragraph()
+        var style = paragraph.runs.first { $0.equation == nil }?.style ?? paragraph.endTextStyle
+        // 型で表せない効果は、別のセルへ写せない。
+        style.effects?.hasUnmodeledEffects = false; paragraph.endTextStyle.effects?.hasUnmodeledEffects = false; paragraph.defaultTextStyle.effects?.hasUnmodeledEffects = false
+        paragraph.runs = [TextRun("", style: style)]
+        result.text.paragraphs = [paragraph]; result.value = nil; result.formula = nil
+        return result
+    }
 }
 /// 表。columnWidthsとrowHeightsはpt。結合は`merges`だけが持つ。
 public struct Table: Sendable, Equatable, Codable {
@@ -102,6 +113,58 @@ public struct Table: Sendable, Equatable, Codable {
         merges.remove(at: index); return true
     }
     public func mergedRange(row: Int, column: Int) -> TableRange? { merges.first { $0.contains(row: row, column: column) } }
+    /// `index`の前に加える。直前の行（先頭では元の先頭）の高さと書式を引き継ぐ。結合の途中なら結合を広げる。
+    public mutating func insertRows(at index: Int, count: Int = 1) throws {
+        try checkInsertion(index, count, limit: rows.count)
+        let source = max(index - 1, 0), line = rows[source].map(\.blankCopy)
+        rows.insert(contentsOf: repeatElement(line, count: count), at: index); rowHeights.insert(contentsOf: repeatElement(rowHeights[source], count: count), at: index)
+        for i in merges.indices { merges[i].rows = Self.inserting(count, at: index, into: merges[i].rows) }
+    }
+    /// 結合は縮める。結合の左上が消えるときは、その内容を残った範囲の左上へ移す。
+    public mutating func deleteRows(at index: Int, count: Int = 1) throws {
+        let range = try checkDeletion(index, count, limit: rows.count)
+        for merge in merges where range.contains(merge.rows.lowerBound) && merge.rows.upperBound > range.upperBound {
+            rows[range.upperBound][merge.columns.lowerBound] = rows[merge.rows.lowerBound][merge.columns.lowerBound]
+        }
+        rows.removeSubrange(range); rowHeights.removeSubrange(range)
+        merges = merges.compactMap { Self.remaining(.init(rows: Self.deleting(range, from: $0.rows), columns: $0.columns)) }
+    }
+    /// `index`の前に加える。直前の列（先頭では元の先頭）の幅と書式を引き継ぐ。結合の途中なら結合を広げる。
+    public mutating func insertColumns(at index: Int, count: Int = 1) throws {
+        try checkInsertion(index, count, limit: columnWidths.count)
+        let source = max(index - 1, 0)
+        for row in rows.indices { rows[row].insert(contentsOf: repeatElement(rows[row][source].blankCopy, count: count), at: index) }
+        columnWidths.insert(contentsOf: repeatElement(columnWidths[source], count: count), at: index)
+        for i in merges.indices { merges[i].columns = Self.inserting(count, at: index, into: merges[i].columns) }
+    }
+    /// 結合は縮める。結合の左上が消えるときは、その内容を残った範囲の左上へ移す。
+    public mutating func deleteColumns(at index: Int, count: Int = 1) throws {
+        let range = try checkDeletion(index, count, limit: columnWidths.count)
+        for merge in merges where range.contains(merge.columns.lowerBound) && merge.columns.upperBound > range.upperBound {
+            rows[merge.rows.lowerBound][range.upperBound] = rows[merge.rows.lowerBound][merge.columns.lowerBound]
+        }
+        for row in rows.indices { rows[row].removeSubrange(range) }
+        columnWidths.removeSubrange(range)
+        merges = merges.compactMap { Self.remaining(.init(rows: $0.rows, columns: Self.deleting(range, from: $0.columns))) }
+    }
+    private func checkInsertion(_ index: Int, _ count: Int, limit: Int) throws {
+        try validate()
+        guard count > 0, (0...limit).contains(index) else { throw SlideError.invalidModel("表へ加える位置または数が不正です") }
+    }
+    private func checkDeletion(_ index: Int, _ count: Int, limit: Int) throws -> Range<Int> {
+        try validate()
+        guard count > 0, index >= 0, index < limit, count <= limit - index else { throw SlideError.invalidModel("表から取り除く範囲が不正です") }
+        guard count < limit else { throw SlideError.invalidModel("表のすべての行または列は取り除けません") }
+        return index..<index + count
+    }
+    private static func inserting(_ count: Int, at index: Int, into range: Range<Int>) -> Range<Int> {
+        (range.lowerBound >= index ? range.lowerBound + count : range.lowerBound)..<(range.upperBound > index ? range.upperBound + count : range.upperBound)
+    }
+    private static func deleting(_ removed: Range<Int>, from range: Range<Int>) -> Range<Int> {
+        func moved(_ n: Int) -> Int { n - min(max(n - removed.lowerBound, 0), removed.count) }
+        return moved(range.lowerBound)..<moved(range.upperBound)
+    }
+    private static func remaining(_ range: TableRange) -> TableRange? { !range.rows.isEmpty && !range.columns.isEmpty && (range.rows.count > 1 || range.columns.count > 1) ? range : nil }
     /// 途中でthrowした場合は、どのセルも変えない。
     public mutating func editCells(in range: TableRange, _ body: (inout TableCell) throws -> Void) throws {
         try check(range)

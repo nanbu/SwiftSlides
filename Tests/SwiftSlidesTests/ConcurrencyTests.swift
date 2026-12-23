@@ -185,7 +185,7 @@ private actor CancellationGate {
 
 @Test func capabilitiesAndPreservationAreConservative() throws {
     #expect(try CodecSet.all.capabilities(for: .pptx)[.create] == .partial)
-    #expect(try CodecSet.all.capabilities(for: .pptm)[.create] == .unsupported)
+    #expect(try CodecSet.all.capabilities(for: .pptm)[.create] == .partial)
     #expect(try CodecSet.all.capabilities(for: .pptx)[.render] == .unsupported)
     #expect(try CodecSet.all.capabilities(for: .odp)[.create] == .unsupported)
     let original = try fixture()

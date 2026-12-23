@@ -16,14 +16,14 @@
   {
     "feature": "フォント・文字書式",
     "read": "直接指定を読取",
-    "write": "対応（単色の塗り・輪郭まで）",
+    "write": "対応（塗り・輪郭・効果を含む）",
     "boundary": "Font / TextStyle、下線・取り消し線・文字間隔・蛍光ペン等",
-    "test": "independentProducerOracle"
+    "test": "newAppearancesReadBackAndCanReplaceEachOther"
   },
   {
     "feature": "図形・線・矢印・破線",
     "read": "プリセット/直接指定",
-    "write": "プリセット・調整値・単色の塗りと線",
+    "write": "プリセット・調整値・塗りと線",
     "boundary": "Element.Content / ShapeGeometry / Fill / Stroke",
     "test": "newPresentationReadsBackAsTheSameModel"
   },
@@ -44,16 +44,16 @@
   {
     "feature": "画像・代替文",
     "read": "必要時にbytesを展開",
-    "write": "対応（代替文は全種類の要素）",
+    "write": "対応（切り抜き・形・補正・SVGと代替画像）",
     "boundary": "Image / Element.alternativeText / data(for:)",
-    "test": "editedImageRetainsPackage"
+    "test": "vectorImagesKeepTheirFallbackAndEqualImagesShareOnePart"
   },
   {
     "feature": "表",
     "read": "結合情報も読取",
-    "write": "生成・編集・行列の増減、結合表は内容だけ編集",
-    "boundary": "Table / TableCell / CellBorders",
-    "test": "tableRowsAndColumnsKeepUnknownCellContent"
+    "write": "生成・編集・結合・行列の増減",
+    "boundary": "Table / TableCell / insertRows等、並べ替えなし",
+    "test": "tableRowsAndColumnsGrowShrinkAndMoveMerges"
   },
   {
     "feature": "ノート・メタデータ",
@@ -93,9 +93,9 @@
   {
     "feature": "PPTM・マクロ",
     "read": "保持/警告",
-    "write": "既存形式で保持",
-    "boundary": "実行・新規VBA作成なし",
-    "test": "macrosPreserved"
+    "write": "追加・別文書からの移動・除去、PPTX⇔PPTM",
+    "boundary": "Presentation.macroProject、実行・解析・VBAの生成なし",
+    "test": "macrosCanBeAddedMovedAndRemoved"
   },
   {
     "feature": "Strict/ZIP64/変則パーツ名",
@@ -107,9 +107,9 @@
   {
     "feature": "署名付きパッケージ",
     "read": "未検証として警告",
-    "write": "未変更保存のみ",
-    "boundary": "編集は拒否",
-    "test": "signedPackageOnlyNoOpAllowed"
+    "write": "未変更保存、署名を取り除けば編集可",
+    "boundary": "signatureStatus / removeSignatures、検証・再署名なし",
+    "test": "signaturesAreRemovedOnlyOnRequest"
   },
   {
     "feature": "ODP読取専用",
@@ -252,30 +252,44 @@
     "test": "colorOrderUnknownAndThemeComposition"
   },
   {
-    "feature": "自由曲線・外側の影",
-    "read": "Bezier/close・数値座標・影・effectRef",
-    "write": "原本保持・変更を拒否",
-    "boundary": "ShapePath / Effects、式と元の値はNativeDetails",
-    "test": "colorGeometryAndOuterShadowProjection"
+    "feature": "自由曲線",
+    "read": "Bezier/arc/close・数値座標",
+    "write": "作成・変更（座標は整数へ丸める）",
+    "boundary": "ShapePath、式と元の値はNativeDetails",
+    "test": "pathsReadBackAndFractionsKeepTheirShape"
+  },
+  {
+    "feature": "図形・文字の効果",
+    "read": "影・光彩・反射・ぼかし・effectRef",
+    "write": "作成・変更、型にない効果は保持",
+    "boundary": "Effects、合成グラフは置換えのみ",
+    "test": "effectEditsKeepUnmodeledPartsAndReportTheirRemoval"
+  },
+  {
+    "feature": "図形への接続線",
+    "read": "接続先・接続点の番号",
+    "write": "作成・つなぎ替え・切り離し",
+    "boundary": "Slide.addConnector、図形を避ける経路の計算なし",
+    "test": "connectorsFollowTheShapesTheyJoin"
   },
   {
     "feature": "gradient/pattern/image fill",
     "read": "直接値・参照・原本XML",
-    "write": "原本を保持、単色・なし・継承へは変更可",
+    "write": "作成・変更（線の画像塗りを除く）",
     "boundary": "Fill、継承・描画の自動適用なし",
-    "test": "advancedFillsCropAndCellBorders"
+    "test": "newAppearancesReadBackAndCanReplaceEachOther"
   },
   {
     "feature": "画像crop",
     "read": "上下左右の倍率・負値",
-    "write": "原本を保持・変更を拒否",
+    "write": "作成・変更、元画像のbytesは不変",
     "boundary": "Image.crop",
-    "test": "advancedFillsCropAndCellBorders"
+    "test": "pictureEditsKeepTheOriginalBytesAndProcessingData"
   },
   {
     "feature": "セルの個別辺・対角罫線",
     "read": "各辺と明示noFill",
-    "write": "単色の罫線と明示的ななし",
+    "write": "単色・グラデーション・模様と明示的ななし",
     "boundary": "TableCell.borders: CellBorders",
     "test": "newPresentationReadsBackAsTheSameModel"
   },
@@ -408,7 +422,7 @@
   {
     "feature": "追加文字外観とDrawingML効果",
     "read": "間隔・baseline・caps・strike・underline・効果tree",
-    "write": "文字の書式は対応、効果は拒否",
+    "write": "文字の書式と効果は対応、効果treeの合成は原本を保持",
     "boundary": "TextStyle / NativeDetails.DrawingEffect、未知属性は原本",
     "test": "pptxAdditionalEffectsAndTextAppearance"
   },

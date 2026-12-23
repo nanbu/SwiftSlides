@@ -133,7 +133,7 @@
 | GEO-001 | frame・回転・反転 | Rect/Transform2D | P1 | 基本範囲あり | 元の単位と変換順を保持 |
 | GEO-002 | nested groupとchild coordinate space | Group | P3 | 部分対応 | 入れ子変換・group再構成・外観を照合 |
 | GEO-003 | プリセット図形とadjustments | ShapeGeometry | P3 | 部分対応 | 全列挙値と調整式を詳細台帳で追う |
-| GEO-004 | カスタムgeometry・path・guides | PathGeometry | P3 | 原本保持中心 | arc/Bezier/closeと数式、未知命令を保持 |
+| GEO-004 | カスタムgeometry・path・guides | PathGeometry | P3 | 部分対応 | arc/Bezier/closeと数式、未知命令を保持 |
 | GEO-005 | connection pointsとconnector参照 | Connector | P3 | 部分対応 | endpoint ID/接続siteを移動・複製で更新 |
 | GEO-006 | 図形結合・分割・boolean geometry | GeometryOperations | P8 | 未実装 | 元pathと編集可能性を保持し精度を測定 |
 | GEO-007 | 描画順・前後移動 | Elements | P1 | 基本範囲あり | opaqueを含む順序とIDを維持 |
@@ -160,13 +160,13 @@
 | PNT-001 | RGB/alpha/theme/system色 | Color | P3 | 部分対応 | fallbackと色参照、透明度を保持 |
 | PNT-002 | 色変換の順序・色空間 | ColorTransform | P3 | 原本保持中心 | tint/shade/luminance等の順序を保持 |
 | PNT-003 | solid/noneと背景fill参照 | Fill | P3 | 基本範囲あり | none・継承・未指定を区別 |
-| PNT-004 | linear/path gradientとstops | Gradient | P3 | 原本保持中心 | 位置・角度・複数stop・alphaを照合 |
-| PNT-005 | pattern/hatch fill | PatternFill | P3 | 原本保持中心 | パターン種と前景背景色を保持 |
-| PNT-006 | image fill/tile/stretch | ImageFill | P3 | 原本保持中心 | asset参照・scale・tile originを保持 |
+| PNT-004 | linear/path gradientとstops | Gradient | P3 | 部分対応 | 位置・角度・複数stop・alphaを照合 |
+| PNT-005 | pattern/hatch fill | PatternFill | P3 | 部分対応 | パターン種と前景背景色を保持 |
+| PNT-006 | image fill/tile/stretch | ImageFill | P3 | 部分対応 | asset参照・scale・tile originを保持 |
 | PNT-007 | 線幅・dash・cap・join・compound | Stroke | P3 | 部分対応 | 全属性と列挙値、単位を詳細台帳へ |
 | PNT-008 | 矢印の種類・長さ・幅 | Arrowhead | P3 | 部分対応 | 両端の形とdimensionを保持 |
-| PNT-009 | shadow/glow/soft edge | Effects | P5 | 原本保持中心 | effect順・blur・方向・距離を照合 |
-| PNT-010 | reflectionと透明度 | Reflection | P5 | 原本保持中心 | fade範囲・scale・offsetを保持 |
+| PNT-009 | shadow/glow/soft edge | Effects | P5 | 部分対応 | effect順・blur・方向・距離を照合 |
+| PNT-010 | reflectionと透明度 | Reflection | P5 | 部分対応 | fade範囲・scale・offsetを保持 |
 | PNT-011 | effect DAG・blend・filter | EffectGraph | P5 | 原本保持中心 | 共有参照と未知effectを保持 |
 
 ## TXT 文字・段落・テキスト領域
@@ -222,10 +222,10 @@
 |---|---|---|---|---|---|
 | IMG-001 | 埋込画像・media type・遅延bytes | Asset/Image | P1 | 基本範囲あり | CRC検査と参照、サイズを維持 |
 | IMG-002 | 外部画像URIと埋込切替 | AssetSource | P3 | 部分対応 | 既定でnetwork取得せずリンクを保持 |
-| IMG-003 | crop・source rectangle | ImageCrop | P3 | 原本保持中心 | 負cropと範囲・縦横比を照合 |
-| IMG-004 | mask・shape crop・clip | ImageMask | P3 | 原本保持中心 | 元maskと画像を分離して維持 |
-| IMG-005 | brightness/contrast/duotone等 | ImageEffects | P5 | 原本保持中心 | 非破壊パラメータと元画像を保持 |
-| IMG-006 | SVGとfallback・EMF/WMF等 | VectorAsset | P5 | 原本保持中心 | 元assetを保持し描画不能を診断 |
+| IMG-003 | crop・source rectangle | ImageCrop | P3 | 部分対応 | 負cropと範囲・縦横比を照合 |
+| IMG-004 | mask・shape crop・clip | ImageMask | P3 | 部分対応 | 元maskと画像を分離して維持 |
+| IMG-005 | brightness/contrast/duotone等 | ImageEffects | P5 | 部分対応 | 非破壊パラメータと元画像を保持 |
+| IMG-006 | SVGとfallback・EMF/WMF等 | VectorAsset | P5 | 部分対応 | 元assetを保持し描画不能を診断 |
 | IMG-007 | HEIC/GIF/TIFF等の資源保持 | Asset | P3 | 部分対応 | decode能力とbyte保持を別表示 |
 | IMG-008 | 画像解像度・圧縮・縮小 | AssetOptimization | P8 | 未実装 | 明示操作でのみ再圧縮、時間/RSS/品質を測定 |
 | IMG-009 | 埋込fontと使用制約flags | EmbeddedFont | P5 | 原本保持中心 | font bytes/face mapping/制約を維持 |
@@ -454,7 +454,7 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 | SEC-004 | 旧PPT暗号とCFB streams | LegacyEncryption | P7 | 拒否 | 文書種と暗号方式を正確に判定 |
 | SEC-005 | macro/scriptの保持と除去 | MacroPolicy | P7 | 部分対応 | 暗黙削除を拒否し削除した関連物を報告 |
 | SEC-006 | 電子署名の保持・検証 | SignatureInfo | P7 | 部分対応 | 未変更byte一致と暗号的validを区別 |
-| SEC-007 | 署名除去・再署名 | Signing | P7 | 拒否 | 明示操作と対象・鍵管理を分離 |
+| SEC-007 | 署名除去・再署名 | Signing | P7 | 部分対応 | 明示操作と対象・鍵管理を分離 |
 | SEC-008 | 編集制限・IRM・感度label情報 | ProtectionInfo | P7 | 原本保持中心 | unsupported protected inputを安全に拒否 |
 | SEC-009 | ZIP bomb・XML/IWA予算 | ReadBudget | P1 | 部分対応 | 全体共有の展開量・node・object上限を守る |
 | SEC-010 | 表反復・参照・時間graph予算 | ModelBudget | P1 | 未実装 | containerが小さくても巨大modelを拒否 |

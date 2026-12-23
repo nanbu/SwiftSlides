@@ -55,7 +55,7 @@ extension SlideWarning {
         switch code {
         case .unsupportedContent, .macrosPreserved: action = .preserved
         case .unsupportedPart: action = feature == "SEC-006" ? .unverified : .preserved
-        case .uninterpretedFormatting: action = .unresolved
+        case .uninterpretedFormatting, .connectorDetached: action = .unresolved
         case .notesOmitted: action = .omitted
         case .rewrittenContent: action = .rewritten
         case .orphanedParts: action = .retainedUnreferenced

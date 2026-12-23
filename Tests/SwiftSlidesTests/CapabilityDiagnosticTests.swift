@@ -18,7 +18,7 @@ import SwiftSlides
     #expect(pptx.capability(for: "FUTURE-001", operation: .read, profile: .ooxmlTransitional).evidence.isEmpty)
     let pptm = try CodecSet.all.capabilities(for: .pptm)
     #expect(pptm.capability(for: "TXT-003", operation: .read, profile: .ooxmlTransitional).status == .unverified)
-    #expect(pptm.capability(for: "SEC-005", operation: .edit, profile: .ooxmlTransitional).status == .preserveOnly)
+    #expect(pptm.capability(for: "SEC-005", operation: .edit, profile: .ooxmlTransitional).status == .partial)
     #expect(try CodecSet.all.capabilities(for: .keynote)[.read] == .partial)
     let result = try JSONDecoder().decode(CodecCapabilities.self, from: JSONEncoder().encode(pptx))
     #expect(result == pptx)

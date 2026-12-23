@@ -141,6 +141,10 @@ public struct Element: Sendable, Equatable, Codable, Identifiable {
         let a = degrees * .pi / 180, x = p.x - f.midX, y = p.y - f.midY
         return .init(x: f.midX + x * cos(a) - y * sin(a), y: f.midY + x * sin(a) + y * cos(a))
     }
+    /// 枠の中の割合で表した点へ、反転と回転を適用する。
+    package func placed(_ unit: Point, in f: Rect) -> Point {
+        Self.rotate(.init(x: f.x + (flipHStorage ? 1 - unit.x : unit.x) * f.width, y: f.y + (flipVStorage ? 1 - unit.y : unit.y) * f.height), around: f, by: rotationStorage)
+    }
     private mutating func updateConnectorPoints() {
         guard case .connector(var connector) = contentStorage, let (start, end) = connectorPoints else { return }
         if case .point = connector.start { connector.start = .point(start) }
@@ -290,6 +294,10 @@ public struct Presentation: Sendable {
     }
     public var metadata: Metadata
     public var firstSlideNumber: Int?
+    /// マクロの`vbaProject.bin`。nilにするとマクロを取り除く。実行・解析・生成はしない。
+    /// マクロを持つ文書は`write(as: .pptm)`で保存する。
+    public var macroProject: Asset?
+    package var removesSignatures = false
     public package(set) var sourceFormat: PresentationFormat?
     public package(set) var readWarnings: [SlideWarning]
     public package(set) var packageParts: [PackagePart]
@@ -298,7 +306,7 @@ public struct Presentation: Sendable {
     package var detailSource: NativeDetailSource?
     public init(size: Size = .widescreen, theme: Theme = .init(), slides: [Slide] = [], metadata: Metadata = .init()) {
         self.size = size; self.slides = slides; masters = [.blank(theme: theme)]; self.metadata = metadata
-        firstSlideNumber = nil; sourceFormat = nil; readWarnings = []; packageParts = []; storage = nil
+        firstSlideNumber = nil; macroProject = nil; sourceFormat = nil; readWarnings = []; packageParts = []; storage = nil
     }
     public var plainText: String { slides.map(\.plainText).joined(separator: "\n\n") }
     /// 文書の中のパーツを必要時に展開・CRC検査する。
@@ -321,6 +329,23 @@ public struct Presentation: Sendable {
         guard let data = try asset.suppliedData() else { throw SlideError.missingPart("外部の資源は取得しません") }
         return data
     }
+    public enum SignatureStatus: Sendable, Equatable {
+        case unsigned
+        /// 有効性は検証していない。
+        case signed(count: Int)
+    }
+    /// PPTX・PPTMの署名の状態。ほかの形式の署名は`readWarnings`で確かめる。
+    public var signatureStatus: SignatureStatus {
+        guard !removesSignatures else { return .unsigned }
+        let parts = signatureParts
+        return parts.isEmpty ? .unsigned : .signed(count: max(1, parts.filter { $0.hasSuffix(".xml") }.count))
+    }
+    package var signatureParts: [String] {
+        guard sourceFormat == .pptx || sourceFormat == .pptm, let storage else { return [] }
+        return storage.archive.paths.filter { $0.hasPrefix("_xmlsignatures/") && !$0.hasSuffix("/") }
+    }
+    /// 署名を取り除く。以後の編集保存ができるようになる。署名がなければ何もしない。
+    public mutating func removeSignatures() { if signatureStatus != .unsigned { removesSignatures = true } }
     package mutating func addReadWarning(_ value: SlideWarning) { readWarnings.append(value) }
     package mutating func preserve(_ value: Preservation, format: PresentationFormat, warnings: [SlideWarning], parts: [PackagePart], details: NativeDetailSource) {
         storage = value; sourceFormat = format; readWarnings = warnings; packageParts = parts; detailSource = details
@@ -346,11 +371,12 @@ package struct Preservation: Sendable {
     package let originalMetadata: Metadata
     package let originalMasters: [SlideMaster]
     package let originalFirstSlideNumber: Int?
+    package let originalMacroProject: Asset?
     package let slidePaths: [String: String]
     package let notesPaths: [String: String]
     package let notesOmitted: Bool
     package init(data: Data, archive: PackageArchive, mainPart: String, limits: PackageLimits, original: Presentation, slidePaths: [String: String], notesPaths: [String: String], notesOmitted: Bool) {
         self.data = data; self.archive = archive; self.mainPart = mainPart; self.limits = limits; originalSize = original.size; originalSlides = original.slides; originalMetadata = original.metadata; originalMasters = original.masters
-        originalFirstSlideNumber = original.firstSlideNumber; self.slidePaths = slidePaths; self.notesPaths = notesPaths; self.notesOmitted = notesOmitted
+        originalFirstSlideNumber = original.firstSlideNumber; originalMacroProject = original.macroProject; self.slidePaths = slidePaths; self.notesPaths = notesPaths; self.notesOmitted = notesOmitted
     }
 }
