@@ -2,19 +2,42 @@ import Foundation
 import SlideCore
 
 extension Presentation {
-    /// placeholderの位置・塗り・段落/文字既定の継承を、出典つきで読む。
+    /// placeholderの位置・塗り・段落/文字既定の継承を、出典つきで読む。編集後の値も使う。
     public func resolveElement(slideID: String, elementID: String) throws -> ElementStyleResolution {
         try Task.checkCancellation()
-        let slides=slides.filter { $0.id == slideID }
-        guard slides.count == 1 else { throw SlideError.slideNotFound(id:slideID) }
-        let slide=slides[0]
+        let matches = slides.indices.filter { slides[$0].id == slideID }
+        guard matches.count == 1 else { throw SlideError.slideNotFound(id: slideID) }
+        let slide = slides[matches[0]]
+        /// グループをたどる添字の列。元形式の要素も同じ並びを持つ。
+        func locate(_ elements: [SlideCore.Element]) -> [[Int]] {
+            elements.enumerated().flatMap { index, element in (element.id == elementID ? [[index]] : []) + locate(element.children).map { [index] + $0 } }
+        }
+        let locations = locate(slide.elements)
+        guard locations.count == 1 else { throw SlideError.elementNotFound(id: elementID) }
+        let source = slideClones[slideID].map { ($0.baseline, $0.slidePath) } ?? storage.flatMap { storage in
+            storage.originalSlides.first { $0.id == slideID }.flatMap { slide in storage.slidePaths[slideID].map { (slide, $0) } }
+        }
+        if let (original, path) = source, original == slide {
+            return try sourcePartReader(collectsDetails: true).resolve(slideID: slideID, path: path, location: locations[0], elementID: elementID)
+        }
+        // 編集した内容は、保存したときの構造で解決する。元の文書は変えない。
+        let data = try PPTXWriter(self, format: sourceFormat ?? .pptx, options: .init(losses: .report)).write().data
+        let reader = try PPTXReader(data, options: .init(limits: storage?.limits ?? .init()), collectsDetails: true)
+        return try reader.resolve(slideID: slideID, path: reader.header().2[matches[0]].1, location: locations[0], elementID: elementID)
+    }
+    @concurrent public func resolveElement(slideID: String, elementID: String) async throws -> ElementStyleResolution { try resolveElementSync(slideID: slideID, elementID: elementID) }
+    private func resolveElementSync(slideID: String, elementID: String) throws -> ElementStyleResolution { try resolveElement(slideID: slideID, elementID: elementID) }
+}
+
+extension PPTXReader {
+    fileprivate func resolve(slideID: String, path slidePart: String, location: [Int], elementID: String) throws -> ElementStyleResolution {
+        let reader=self,slide=try readSlide(id:slideID,path:slidePart)
         func all(_ elements:[Element]) -> [Element] { elements.flatMap { [$0]+all($0.children) } }
-        let matches=all(slide.elements).filter { $0.id == elementID }
-        guard matches.count == 1 else { throw SlideError.elementNotFound(id:elementID) }
-        let direct=matches[0],reader=try sourcePartReader()
+        var siblings=slide.elements,found:Element?
+        for index in location { guard siblings.indices.contains(index) else { throw SlideError.elementNotFound(id:elementID) };found=siblings[index];siblings=siblings[index].children }
+        guard let direct=found else { throw SlideError.elementNotFound(id:elementID) }
         let layout=try slide.layoutPath.map { try reader.layout(at:$0) },master=try layout?.masterPath.map { try reader.master(at:$0) }
         var issues:[SlideDiagnostic]=[],origins:[String:StyleOrigin]=[:]
-        let slidePart=storage?.slidePaths[slideID] ?? ""
         func issue(_ message:String) { issues.append(.init(code:"styleUnresolved",feature:"STY-003",stage:.read,action:.unresolved,location:.init(part:slidePart,sourceElement:"ph",slideID:slideID,elementID:elementID),message:message)) }
         func unique(_ values:[Element],stage:String) -> Element? { if values.count > 1 { issue("\(stage)のplaceholder照合があいまいです");return nil };return values.first }
         let lp:Element?
@@ -49,7 +72,7 @@ extension Presentation {
             guard case .scheme("phClr") = value.base else { return color }
             switch placeholder {
             case .rgb(let rgb): return .value(.init(base:.sRGB(rgb),transforms:value.transforms))
-            case .theme(let name): return .value(.init(base:.scheme(name),transforms:value.transforms))
+            case .theme(let name): return .value(.init(base:.scheme(name.rawValue),transforms:value.transforms))
             case .value(var v): v.transforms += value.transforms;return .value(v)
             }
         }
@@ -112,15 +135,14 @@ extension Presentation {
             }
             if let reference=reader.styleReference(try style(element)?.child("lnRef"),part:origin.part) {
                 stroke=nil;origins["stroke"]=nil
-                if reference.index == 0 { stroke=nil;origins["stroke"] = .init(kind:.theme,part:theme?.path ?? "") }
+                if reference.index == 0 { stroke=Stroke.none;origins["stroke"] = .init(kind:.theme,part:theme?.path ?? "") }
                 else if let node=matrix("lnStyleLst",reference.index) {
-                    if var value=reader.stroke(node,part:theme?.path ?? "") { value.color=recolor(value.color,reference.color);stroke=value }
+                    if var value=try reader.stroke(node,part:theme?.path ?? "") { if case .solid(let color)=value.fill { value.fill = .solid(recolor(color,reference.color)) };stroke=value }
                     origins["stroke"] = .init(kind:.theme,part:theme?.path ?? "")
                 }
             }
             if let value=element.fill { fill=value;origins["fill"]=origin }
             if let value=element.stroke { stroke=value;origins["stroke"]=origin }
-            if element.sourceProperties?.children.first(where:{ $0.name == "spPr" })?.children.first(where:{ $0.name == "ln" })?.children.contains(where:{ $0.name == "noFill" }) == true { stroke=nil;origins["stroke"]=origin }
             if let value=element.geometry { geometry=value;custom=nil;origins["geometry"]=origin }
             if let value=element.customGeometry { custom=value;geometry=nil;origins["customGeometry"]=origin }
             if let effects=element.effects {
@@ -149,7 +171,7 @@ extension Presentation {
                 for paragraph in body.paragraphs where levels[paragraph.style.level ?? 0] == nil { levels[paragraph.style.level ?? 0] = .init(paragraph:paragraph.style,text:paragraph.defaultTextStyle) }
                 return .init(levels:levels)
             }
-            let styleLayers:[(TextListStyle?,StyleOrigin)]=[(defaultTextStyle,.init(kind:.presentation,part:storage?.mainPart ?? "")),(master?.textStyles[styleKey],.init(kind:.master,part:master?.path ?? "")),(mp?.text?.listStyle,.init(kind:.master,part:master?.path ?? "",elementID:mp?.id)),(placeholderStyles(mp?.text),.init(kind:.master,part:master?.path ?? "",elementID:mp?.id)),(lp?.text?.listStyle,.init(kind:.layout,part:layout?.path ?? "",elementID:lp?.id)),(placeholderStyles(lp?.text),.init(kind:.layout,part:layout?.path ?? "",elementID:lp?.id)),(body.listStyle,.init(kind:.direct,part:slidePart,elementID:direct.id))]
+            let styleLayers:[(TextListStyle?,StyleOrigin)]=[(try reader.listStyle(reader.tree(package.mainPart).child("defaultTextStyle"),part:package.mainPart),.init(kind:.presentation,part:package.mainPart)),(master?.textStyles[styleKey],.init(kind:.master,part:master?.path ?? "")),(mp?.text?.listStyle,.init(kind:.master,part:master?.path ?? "",elementID:mp?.id)),(placeholderStyles(mp?.text),.init(kind:.master,part:master?.path ?? "",elementID:mp?.id)),(lp?.text?.listStyle,.init(kind:.layout,part:layout?.path ?? "",elementID:lp?.id)),(placeholderStyles(lp?.text),.init(kind:.layout,part:layout?.path ?? "",elementID:lp?.id)),(body.listStyle,.init(kind:.direct,part:slidePart,elementID:direct.id))]
             func stamp(_ text:TextStyle,_ prefix:String,_ origin:StyleOrigin) {
                 for (name,exists) in [("font.family",text.font.family != nil),("font.size",text.font.size != nil),("font.eastAsianFamily",text.font.eastAsianFamily != nil),("font.complexScriptFamily",text.font.complexScriptFamily != nil),("bold",text.bold != nil),("italic",text.italic != nil),("underline",text.underline != nil),("color",text.color != nil),("language",text.language != nil)] where exists { origins[prefix+"."+name]=origin }
                 if let a = text.appearance {
@@ -157,7 +179,7 @@ extension Presentation {
                 }
             }
             func stampParagraph(_ value:ParagraphStyle,_ prefix:String,_ origin:StyleOrigin) {
-                for (name,exists) in [("alignment",value.alignment != nil),("level",value.level != nil),("leftMargin",value.leftMargin != nil),("indent",value.indent != nil),("lineSpacing",value.effectiveLineSpacing != nil),("spaceBefore",value.effectiveSpaceBefore != nil),("spaceAfter",value.effectiveSpaceAfter != nil),("bullet",value.bullet != nil)] where exists { origins[prefix+"."+name]=origin }
+                for (name,exists) in [("alignment",value.alignment != nil),("level",value.level != nil),("leftMargin",value.leftMargin != nil),("indent",value.indent != nil),("lineSpacing",value.lineSpacing != nil),("spaceBefore",value.spaceBefore != nil),("spaceAfter",value.spaceAfter != nil),("bullet",value.bullet != nil),("tabStops",value.tabStops != nil)] where exists { origins[prefix+"."+name]=origin }
             }
             for i in resolved.paragraphs.indices {
                 let p=body.paragraphs[i],level=p.style.level ?? 0,prefix="paragraph[\(i)]"
@@ -202,6 +224,10 @@ extension Presentation {
                 if let value=element?.text?.insets { resolved.insets=value;origins["text.insets"]=origin }
                 if let value=element?.text?.verticalAlignment { resolved.verticalAlignment=value;origins["text.verticalAlignment"]=origin }
                 if let value=element?.text?.wrapsText { resolved.wrapsText=value;origins["text.wrapsText"]=origin }
+                if let value=element?.text?.autofit { resolved.autofit=value;origins["text.autofit"]=origin }
+                if let value=element?.text?.direction { resolved.direction=value;origins["text.direction"]=origin }
+                if let value=element?.text?.columnCount { resolved.columnCount=value;origins["text.columnCount"]=origin }
+                if let value=element?.text?.columnSpacing { resolved.columnSpacing=value;origins["text.columnSpacing"]=origin }
             }
             resolved.appearance = appearance
             result.text=resolved
@@ -213,8 +239,8 @@ extension Presentation {
         }
         let map=slide.colorMapOverride ?? (slide.usesMasterColorMapping == true ? master?.colorMap : layout?.colorMapOverride ?? master?.colorMap) ?? [:]
         issues += reader.warnings.result.map { $0.diagnostic(stage:.read) }
-        return .init(element:result,background:background,colorMap:map,origins:origins,diagnostics:issues,theme:theme)
+        result.id=elementID
+        var conversion=conversion
+        return .init(element:try conversion.element(result),details:result,background:conversion.fill(background),colorMap:map,origins:origins,diagnostics:issues,theme:theme)
     }
-    @concurrent public func resolveElement(slideID: String, elementID: String) async throws -> ElementStyleResolution { try resolveElementSync(slideID:slideID,elementID:elementID) }
-    private func resolveElementSync(slideID: String, elementID: String) throws -> ElementStyleResolution { try resolveElement(slideID:slideID,elementID:elementID) }
 }

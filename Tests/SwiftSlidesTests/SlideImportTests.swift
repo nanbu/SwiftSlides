@@ -14,7 +14,7 @@ import SwiftSlides
     let output = try p.write().data, q = try Presentation(data: output), archive = try PackageArchive(output), oldArchive = try PackageArchive(data)
     #expect(q.slides.count == 4)
     #expect(q.slides[1].notes == original.notes)
-    #expect(q.slides[3].elements[0].rawXML == p.slides[3].elements[0].rawXML)
+    #expect(q.native.slides[3].elements[0].rawXML != nil && q.native.slides[3].elements[0].rawXML == p.native.slides[3].elements[0].rawXML)
     let clonedChart = try #require(p.slideClones[chartID])
     let chartParts = clonedChart.contentTypes.filter { $0.value.hasSuffix("chart+xml") }.keys
     #expect(chartParts.count == 1)
@@ -22,8 +22,8 @@ import SwiftSlides
     let workbooks = clonedChart.contentTypes.filter { $0.value == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }.keys
     #expect(workbooks.count == 1)
     #expect(try archive.read(workbooks.first!) == oldArchive.read("ppt/embeddings/Microsoft_Excel_Sheet1.xlsx"))
-    let imagePath = try #require(q.slides[0].elements[5].image?.path)
-    #expect(q.slides[1].elements[5].image?.path == imagePath)
+    let imagePath = try #require(q.slides[0].elements[5].image?.asset.partPath)
+    #expect(q.slides[1].elements[5].image?.asset.partPath == imagePath)
     #expect(try q.asset(at: imagePath) == p.asset(at: imagePath))
     let originalNote = try #require(q.storage?.notesPaths[q.slides[0].id])
     let clonedNote = try #require(q.storage?.notesPaths[q.slides[1].id])
@@ -40,7 +40,7 @@ import SwiftSlides
 @Test func importRebasesMasterAssetsAndRequiresSlideLinkMapping() throws {
     var source = try Presentation(data: fixture())
     let linkedSlideID = source.slides[1].id
-    source.slides[0].elements[0].text?.paragraphs[0].runs[0].link = .slide(linkedSlideID)
+    try source.slides[0].elements[0].editText { $0.paragraphs[0].runs[0].link = .slide(linkedSlideID) }
     var destination = textPresentation()
     destination.size = source.size
     let before = destination.slides
@@ -49,13 +49,13 @@ import SwiftSlides
     let id = try destination.importSlide(id: source.slides[0].id, from: source, options: .init(slideLinks: [source.slides[1].id: destination.slides[0].id]))
     let imported = destination.slides.last!
     #expect(imported.id == id)
-    let path = try #require(imported.elements[5].image?.path)
-    #expect(path != source.slides[0].elements[5].image?.path)
-    #expect(try destination.asset(at: path) == source.asset(at: source.slides[0].elements[5].image!.path!))
+    let path = try #require(imported.elements[5].image?.asset.partPath)
+    #expect(path != source.slides[0].elements[5].image?.asset.partPath)
+    #expect(try destination.asset(at: path) == source.asset(at: source.slides[0].elements[5].image!.asset.partPath!))
     let output = try destination.write().data, q = try Presentation(data: output), graph = try q.inspectPreservation()
     #expect(q.slides.count == 2 && q.slides[1].plainText.contains("売上成長"))
     #expect(q.slides[1].notes == source.slides[0].notes)
-    #expect(q.slides[1].layoutPath != q.slides[0].layoutPath)
+    #expect(q.slides[1].layoutID != q.slides[0].layoutID)
     #expect(q.slides[1].elements[0].text?.paragraphs[0].runs[0].link == .slide(q.storage!.slidePaths[q.slides[0].id]!))
     #expect(graph.references.contains { $0.relationshipType == "slideMaster" && $0.targetPart?.contains("ssclone") == true })
     #expect(q.packageParts.filter { $0.contentType?.hasSuffix("notesMaster+xml") == true }.count == 1)
@@ -68,7 +68,7 @@ import SwiftSlides
 @Test func duplicateSelfLinksAndTimingPreserveIdentityScope() throws {
     var source = textPresentation()
     let selfID = source.slides[0].id
-    source.slides[0].elements[0].text?.paragraphs[0].runs[0].link = .slide(selfID)
+    try source.slides[0].elements[0].editText { $0.paragraphs[0].runs[0].link = .slide(selfID) }
     let initial = try source.write().data
     var pp = try parts(initial)
     pp["ppt/slides/slide1.xml"] = pp["ppt/slides/slide1.xml"]!.replacingUTF8("</p:sld>", "<p:timing><p:tnLst><p:par><p:cTn id=\"1\"><p:childTnLst><p:set><p:cBhvr><p:cTn id=\"2\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl></p:cBhvr></p:set></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing></p:sld>")
@@ -109,7 +109,7 @@ import SwiftSlides
     var p = textPresentation()
     var second = Slide(); second.addText("Second", frame: .init(x: 0, y: 0, width: 100, height: 50))
     p.slides.append(second)
-    p.slides[0].elements[0].text?.paragraphs[0].runs[0].link = .slide(second.id)
+    let target = second.id; try p.slides[0].elements[0].editText { $0.paragraphs[0].runs[0].link = .slide(target) }
     try p.duplicateSlide(id: p.slides[0].id)
     p.slides.remove(at: 1)
     #expect(try !p.planWrite().canSave)
@@ -156,7 +156,7 @@ import SwiftSlides
     let graph = try read.inspectPreservation()
     #expect(graph.references.contains { $0.sourcePart == clonedPart && $0.kind == .relationship && $0.value.hasSuffix("#fictional") && $0.targetPart == clonedPart })
     #expect(graph.references.filter { $0.kind == .relationship && !$0.isExternal }.allSatisfy { !$0.value.contains("space folder") })
-    #expect(read.slides[0].elements[5].image?.path?.contains("space folder") == true)
+    #expect(read.slides[0].elements[5].image?.asset.partPath?.contains("space folder") == true)
 }
 
 @Test func macroDuplicatePreservesVBAAndCloneCancellationIsAtomic() async throws {

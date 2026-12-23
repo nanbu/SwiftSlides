@@ -39,7 +39,7 @@
       "fixture": "python-pptx.pptx",
       "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
       "test": "opaqueChartIsWarnedAndPreserved",
-      "scope": "棒チャートのgraphicFrameをopaqueとして読み、元XMLと警告を確認。追加されたcache投影の検証は別証拠。"
+      "scope": "棒チャートを`chart`として読み、元のgraphicFrameのXMLと警告を確認。"
     },
     {
       "id": "E05",
@@ -89,7 +89,7 @@
       "fixture": "unknown.pptx",
       "fixtureSHA256": "742580bb39cc77a600330c3628ff08b067a1fdfec6d24e7551faf69567addbbe",
       "test": "editTextPreservesOtherPartsAndNamespaces",
-      "scope": "本文1箇所を書き換え、無関係の圧縮済パーツ、未知拡張XML、namespaceを保持。書換え警告とstrict拒否を確認。"
+      "scope": "本文1箇所を書き換え、無関係の圧縮済パーツ、未知拡張XML、namespaceを保持。書換え警告が出ないことを確認。"
     },
     {
       "id": "E10",
@@ -158,8 +158,8 @@
       "operation": "edit",
       "fixture": "python-pptx.pptx",
       "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
-      "test": "opaqueMutationAndThemeMutationRefused",
-      "scope": "チャートopaque要素の位置変更と既存テーマの変更をそれぞれ拒否することを確認。"
+      "test": "chartMovesButItsContentAndTheThemeStayReadOnly",
+      "scope": "チャートの位置変更でチャートXMLが残ること、チャートの内容・既存テーマ・マスターの変更をそれぞれ拒否することを確認。"
     },
     {
       "id": "E17",
@@ -309,7 +309,7 @@
       "fixture": "reading-models.pptx",
       "fixtureSHA256": "101f63e92c97fcf51aad5922d98483a2c6c7c58d7dae78cdec9533082818f9d4",
       "test": "projectionPreservesSourceAndRefusesUnsupportedEdits",
-      "scope": "自由曲線・効果・chart cache投影の変更と変換色の書換えを拒否。既存位置編集では原本を維持。"
+      "scope": "自由曲線・効果・チャート・図解の変更を拒否。色変換を持つ塗りの変更は再読で一致。既存位置編集では原本を維持。"
     },
     {
       "id": "E32",
@@ -359,7 +359,7 @@
       "fixture": "reading-models-strict.pptx",
       "fixtureSHA256": "10452311bd82b52f83c3106709849673a41e0a2adaeecb0c8676fcec4fc46523",
       "test": "projectionPreservesSourceAndRefusesUnsupportedEdits",
-      "scope": "自由曲線・効果・chart cache投影の変更と変換色の書換えを拒否。既存位置編集では原本を維持。 Strictは合成名前空間変種でありStrict producerの証拠ではない。"
+      "scope": "自由曲線・効果・チャート・図解の変更を拒否。色変換を持つ塗りの変更は再読で一致。既存位置編集では原本を維持。 Strictは合成名前空間変種でありStrict producerの証拠ではない。"
     },
     {
       "id": "E37",
@@ -389,7 +389,7 @@
       "fixture": "advanced-reading.pptx",
       "fixtureSHA256": "68566f641a4c7b145c62d2931b475fa62cbde889bc0e0cd7bd39e2b51fe0707c",
       "test": "advancedProjectionPreservesUnrelatedEditsAndRefusesMutations",
-      "scope": "位置編集で無関係な原本投影を保持し、追加塗り・crop・media・timing・遷移・コメント・拡張投影の変更保存を拒否。"
+      "scope": "位置編集で無関係な原本の値を保持。遷移・コメント・crop・再生設定の変更と、グラデーション等への塗りの変更・新規保存を拒否。単色・塗りなし・継承への置換えは再読で一致。"
     },
     {
       "id": "E40",
@@ -419,7 +419,7 @@
       "fixture": "advanced-reading-strict.pptx",
       "fixtureSHA256": "93109eabdf600d5fffcf319977e06da6c431b75a90eeb9a2e40c8d0430d0bb45",
       "test": "advancedProjectionPreservesUnrelatedEditsAndRefusesMutations",
-      "scope": "位置編集で無関係な原本投影を保持し、追加塗り・crop・media・timing・遷移・コメント・拡張投影の変更保存を拒否。"
+      "scope": "位置編集で無関係な原本の値を保持。遷移・コメント・crop・再生設定の変更と、グラデーション等への塗りの変更・新規保存を拒否。単色・塗りなし・継承への置換えは再読で一致。"
     },
     {
       "id": "E43",
@@ -659,7 +659,7 @@
       "fixture": "math-3d.pptx",
       "fixtureSHA256": "20570d20c9feabd191e50373fbe0549118ae7412d6233f097fcc6481555598ce",
       "test": "mathAnd3DPreservePositionEditsAndRejectDestructiveRewrites",
-      "scope": "未変更bytes一致、位置と表幅の変更で原本数式/3Dを保持。文字・notes・セル・表の再構成と投影変更/新規生成を拒否。"
+      "scope": "未変更bytes一致、位置と表幅の変更で原本数式/3Dを保持。同じ段落の文字の変更で数式を保持し、数式runの削除を反映。数式の追加・移動・複製と3Dの変更/新規生成を拒否。"
     },
     {
       "id": "math-strict",
@@ -689,7 +689,7 @@
       "fixture": "math-3d-strict.pptx",
       "fixtureSHA256": "91b1c1a631ed0b476a52fdffe20c6f6b45f4bec62fc63c555253c1a390452495",
       "test": "mathAnd3DPreservePositionEditsAndRejectDestructiveRewrites",
-      "scope": "未変更bytes一致、位置と表幅の変更で原本数式/3Dを保持。文字・notes・セル・表の再構成と投影変更/新規生成を拒否。"
+      "scope": "未変更bytes一致、位置と表幅の変更で原本数式/3Dを保持。同じ段落の文字の変更で数式を保持し、数式runの削除を反映。数式の追加・移動・複製と3Dの変更/新規生成を拒否。"
     },
     {
       "id": "odp-enhanced-geometry",
@@ -930,6 +930,106 @@
       "fixtureSHA256": "e8f82ce54899ddbbb5b0402afb1300bf258335e800b3896bae54b0470a032ee3",
       "test": "flatODPAndDifferentPageSizes",
       "scope": "単体office:document、異なる2ページ寸法、原本bytesとsizeOverrideを検査。"
+    },
+    {
+      "id": "authoring-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "newPresentationReadsBackAsTheSameModel",
+      "scope": "段階1で保存できる値をすべて使う新規文書を再読し、IDを除いてモデルが一致。実アプリ検証の証拠ではない。"
+    },
+    {
+      "id": "authoring-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "movingRecoloringAndRetypingReadBackAsEdited",
+      "scope": "全要素の位置・名前・表示・塗り・線と全runの文字・書式・段落揃えを変更し、再読でモデルが一致。"
+    },
+    {
+      "id": "authoring-edit-strict",
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "operation": "edit",
+      "fixture": "strict.pptx",
+      "fixtureSHA256": "d2faa745a19ec87aa7e906599c6bf07357dd669fc3ca09245acec2156607d941",
+      "test": "movingRecoloringAndRetypingReadBackAsEdited",
+      "scope": "全要素の位置・名前・表示・塗り・線と全runの文字・書式・段落揃えを変更し、再読でモデルが一致。Strictは合成名前空間変種。"
+    },
+    {
+      "id": "authoring-isolation",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "editingOneElementKeepsEverythingElse",
+      "scope": "各要素の代替文だけを順に変更し、ほかの全パーツのbytesと、ほかの要素・同じ要素の残りのXMLが一致。"
+    },
+    {
+      "id": "authoring-runs",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "runEditsKeepUnknownAttributesOfEveryRun",
+      "scope": "架空の未知属性を加えた文字領域で、runの変更・分割と段落の追加・並べ替え・削除を行い、未知属性・段落属性・行内の拡張を保持。"
+    },
+    {
+      "id": "authoring-table",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "tableRowsAndColumnsKeepUnknownCellContent",
+      "scope": "セルに架空の未対応属性を加え、行・列の挿入と削除で残るセルの属性が保たれることを確認。"
+    },
+    {
+      "id": "authoring-merge",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "mergedTableKeepsItsMergesAndRefusesStructuralChanges",
+      "scope": "結合を加えた表の文字だけを変更して結合を保持。結合の解除と行の削除は保存を拒否。"
+    },
+    {
+      "id": "authoring-losses",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "everyLossIsReportedOnceAndPoliciesDecide",
+      "scope": "未知の行内要素を含む段落を2か所で削除し、損失の全件・位置・機能IDと、reject / report / allowの結果を確認。"
+    },
+    {
+      "id": "authoring-opaque-read",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "uninterpretedElementsStayButCannotBeMovedOrCopied",
+      "operation": "read",
+      "scope": "架空のURIを持つgraphicFrameを加え、種類・名前・位置と警告を確認。"
+    },
+    {
+      "id": "authoring-opaque-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "uninterpretedElementsStayButCannotBeMovedOrCopied",
+      "operation": "edit",
+      "scope": "架空のURIを持つgraphicFrameを加え、名前の変更で内容のXMLが残ること、移動と別スライドへのコピーを拒否することを確認。"
     }
   ],
   "capabilities": [
@@ -1017,9 +1117,10 @@
       "operation": "read",
       "status": "partial",
       "evidence": [
+        "authoring-opaque-read",
         "E04"
       ],
-      "notes": "チャートをopaque要素として位置・元XML・警告付きで読取。意味は未解釈。"
+      "notes": "未解釈の要素を種類・名前・位置と警告付きで読取。意味は解釈しない。チャートなどは専用の型で読む。"
     },
     {
       "format": "pptx",
@@ -1095,9 +1196,10 @@
       "operation": "edit",
       "status": "partial",
       "evidence": [
-        "E09"
+        "E09",
+        "authoring-runs"
       ],
-      "notes": "文字段落を再構成する本文差替え。未対応書式の書換え警告を返しstrict保存は拒否する。"
+      "notes": "変えたrunだけを書き換え、ほかのrunと未対応の属性・段落属性を保持。未対応の行内要素を含む段落の削除は損失として報告。"
     },
     {
       "format": "pptx",
@@ -1192,11 +1294,12 @@
       "profile": "ooxmlTransitional",
       "feature": "OBJ-011",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "preserveOnly",
       "evidence": [
+        "authoring-opaque-edit",
         "E16"
       ],
-      "notes": "元opaque要素の変更保存は拒否する。"
+      "notes": "内容を保持。名前・代替文は変更できる。移動・コピーは拒否。"
     },
     {
       "format": "pptx",
@@ -1205,9 +1308,10 @@
       "operation": "create",
       "status": "partial",
       "evidence": [
+        "authoring-create",
         "E17"
       ],
-      "notes": "新規PPTXの基本直接値を生成。対応する限定モデルの自己再読を検証し、高度機能は含まない。"
+      "notes": "本文・空白・改行を新規保存。"
     },
     {
       "format": "pptx",
@@ -1216,9 +1320,10 @@
       "operation": "create",
       "status": "partial",
       "evidence": [
+        "authoring-create",
         "E17"
       ],
-      "notes": "新規PPTXの基本直接値を生成。対応する限定モデルの自己再読を検証し、高度機能は含まない。"
+      "notes": "PNG等の埋込画像と代替文を新規保存。crop・補正・SVGは未対応。"
     },
     {
       "format": "pptx",
@@ -1227,9 +1332,10 @@
       "operation": "create",
       "status": "partial",
       "evidence": [
+        "authoring-create",
         "E17"
       ],
-      "notes": "新規PPTXの基本直接値を生成。対応する限定モデルの自己再読を検証し、高度機能は含まない。"
+      "notes": "行列の寸法とセルを新規保存。"
     },
     {
       "format": "pptx",
@@ -1536,11 +1642,12 @@
       "profile": "ooxmlTransitional",
       "feature": "PNT-002",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "partial",
       "evidence": [
-        "E31"
+        "E31",
+        "authoring-edit"
       ],
-      "notes": "自由曲線・効果・chart cache投影の変更と変換色の書換えを拒否。既存位置編集では原本を維持。"
+      "notes": "色変換を持つ単色へ変更。色変換の順序を保持。"
     },
     {
       "format": "pptx",
@@ -1551,7 +1658,7 @@
       "evidence": [
         "E31"
       ],
-      "notes": "自由曲線・効果・chart cache投影の変更と変換色の書換えを拒否。既存位置編集では原本を維持。"
+      "notes": "自由曲線の作成・変更は保存を拒否。位置の変更では原本を維持。"
     },
     {
       "format": "pptx",
@@ -1562,7 +1669,7 @@
       "evidence": [
         "E31"
       ],
-      "notes": "自由曲線・効果・chart cache投影の変更と変換色の書換えを拒否。既存位置編集では原本を維持。"
+      "notes": "効果の作成・変更は保存を拒否。位置の変更では原本を維持。"
     },
     {
       "format": "pptx",
@@ -1573,7 +1680,7 @@
       "evidence": [
         "E31"
       ],
-      "notes": "自由曲線・効果・chart cache投影の変更と変換色の書換えを拒否。既存位置編集では原本を維持。"
+      "notes": "チャートの作成と内容の変更は保存を拒否。位置の変更では原本を維持。"
     },
     {
       "format": "pptx",
@@ -1723,11 +1830,12 @@
       "profile": "ooxmlStrict",
       "feature": "PNT-002",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "partial",
       "evidence": [
-        "E36"
+        "E36",
+        "authoring-edit-strict"
       ],
-      "notes": "自由曲線・効果・chart cache投影の変更と変換色の書換えを拒否。既存位置編集では原本を維持。"
+      "notes": "色変換を持つ単色へ変更。色変換の順序を保持。"
     },
     {
       "format": "pptx",
@@ -1738,7 +1846,7 @@
       "evidence": [
         "E36"
       ],
-      "notes": "自由曲線・効果・chart cache投影の変更と変換色の書換えを拒否。既存位置編集では原本を維持。"
+      "notes": "自由曲線の作成・変更は保存を拒否。位置の変更では原本を維持。"
     },
     {
       "format": "pptx",
@@ -1749,7 +1857,7 @@
       "evidence": [
         "E36"
       ],
-      "notes": "自由曲線・効果・chart cache投影の変更と変換色の書換えを拒否。既存位置編集では原本を維持。"
+      "notes": "効果の作成・変更は保存を拒否。位置の変更では原本を維持。"
     },
     {
       "format": "pptx",
@@ -1760,7 +1868,7 @@
       "evidence": [
         "E36"
       ],
-      "notes": "自由曲線・効果・chart cache投影の変更と変換色の書換えを拒否。既存位置編集では原本を維持。"
+      "notes": "チャートの作成と内容の変更は保存を拒否。位置の変更では原本を維持。"
     },
     {
       "format": "pptx",
@@ -1888,7 +1996,7 @@
       "evidence": [
         "E39"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "この塗りの作成・変更は保存を拒否。単色・なし・継承への置換えはできる。未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -1899,7 +2007,7 @@
       "evidence": [
         "E39"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "この塗りの作成・変更は保存を拒否。単色・なし・継承への置換えはできる。未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -1910,7 +2018,7 @@
       "evidence": [
         "E39"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "この塗りの作成・変更は保存を拒否。単色・なし・継承への置換えはできる。未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -1921,7 +2029,7 @@
       "evidence": [
         "E39"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -1932,7 +2040,7 @@
       "evidence": [
         "E39"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -1943,7 +2051,7 @@
       "evidence": [
         "E39"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -1954,7 +2062,7 @@
       "evidence": [
         "E39"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -1965,7 +2073,7 @@
       "evidence": [
         "E39"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -1976,7 +2084,7 @@
       "evidence": [
         "E39"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -2097,7 +2205,7 @@
       "evidence": [
         "E42"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "この塗りの作成・変更は保存を拒否。単色・なし・継承への置換えはできる。未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -2108,7 +2216,7 @@
       "evidence": [
         "E42"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "この塗りの作成・変更は保存を拒否。単色・なし・継承への置換えはできる。未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -2119,7 +2227,7 @@
       "evidence": [
         "E42"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "この塗りの作成・変更は保存を拒否。単色・なし・継承への置換えはできる。未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -2130,7 +2238,7 @@
       "evidence": [
         "E42"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -2141,7 +2249,7 @@
       "evidence": [
         "E42"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -2152,7 +2260,7 @@
       "evidence": [
         "E42"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -2163,7 +2271,7 @@
       "evidence": [
         "E42"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -2174,7 +2282,7 @@
       "evidence": [
         "E42"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -2185,7 +2293,7 @@
       "evidence": [
         "E42"
       ],
-      "notes": "追加投影は読取専用。変更・新規保存を拒否し、未変更部分は保持。"
+      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
     },
     {
       "format": "odp",
@@ -2581,7 +2689,7 @@
       "operation": "edit",
       "status": "unsupported",
       "evidence": [],
-      "notes": "投影の書換えは拒否する。原本の数式を含む文字領域の再構成も拒否する。"
+      "notes": "数式の作成・変更は拒否。数式に触れない同じ文字領域の編集と、数式runの削除はできる。"
     },
     {
       "format": "pptx",
@@ -2623,7 +2731,7 @@
       "operation": "edit",
       "status": "unsupported",
       "evidence": [],
-      "notes": "投影の書換えは拒否する。原本の数式を含む文字領域の再構成も拒否する。"
+      "notes": "3Dの変更は拒否。無関係な編集では原本を保持。"
     },
     {
       "format": "pptx",
@@ -2663,7 +2771,7 @@
       "operation": "edit",
       "status": "unsupported",
       "evidence": [],
-      "notes": "投影の書換えは拒否する。原本の数式を含む文字領域の再構成も拒否する。"
+      "notes": "数式の作成・変更は拒否。数式に触れない同じ文字領域の編集と、数式runの削除はできる。"
     },
     {
       "format": "pptx",
@@ -2703,7 +2811,7 @@
       "operation": "edit",
       "status": "unsupported",
       "evidence": [],
-      "notes": "投影の書換えは拒否する。原本の数式を含む文字領域の再構成も拒否する。"
+      "notes": "3Dの変更は拒否。無関係な編集では原本を保持。"
     },
     {
       "format": "odp",
@@ -3110,6 +3218,460 @@
         "R86"
       ],
       "notes": "ZIP/Keynote directoryの不変入力、ODP XML/Keynote IWA位置索引、圧縮+展開cacheの合計予算と文書内並行読取。途中変更は拒否。モデル/一時領域/RSSは別。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "runごとの文字・書式・リンクを新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "欧文・東アジア・複雑文字のフォント名、大きさ、言語を新規保存。フォントの埋込はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "太字・斜体・取り消し線・大文字化を新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "下線の種類を新規保存。下線だけの色・線は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "文字間隔・上下移動・カーニングを新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "文字の単色塗り・単色の輪郭・蛍光ペンを新規保存。影とグラデーションは未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-008",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "揃え・段落レベル・余白・字下げを新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "行間・段落前後をpoints/percentageで新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-010",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "文字と自動番号の箇条書きを新規保存。画像の記号は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-012",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "タブ位置と揃えを新規保存。リーダーは未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-013",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "段落の既定書式と終端の書式を新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-014",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "余白・縦位置・折り返しを新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-015",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "縦書きと文字の回転を新規保存。右から左の段落は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-017",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "段組みの数と間隔を新規保存。連結した文字枠は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-018",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "自動調整の指定と縮小率を新規保存。文字計測はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-020",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "スライド番号・日付などのフィールドと表示文字を新規保存。IDはパスと連番から決める。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "PNT-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "RGB・テーマ色・不透明度を新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "PNT-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "明るく・暗く・不透明度の色変換を順序ごと新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "PNT-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "単色・塗りなし・継承と背景の単色を新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "PNT-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "線の幅・破線・端・角を新規保存。複合線は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "PNT-008",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "矢印の種類を新規保存。長さ・幅は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "GEO-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "位置・大きさ・回転・反転を新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "GEO-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "グループと子の座標を新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "GEO-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "プリセット図形と調整値を新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TBL-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "四辺と対角線の単色罫線・明示的ななしを新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TBL-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "セルの塗り・余白・縦位置・文字の向きを新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TBL-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "見出し行・集計行・縞模様などの指定を新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "DOC-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "スライドの順序・名前・非表示を新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "DOC-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "ノート本文を新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "REV-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "全種類の要素の代替文を新規保存。装飾の指定は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "SHW-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create"
+      ],
+      "notes": "文字の外部リンクを新規保存。要素のリンクは未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "GEO-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "authoring-edit"
+      ],
+      "notes": "既存要素の位置を変更し、ほかの内容を保持。接続先のある接続線の端点変更は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "PNT-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "authoring-edit"
+      ],
+      "notes": "テーマ色と不透明度へ変更。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "PNT-003",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "authoring-edit",
+        "E39"
+      ],
+      "notes": "塗りを単色・なし・継承へ、線を単色へ変更。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "PNT-007",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "authoring-edit",
+        "authoring-isolation"
+      ],
+      "notes": "線の色と幅を変更。複合線は保持のみ。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "REV-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "authoring-isolation"
+      ],
+      "notes": "全種類の代替文を変更し、ほかの内容を保持。装飾の指定は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "authoring-edit"
+      ],
+      "notes": "太字などの書式をrunごとに変更。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-008",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "authoring-edit",
+        "authoring-runs"
+      ],
+      "notes": "段落の揃えを変更し、未対応の段落属性を保持。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CNV-003",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "authoring-losses"
+      ],
+      "notes": "損失の拒否・報告・機能IDごとの許可。拒否時は全件を返す。形式変換は未提供。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TBL-003",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "authoring-merge"
+      ],
+      "notes": "結合を保ったまま内容を変更。結合の変更と結合表の行数・列数の変更は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TBL-012",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "authoring-table"
+      ],
+      "notes": "非結合表の行・列の追加と削除。残るセルの未対応属性を保持。並べ替えのAPIは未提供。"
     }
   ]
 }

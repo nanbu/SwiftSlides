@@ -34,7 +34,7 @@ extension PPTXReader {
                 return try .init(id: id, authorID: author, authorName: authors[author]?["name"], authorInitials: authors[author]?["initials"], authorProperties: authors[author],
                     created: n.attr("created"), status: n.attr("status"), text: text(body, rels: relationships, part: path),
                     x: finite(pos?.attr("x"), part: path, name: "comment x").map { $0 / 12_700 }, y: finite(pos?.attr("y"), part: path, name: "comment y").map { $0 / 12_700 }, attributes: n.attributes,
-                    anchors: anchors.map { try SourceXMLNode($0) }, replies: (n.child("replyLst", ns: modernCommentNS)?.children ?? []).filter { $0.namespace == modernCommentNS && $0.name == "reply" }.map(read), part: path, rawXML: n.xml)
+                    anchors: anchors.map { try SourceXMLNode($0) }, replies: (n.child("replyLst", ns: modernCommentNS)?.children ?? []).filter { $0.namespace == modernCommentNS && $0.name == "reply" }.map(read), part: path, rawXML: xml(n))
             }
             for n in root.children {
                 if n.namespace == modernCommentNS, n.name == "cm" { result.append(try read(n)) }

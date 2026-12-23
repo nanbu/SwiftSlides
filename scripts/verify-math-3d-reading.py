@@ -17,7 +17,7 @@ def nodes(root):
         yield from nodes(child)
 
 def verify(path, cli):
-    snapshot = json.loads(subprocess.check_output([str(cli), 'read-json', str(path)], text=True))
+    snapshot = json.loads(subprocess.check_output([str(cli), 'details-json', str(path)], text=True))
     with zipfile.ZipFile(path) as archive:
         slide = ET.fromstring(archive.read('ppt/slides/slide1.xml'))
         p = slide.tag.split('}')[0][1:]

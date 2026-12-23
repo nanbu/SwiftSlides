@@ -26,12 +26,16 @@ extension Presentation {
 
 extension Slide {
     /// group内も含めて指定IDの要素を編集する。失敗時はスライド全体を維持する。
-    @discardableResult public mutating func editElement<R>(id: String, _ body: (inout Element) throws -> R) throws -> R {
-        try validateElementIdentities(elements)
-        guard let path = elementPath(id: id, in: elements) else { throw SlideError.elementNotFound(id: id) }
+    @discardableResult public mutating func editElement<R>(id: String, _ body: (inout Element) throws -> R) throws -> R { try elements.edit(id: id, body) }
+}
+
+extension [Element] {
+    package mutating func edit<R>(id: String, _ body: (inout Element) throws -> R) throws -> R {
+        try validateElementIdentities(self)
+        guard let path = elementPath(id: id, in: self) else { throw SlideError.elementNotFound(id: id) }
         var candidate = self
-        let result = try editElementValue(in: &candidate.elements, path: path[...], body: body)
-        try validateElementIdentities(candidate.elements)
+        let result = try editElementValue(in: &candidate, path: path[...], body: body)
+        try validateElementIdentities(candidate)
         try Task.checkCancellation()
         self = candidate
         return result
@@ -39,21 +43,31 @@ extension Slide {
 }
 
 extension Element {
-    /// 既存shapeのTextBodyを編集する。型違い・text欠落・クロージャー失敗では変更しない。
-    @discardableResult public mutating func editText<R>(_ body: (inout TextBody) throws -> R) throws -> R {
+    private mutating func edit<Value, R>(_ expected: String, _ value: Value?, _ make: (Value) -> Content, _ body: (inout Value) throws -> R) throws -> R {
         try Task.checkCancellation()
-        guard kind == .shape, var candidate = text else { throw SlideError.invalidModel("この要素には編集できるshapeの文字がありません") }
+        guard var candidate = value else { throw SlideError.contentMismatch(expected: expected, actual: content.name) }
         let result = try body(&candidate)
         try Task.checkCancellation()
-        text = candidate
+        content = make(candidate)
         return result
     }
+    /// 図形の文字を編集する。文字のない図形では空の`TextBody`から始める。失敗時は変更しない。
+    @discardableResult public mutating func editText<R>(_ body: (inout TextBody) throws -> R) throws -> R {
+        var shape: Shape?
+        if case .shape(let value) = content { shape = value }
+        return try edit("shape", shape.map { $0.text ?? TextBody() }, { text in var shape = shape!; shape.text = text; return .shape(shape) }, body)
+    }
+    @discardableResult public mutating func editImage<R>(_ body: (inout Image) throws -> R) throws -> R { try edit("image", image, Content.image, body) }
+    @discardableResult public mutating func editTable<R>(_ body: (inout Table) throws -> R) throws -> R { try edit("table", table, Content.table, body) }
+    @discardableResult public mutating func editChart<R>(_ body: (inout Chart) throws -> R) throws -> R { try edit("chart", chart, Content.chart, body) }
+    @discardableResult public mutating func editDiagram<R>(_ body: (inout Diagram) throws -> R) throws -> R { try edit("diagram", diagram, Content.diagram, body) }
+    @discardableResult public mutating func editMedia<R>(_ body: (inout Media) throws -> R) throws -> R { try edit("media", media, Content.media, body) }
 }
 
 extension CodecSet {
     /// 複数の編集を元形式のwriterで検査し、成功時だけ確定する。ファイル保存はしない。
-    /// 検査で生成したbytesと警告を返す。既定のstrictは警告のある変更も拒否する。
-    public func transaction(_ presentation: inout Presentation, options: WriteOptions = .init(strict: true),
+    /// 検査で生成したbytesと警告を返す。
+    public func transaction(_ presentation: inout Presentation, options: WriteOptions = .init(),
                             _ body: (inout Presentation) throws -> Void) throws -> WriteResult {
         try Task.checkCancellation()
         let format = presentation.sourceFormat ?? .pptx
@@ -89,7 +103,11 @@ private func elementPath(id: String, in elements: [Element]) -> [Int]? {
 private func editElementValue<R>(in elements: inout [Element], path: ArraySlice<Int>,
                                body: (inout Element) throws -> R) throws -> R {
     let index = path.first!
-    if path.count > 1 { return try editElementValue(in: &elements[index].children, path: path.dropFirst(), body: body) }
+    if path.count > 1 {
+        guard case .group(var group) = elements[index].content else { throw SlideError.invalidModel("要素の階層が不正です") }
+        let result = try editElementValue(in: &group.children, path: path.dropFirst(), body: body)
+        elements[index].content = .group(group); return result
+    }
     let id = elements[index].id
     let result = try body(&elements[index])
     guard elements[index].id == id else { throw SlideError.invalidModel("編集中の要素IDは変更できません") }

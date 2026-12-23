@@ -16,7 +16,7 @@ extension Codec { public static let ppt = Codec(PPTLegacyCodec()) }
 private struct PPTRecord {
     let type: UInt16, instance: UInt16, version: UInt16, offset: Int, payload: Range<Int>
 }
-private struct LegacyPPTSource: PresentationSlideSource {
+private struct LegacyPPTSource: NativeSlideSource {
     let data: Data, stream: Data, current: Data, options: ReadOptions, summary: PresentationSummary
     let slides: [(id: String, record: PPTRecord, texts: [String])]
     var slideDescriptors: [SlideDescriptor] { slides.enumerated().map { .init(id: $0.element.id, index: $0.offset) } }
@@ -79,7 +79,7 @@ private struct LegacyPPTSource: PresentationSlideSource {
         else { text = String(data: data, encoding: .windowsCP1252) }
         guard let text else { throw SlideError.corruptedPackage("PPT文字のencoding") }; return text.replacingOccurrences(of: "\r", with: "\n")
     }
-    func slide(at index: Int) throws -> SlideReadResult {
+    func nativeSlide(at index: Int) throws -> (slide: Slide, warnings: [SlideWarning]) {
         guard slides.indices.contains(index) else { throw SlideError.invalidModel("PPT slide index") }
         let s = slides[index], b = [UInt8](stream); var inline: [String] = [], count = 0
         func visit(_ range: Range<Int>, depth: Int) throws {
@@ -96,15 +96,15 @@ private struct LegacyPPTSource: PresentationSlideSource {
         let texts = s.texts + inline
         guard texts.reduce(0, { $0 + $1.utf8.count }) <= options.limits.maxExpandedBytes else { throw SlideError.limitExceeded("PPT slide文字予算") }
         let slide = Slide(id: s.id, elements: texts.enumerated().map { Element(id: "text-\($0.offset)", kind: .opaque, geometry: nil, text: .init($0.element)) })
-        return .init(slide: slide, warnings: [.init(code: .unsupportedContent, part: "PowerPoint Document", element: "record", message: "旧PPTの描画・書式・未知recordは原本に保持します", slideID: s.id)])
+        return (slide, [.init(code: .unsupportedContent, part: "PowerPoint Document", element: "record", message: "旧PPTの描画・書式・未知recordは原本に保持します", slideID: s.id)])
     }
     func asset(at path: String) throws -> Data { switch path { case "original.ppt": data; case "PowerPoint Document": stream; case "Current User": current; default: throw SlideError.missingPart(path) } }
     func read() throws -> ReadResult {
-        var slides: [Slide] = [], warnings: [SlideWarning] = [], textCount = 0
+        var slides: [SlideCore.Slide] = [], warnings: [SlideWarning] = [], textCount = 0
         for i in self.slides.indices { let r = try slide(at: i); guard r.slide.plainText.utf8.count <= options.limits.maxExpandedBytes - textCount else { throw SlideError.limitExceeded("PPT全文字予算") }; textCount += r.slide.plainText.utf8.count; slides.append(r.slide); warnings += r.warnings }
-        var p = Presentation(size: summary.size, slides: slides)
+        var p = Presentation(size: summary.size, slides: slides); p.masters = []
         let archive = try PackageArchive(ZIPWriter.write(["original.ppt": data], compress: false), limits: options.limits)
-        p.preserve(.init(data: data, archive: archive, mainPart: "original.ppt", limits: options.limits, originalSize: p.size, originalSlides: slides, originalMetadata: p.metadata, originalTheme: p.theme, slidePaths: [:], notesPaths: [:], notesOmitted: !options.includesNotes), format: .ppt, warnings: warnings, parts: summary.parts, themes: [])
+        p.preserve(.init(data: data, archive: archive, mainPart: "original.ppt", limits: options.limits, original: p, slidePaths: [:], notesPaths: [:], notesOmitted: !options.includesNotes), format: .ppt, warnings: warnings, parts: summary.parts, details: .init { [options] in try LegacyPPTSource($0, options: options) })
         return .init(presentation: p)
     }
 }

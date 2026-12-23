@@ -16,7 +16,7 @@ def main():
     parser.add_argument('--odf-schema-dir', type=Path, help='odf12.rng / odf13.rng / odf14.rngを置いたdirectory')
     args = parser.parse_args()
     def read(path):
-        return json.loads(subprocess.check_output([str(args.cli.resolve()), 'read-json', str(path)], text=True))
+        return json.loads(subprocess.check_output([str(args.cli.resolve()), 'details-json', str(path)], text=True))
     fixtures = ROOT / 'Tests/SwiftSlidesTests/Fixtures'
     ppt = read(fixtures / 'libreoffice-legacy.ppt')
     assert ppt['format'] == 'ppt' and ppt['size'] == {'width': 960, 'height': 540}

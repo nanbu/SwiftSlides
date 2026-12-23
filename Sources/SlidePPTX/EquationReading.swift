@@ -5,17 +5,9 @@ private let ommlNamespaces: Set<String> = ["http://schemas.openxmlformats.org/of
 private let mathDrawingNamespace = "http://schemas.microsoft.com/office/drawing/2010/main"
 private let markupCompatibilityNamespace = "http://schemas.openxmlformats.org/markup-compatibility/2006"
 
-/// 未選択分岐の数式も、文字領域の再構成で破棄しない。
-func containsEquationSource(_ node: MarkupNode?) -> Bool {
-    guard let node else { return false }
-    if ommlNamespaces.contains(node.namespace), ["oMath", "oMathPara"].contains(node.name) { return true }
-    if node.namespace == mathDrawingNamespace, node.name == "m" { return true }
-    return node.children.contains { containsEquationSource($0) }
-}
-
 extension PPTXReader {
-    /// 段落の一つの子を読む。未選択Choice/Fallbackもsourceに保持する。
-    func equation(_ source: MarkupNode, part: String) throws -> Equation? {
+    /// 読み取りで数式のrunになるノードのルート。対応外の分岐だけを持つ内容はnil。
+    static func equationRoot(_ source: MarkupNode, part: String) throws -> MarkupNode? {
         func mathRoot(_ node: MarkupNode) throws -> MarkupNode? {
             if ommlNamespaces.contains(node.namespace), ["oMath", "oMathPara"].contains(node.name) { return node }
             if node.namespace == mathDrawingNamespace, node.name == "m" {
@@ -25,7 +17,6 @@ extension PPTXReader {
             }
             return nil
         }
-        let root: MarkupNode?
         if source.namespace == markupCompatibilityNamespace, source.name == "AlternateContent" {
             let supported = ommlNamespaces.union([mathDrawingNamespace, NS.a, NS.strictA])
             let choice = source.children.first { node in
@@ -37,9 +28,13 @@ extension PPTXReader {
             guard let choice else { return nil }
             let candidates = try choice.children.compactMap(mathRoot)
             guard candidates.count <= 1 else { throw SlideError.corruptedPackage("数式Choiceのルートが重複: \(part)") }
-            root = candidates.first
-        } else { root = try mathRoot(source) }
-        guard let root else { return nil }
+            return candidates.first
+        }
+        return try mathRoot(source)
+    }
+    /// 段落の一つの子を読む。未選択Choice/Fallbackもsourceに保持する。
+    func equation(_ source: MarkupNode, part: String) throws -> Equation? {
+        guard let root = try Self.equationRoot(source, part: part) else { return nil }
         let kinds: [String: EquationNode.Kind] = [
             "oMath": .math, "oMathPara": .paragraph, "r": .run, "t": .text, "f": .fraction, "num": .numerator, "den": .denominator,
             "rad": .radical, "deg": .degree, "e": .base, "sSup": .superscript, "sSub": .subscriptExpression, "sSubSup": .subSuperscript,

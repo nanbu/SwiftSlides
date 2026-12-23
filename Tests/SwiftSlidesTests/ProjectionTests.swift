@@ -8,65 +8,66 @@ private func projection(_ name: String) throws -> Presentation { try Presentatio
 
 @Test(arguments: projectionFixtures)
 func unitSpacingFieldsAndSourceStyles(_ name: String) throws {
-    let p = try projection(name), e = p.slides[0].elements[0]
+    let p = try projection(name), e = p.native.slides[0].elements[0]
     let paragraph = try #require(e.text?.paragraphs[0])
-    #expect(paragraph.style.lineSpacingValue == .points(18))
-    #expect(paragraph.style.lineSpacing == nil)
-    #expect(paragraph.style.spaceBeforeValue == .percentage(0.5))
-    #expect(paragraph.style.spaceBefore == nil)
-    #expect(paragraph.style.spaceAfterValue == .points(0))
-    #expect(e.text?.listStyle?.levels[0]?.paragraph.effectiveLineSpacing == .percentage(1))
-    #expect(e.text?.listStyle?.levels[0]?.paragraph.effectiveSpaceBefore == .percentage(0))
-    #expect(p.defaultTextStyle?.levels[0]?.paragraph.effectiveLineSpacing == .percentage(1.2))
+    #expect(paragraph.style.lineSpacing == .points(18))
+    #expect(paragraph.style.spaceBefore == .percentage(0.5))
+    #expect(paragraph.style.spaceAfter == .points(0))
+    #expect(e.text?.listStyle?.levels[0]?.paragraph.lineSpacing == .percentage(1))
+    #expect(e.text?.listStyle?.levels[0]?.paragraph.spaceBefore == .percentage(0))
+    #expect(p.native.defaultTextStyle?.levels[0]?.paragraph.lineSpacing == .percentage(1.2))
     #expect(paragraph.runs.count == 3)
     let run = paragraph.runs[1], field = try #require(run.field)
     #expect(field.type == "slidenum" && field.cachedText == "7")
-    #expect(field.paragraphStyle?.paragraph.effectiveLineSpacing == .points(20))
+    #expect(field.paragraphStyle?.paragraph.lineSpacing == .points(20))
     #expect(run.style.font.size == 24 && run.style.bold == false)
     #expect(try p.slideNumber(for:p.slides[0].id) == 7)
-    let layout = try p.readLayout(at: #require(p.slides[0].layoutPath)).layout
-    let master = try p.readMaster(at: #require(layout.masterPath)).master
+    let layout = try p.nativeLayout(ofSlide: 0)
+    let master = try p.nativeMaster(of: layout)
     for style in ["titleStyle", "bodyStyle", "otherStyle"] {
-        #expect(master.textStyles[style]?.levels[0]?.paragraph.effectiveLineSpacing == .points(22))
-        #expect(master.textStyles[style]?.levels[0]?.paragraph.effectiveSpaceAfter == .percentage(1))
+        #expect(master.textStyles[style]?.levels[0]?.paragraph.lineSpacing == .points(22))
+        #expect(master.textStyles[style]?.levels[0]?.paragraph.spaceAfter == .percentage(1))
     }
     #expect(try p.write().data == fixture(name))
 }
 
 @Test func spacingOverlayAndFieldEvaluationAreExplicit() throws {
-    let source = ParagraphStyle(lineSpacingValue:.points(18),spaceBeforeValue:.percentage(0.5))
-    let direct = ParagraphStyle(spaceBefore:0,lineSpacingValue:.percentage(0))
+    let source = ParagraphStyle(lineSpacing:.points(18),spaceBefore:.percentage(0.5))
+    let direct = ParagraphStyle(lineSpacing:.percentage(0),spaceBefore:.points(0))
     let combined = source.overlaying(direct)
-    #expect(combined.effectiveLineSpacing == .percentage(0))
-    #expect(combined.effectiveSpaceBefore == .points(0))
+    #expect(combined.lineSpacing == .percentage(0))
+    #expect(combined.spaceBefore == .points(0))
     let context = TextFieldContext(slideNumber:9,date:Date(timeIntervalSince1970:1_728_299_434),localeIdentifier:"en_US_POSIX",timeZoneIdentifier:"UTC")
-    var field = TextField(id:"{11111111-1111-1111-1111-111111111111}",type:"slidenum",cachedText:"cached")
+    var field = TextField(.slideNumber,cachedText:"cached")
     #expect(TextFieldEvaluator.evaluate(field,context:context).text == "9")
     let formats = ["datetime1":"10/07/2024","datetime2":"Monday, October 07, 2024","datetime3":"07 October 2024","datetime4":"October 07, 2024","datetime5":"07-Oct-24","datetime6":"October 24","datetime7":"Oct-24","datetime8":"10/07/2024 11:10 AM","datetime9":"10/07/2024 11:10:34 AM","datetime10":"11:10","datetime11":"11:10:34","datetime12":"11:10 AM","datetime13":"11:10:34 AM","datetimeFigureOut":"10/07/2024"]
-    for (type,text) in formats { field.type = type; let result = TextFieldEvaluator.evaluate(field,context:context); #expect(result.text == text); #expect(result.diagnostics.isEmpty) }
-    field.type = "datetime"; #expect(TextFieldEvaluator.evaluate(field,context:context).diagnostics.isEmpty)
-    field.type = "uaqdatetime1"; #expect(TextFieldEvaluator.evaluate(field,context:context).text == "cached")
+    for (type,text) in formats { field.kind = .init(rawValue:type); let result = TextFieldEvaluator.evaluate(field,context:context); #expect(result.text == text); #expect(result.diagnostics.isEmpty) }
+    field.kind = .init(rawValue:"datetime"); #expect(TextFieldEvaluator.evaluate(field,context:context).diagnostics.isEmpty)
+    field.kind = .init(rawValue:"uaqdatetime1"); #expect(TextFieldEvaluator.evaluate(field,context:context).text == "cached")
     #expect(!TextFieldEvaluator.evaluate(field,context:context).diagnostics.isEmpty)
-    field.type = "datetime1"
+    field.kind = .init(rawValue:"datetime1")
     var bad = context; bad.timeZoneIdentifier = "Unknown/Nowhere"
     #expect(TextFieldEvaluator.evaluate(field,context:bad).text == "cached")
     bad = context; bad.localeIdentifier = "th_TH@calendar=buddhist"
     #expect(TextFieldEvaluator.evaluate(field,context:bad).text == "cached")
     var p = try projection(projectionFixtures[0]); p.slides[1].isHidden = true; p.slides.reverse()
     #expect(try p.slideNumber(for:p.slides[1].id) == 8)
-    #expect(p.slides[1].elements[0].text?.paragraphs[0].runs[1].text == "7")
+    #expect(p.native.slides[1].elements[0].text?.paragraphs[0].runs[1].text == "7")
 }
 
 @Test func spacingAndFieldsSaveWithoutFlattening() throws {
     var s = Slide(); s.addText("field",frame:.init(x:0,y:0,width:100,height:30))
-    s.elements[0].text?.paragraphs[0] = .init(runs:[.init("7",field:.init(id:"{11111111-1111-1111-1111-111111111111}",type:"slidenum",cachedText:"7",paragraphStyle:.init(paragraph:.init(lineSpacingValue:.points(20)),text:.init(bold:false))))],style:.init(lineSpacing:9,lineSpacingValue:.points(0),spaceBeforeValue:.percentage(0.5),spaceAfterValue:.points(0)))
+    try s.elements[0].editText { $0.paragraphs = [.init(runs:[.init("Page "),.init(field:.init(.slideNumber,cachedText:"7"),style:.init(bold:false))],style:.init(lineSpacing:.points(0),spaceBefore:.percentage(0.5),spaceAfter:.points(4)))] }
     var p = Presentation(slides:[s]); p.firstSlideNumber = 7
-    let read = try Presentation(data:p.write().data)
+    let output = try p.write().data, read = try Presentation(data:output)
+    #expect(try p.write().data == output)
     #expect(read.firstSlideNumber == 7)
-    #expect(read.slides[0].elements[0].text?.paragraphs[0].style.effectiveLineSpacing == .points(0))
-    #expect(read.slides[0].elements[0].text?.paragraphs[0].runs[0].field?.paragraphStyle?.paragraph.effectiveLineSpacing == .points(20))
-    p.slides[0].elements[0].text?.paragraphs[0].runs[0].text = "8"
-    #expect(throws:SlideError.self) { try p.write().data }
+    #expect(read.slides[0].elements[0].text == p.slides[0].elements[0].text)
+    var edited = read
+    try edited.slides[0].elements[0].editText { $0.paragraphs[0].runs[1].content = .field(.init(.slideNumber,cachedText:"8")) }
+    let saved = try Presentation(data:edited.write().data)
+    #expect(saved.slides[0].elements[0].text?.paragraphs[0].runs[1].field == .init(.slideNumber,cachedText:"8"))
+    #expect(saved.native.slides[0].elements[0].text?.paragraphs[0].runs[1].field?.id == read.native.slides[0].elements[0].text?.paragraphs[0].runs[1].field?.id)
     var existing = try projection(projectionFixtures[0]); existing.firstSlideNumber = 9
     #expect(try Presentation(data:existing.write().data).firstSlideNumber == 9)
     let plan = try existing.planWrite(); existing.firstSlideNumber = 10
@@ -75,12 +76,12 @@ func unitSpacingFieldsAndSourceStyles(_ name: String) throws {
 
 @Test(arguments: projectionFixtures)
 func colorGeometryAndOuterShadowProjection(_ name: String) throws {
-    let p = try projection(name), e = p.slides[0].elements[0]
+    let p = try projection(name), e = p.native.slides[0].elements[0]
     guard case .solid(let color) = e.fill else { Issue.record("missing fill"); return }
     let resolved = ColorResolver.resolve(color,theme:["accent1":.rgb("336699")])
     #expect(abs(try #require(resolved.color).alpha - 0.35) < 0.000001)
     #expect(resolved.diagnostics.isEmpty)
-    #expect(ColorResolver.resolve(e.stroke!.color).color?.alpha == 0)
+    #expect(ColorResolver.resolve(try #require({ if case .solid(let color) = e.stroke?.fill { color } else { nil } }())).color?.alpha == 0)
     #expect(e.rotation == 90 && e.isFlippedHorizontally)
     let geometry = try #require(e.customGeometry), path = try #require(geometry.paths.first)
     #expect(e.geometry == nil && path.width == 100 && path.height == 50)
@@ -91,7 +92,7 @@ func colorGeometryAndOuterShadowProjection(_ name: String) throws {
     #expect(shadow.scaleX == 1 && shadow.scaleY == 0.5 && shadow.rotatesWithShape == false)
     #expect(e.effects?.reference?.index == 1)
     #expect(ColorResolver.resolve(try #require(shadow.color)).color?.alpha == 0.5)
-    #expect(!p.sourceThemes[0].effectStyles!.isEmpty)
+    #expect(!p.native.themes[0].effectStyles!.isEmpty)
 }
 
 @Test func colorOrderUnknownAndThemeComposition() throws {
@@ -110,15 +111,15 @@ func colorGeometryAndOuterShadowProjection(_ name: String) throws {
 
 @Test(arguments: projectionFixtures)
 func inheritedPartsTablesChartsAndSavedDiagram(_ name: String) throws {
-    let p = try projection(name), s = p.slides[0]
+    let p = try projection(name), s = p.native.slides[0]
     #expect(s.showsMasterShapes == false && s.colorMapOverride?["accent1"] == "accent2")
-    let result = try p.readLayout(at: #require(s.layoutPath)), layout = result.layout
+    let layout = try p.nativeLayout(ofSlide: 0)
     #expect(layout.showsMasterShapes == false && layout.usesMasterColorMapping == true)
     #expect(layout.elements[1].table?.rows[1][2].text.plainText == "作業時間")
     #expect(layout.elements[1].table?.columnWidths.count == 3)
     let image = try #require(layout.elements[2].image)
     #expect(try p.asset(at:#require(image.path)).starts(with:[137,80,78,71]))
-    let master = try p.readMaster(at:#require(layout.masterPath)).master
+    let master = try p.nativeMaster(of: layout)
     #expect(master.elements[0].id == s.elements[0].id && master.path != layout.path)
     #expect(master.themePath != nil && master.layoutPaths.contains(layout.path))
     let chart = try #require(s.elements[1].chart), series = try #require(chart.groups.first?.series.first)
@@ -146,15 +147,22 @@ func projectionPreservesSourceAndRefusesUnsupportedEdits(_ name: String) throws 
     #expect(saved["ppt/charts/readingChart.xml"] == original["ppt/charts/readingChart.xml"])
     #expect(saved["ppt/diagrams/drawing.xml"] == original["ppt/diagrams/drawing.xml"])
     let reopened = try Presentation(data:output)
-    #expect(reopened.slides[0].elements[0].customGeometry == p.slides[0].elements[0].customGeometry)
-    p.slides[0].elements[0].customGeometry?.paths[0].width = 200
-    #expect(throws:SlideError.self) { try p.write().data }
-    p = try Presentation(data:bytes); p.slides[0].elements[0].effects?.reference?.index = 2
-    #expect(throws:SlideError.self) { try p.write().data }
-    p = try Presentation(data:bytes); p.slides[0].elements[1].chart?.groups[0].series[0].values?.points[0].text = "100"
-    #expect(throws:SlideError.self) { try p.write().data }
-    p = try Presentation(data:bytes); p.slides[0].elements[0].fill = .solid(.value(.init(base:.sRGB("FFFFFF"),transforms:[.init(name:"alpha",value:"0")])) )
-    #expect(throws:SlideError.self) { try p.write().data }
+    #expect(reopened.native.slides[0].elements[0].customGeometry == p.native.slides[0].elements[0].customGeometry)
+    let mutations: [(inout Presentation) throws -> Void] = [
+        { var path = ShapePath(size:.init(width:10,height:10)); path.move(to:.init(x:0,y:0)); $0.slides[0].elements[0].content = .shape(.init(.init(path),text:$0.slides[0].elements[0].text)) },
+        { $0.slides[0].elements[0].effects = nil },
+        { try $0.slides[0].elements[1].editChart { $0.title = "変更" } },
+        { try $0.slides[0].elements[2].editDiagram { $0.nodes.append(.init(id:"new",text:.init("追加"))) } },
+        { $0.slides[0].elements[2].frame?.width += 10 }
+    ]
+    for (number, mutate) in mutations.enumerated() {
+        var candidate = try Presentation(data:bytes); let before = candidate.slides
+        try mutate(&candidate); #expect(candidate.slides != before, "変更\(number)")
+        #expect(throws:SlideError.self, "変更\(number)") { try candidate.write().data }
+    }
+    // 色変換は順序ごと保存できる。
+    p = try Presentation(data:bytes); p.slides[0].elements[0].fill = .solid(.theme(.accent1).lightened(by:0.4).opacity(0.25))
+    #expect(try Presentation(data:p.write().data).slides[0].elements[0].fill == p.slides[0].elements[0].fill)
 }
 
 @Test func missingCachesReferencesAndMalformedPartsAreVisible() throws {
@@ -168,43 +176,31 @@ func projectionPreservesSourceAndRefusesUnsupportedEdits(_ name: String) throws 
         parts["ppt/diagrams/data.xml"] = Data(root.xml.utf8)
     }
     let p = try Presentation(data:noDrawing)
-    #expect(p.slides[0].elements[2].diagram?.dataTexts == ["Data text"])
+    #expect(p.native.slides[0].elements[2].diagram?.dataTexts == ["Data text"])
     #expect(p.readDiagnostics.contains { $0.feature == "OBJ-001" && $0.message.contains("ありません") })
     #expect(try p.write().data == noDrawing)
     let missing = try changedFixture("reading-models.pptx") { $0.removeValue(forKey:"ppt/charts/readingChart.xml") }
     #expect(throws:SlideError.self) { try Presentation(data:missing) }
     let brokenLayout = try changedFixture("reading-models.pptx") { $0["ppt/slideLayouts/slideLayout1.xml"] = Data("broken".utf8) }
-    let broken = try Presentation(data:brokenLayout)
-    #expect(throws:SlideError.self) { try broken.readLayout(at:"ppt/slideLayouts/slideLayout1.xml") }
+    #expect(throws:SlideError.self) { try Presentation(data:brokenLayout) }
 }
 
-@Test func oldJSONMissingProjectionPropertiesDecodes() throws {
-    let encoder = JSONEncoder(), decoder = JSONDecoder()
-    func legacy<T: Codable>(_ value: T, removing keys: [String]) throws -> T {
-        var object = try JSONSerialization.jsonObject(with:encoder.encode(value)) as! [String:Any]
-        for key in keys { object.removeValue(forKey:key) }
-        return try decoder.decode(T.self,from:JSONSerialization.data(withJSONObject:object))
-    }
-    let style = try legacy(ParagraphStyle(lineSpacing:1.2),removing:["lineSpacingValue","spaceBeforeValue","spaceAfterValue"])
-    #expect(style.effectiveLineSpacing == .percentage(1.2))
-    #expect(try legacy(TextRun("old"),removing:["field"]).field == nil)
-    #expect(try legacy(TextBody("old"),removing:["listStyle"]).listStyle == nil)
-    #expect(try legacy(Element(),removing:["customGeometry","effects","chart","diagram"]).customGeometry == nil)
-    #expect(try legacy(Slide(),removing:["showsMasterShapes","colorMapOverride","usesMasterColorMapping","backgroundReference","themeOverridePath"]).showsMasterShapes == nil)
-}
 
 @Test(arguments: projectionFixtures)
 func fieldAndSpacingEditsKeepRunsAndStrictNamespace(_ name: String) throws {
     var p = try projection(name)
-    let list = p.slides[0].elements[0].text?.listStyle
-    p.slides[0].elements[0].text?.paragraphs[0].style.lineSpacingValue = .percentage(1.1)
-    p.slides[0].elements[0].text?.paragraphs[0].runs[1].text = "8"
-    p.slides[0].elements[0].text?.paragraphs[0].runs[1].field?.cachedText = "8"
+    let before = try #require(p.native.slides[0].elements[0].text)
+    try p.slides[0].elements[0].editText {
+        $0.paragraphs[0].style.lineSpacing = .percentage(1.1)
+        $0.paragraphs[0].runs[1].content = .field(.init(.slideNumber,cachedText:"8"))
+    }
     let output = try p.write().data, reopened = try Presentation(data:output)
-    let body = try #require(reopened.slides[0].elements[0].text)
-    #expect(body.listStyle == list && body.paragraphs[0].runs.count == 3)
-    #expect(body.paragraphs[0].runs[1].field?.cachedText == "8")
-    #expect(body.paragraphs[0].style.effectiveLineSpacing == .percentage(1.1))
+    let body = try #require(reopened.native.slides[0].elements[0].text)
+    #expect(reopened.slides[0].elements[0].text == p.slides[0].elements[0].text)
+    #expect(body.listStyle == before.listStyle && body.paragraphs[0].runs.count == 3)
+    #expect(body.paragraphs[0].runs[1].field?.id == before.paragraphs[0].runs[1].field?.id)
+    #expect(body.paragraphs[0].runs[1].field?.paragraphStyle == before.paragraphs[0].runs[1].field?.paragraphStyle)
+    #expect(body.paragraphs[0].runs[0] == before.paragraphs[0].runs[0])
     if name.contains("strict") {
         let xml = try #require(parts(output)["ppt/slides/slide1.xml"])
         let root = try MarkupNode.parse(xml,part:"slide",limits:.init())
@@ -212,24 +208,21 @@ func fieldAndSpacingEditsKeepRunsAndStrictNamespace(_ name: String) throws {
     }
 }
 
-@Test func clonedFieldsRenewModelIdentityAndChartReferences() throws {
-    var s = Slide(); s.addText("7",frame:.init(x:0,y:0,width:100,height:40))
-    s.elements[0].text?.paragraphs[0].runs[0].field = .init(id:"{11111111-1111-1111-1111-111111111111}",type:"slidenum",cachedText:"7")
+@Test func clonedFieldsRenewIdentityAndChartReferences() throws {
+    var s = Slide(); s.addText("",frame:.init(x:0,y:0,width:100,height:40))
+    try s.elements[0].editText { $0.paragraphs = [.init(runs:[.init(field:.init(.slideNumber,cachedText:"7"))])] }
     var p = try Presentation(data:Presentation(slides:[s]).write().data)
-    let oldID = p.slides[0].elements[0].text?.paragraphs[0].runs[0].field?.id
     let id = try p.duplicateSlide(id:p.slides[0].id)
-    let newID = try #require(p.slides.last?.elements[0].text?.paragraphs[0].runs[0].field?.id)
-    #expect(oldID != newID)
     let reopened = try Presentation(data:p.write().data)
-    #expect(reopened.slides.last?.elements[0].text?.paragraphs[0].runs[0].field?.id == newID)
+    let ids = reopened.native.slides.map { $0.elements[0].text?.paragraphs[0].runs[0].field?.id }
+    #expect(ids.count == 2 && ids[0] != nil && ids[1] != nil && ids[0] != ids[1])
     #expect(try p.slideNumber(for:id) == 2)
     var chartDocument = try Presentation(data:fixture())
     _ = try chartDocument.duplicateSlide(id:chartDocument.slides[1].id)
-    let chartPath = try #require(chartDocument.slides.last?.elements[0].chart?.part.path)
-    #expect(chartPath != chartDocument.slides[1].elements[0].chart?.part.path)
+    let copy = try #require(chartDocument.native.slides.last), chartPath = try #require(copy.elements[0].chart?.part.path)
+    #expect(chartPath != chartDocument.native.slides[1].elements[0].chart?.part.path)
     #expect(try chartDocument.asset(at:chartPath).count > 0)
-    let layoutPath = try #require(chartDocument.slides.last?.layoutPath)
-    #expect(try chartDocument.readLayout(at:layoutPath).layout.masterPath != nil)
+    #expect(try chartDocument.nativeLayout(ofSlide:2).masterPath != nil)
 }
 
 @Test func malformedUnknownValuesStayPreservedAndDiagnosed() throws {
@@ -243,7 +236,7 @@ func fieldAndSpacingEditsKeepRunsAndStrictNamespace(_ name: String) throws {
     let p = try Presentation(data:changed)
     #expect(p.readDiagnostics.contains { $0.feature == "TXT-020" })
     #expect(p.readDiagnostics.contains { $0.feature == "GEO-004" })
-    #expect(p.slides[0].elements[0].customGeometry?.guides.first?.formula == "val 20")
+    #expect(p.native.slides[0].elements[0].customGeometry?.guides.first?.formula == "val 20")
     #expect(try p.write().data == changed)
     let noCache = try changedFixture("reading-models.pptx") { parts in
         let xml = String(decoding:parts["ppt/charts/readingChart.xml"]!,as:UTF8.self)
@@ -251,21 +244,20 @@ func fieldAndSpacingEditsKeepRunsAndStrictNamespace(_ name: String) throws {
         parts["ppt/charts/readingChart.xml"] = Data(xml.replacingCharacters(in:start..<end,with:"").utf8)
     }
     let withoutCache = try Presentation(data:noCache)
-    let data = withoutCache.slides[0].elements[1].chart?.groups[0].series[0].categories
+    let data = withoutCache.native.slides[0].elements[1].chart?.groups[0].series[0].categories
     #expect(data?.formula == "Sheet1!A1:A3" && data?.source == .stringReference && data?.points.isEmpty == true)
     #expect(withoutCache.readDiagnostics.contains { $0.feature == "CHT-004" })
     let percent = Color.value(.init(base:.sRGB("000000"),transforms:[.init(name:"alpha",value:"50%")]))
     #expect(ColorResolver.resolve(percent).color?.alpha == 0.5)
 }
 
-@Test func inheritedReadingHonorsCancellationAndLimits() async throws {
-    let p = try projection(projectionFixtures[0]), path = try #require(p.slides[0].layoutPath)
-    let result = try await p.readLayout(at:path)
-    #expect(result.layout.elements.count == 3)
-    let master = try await p.readMaster(at:#require(result.layout.masterPath))
-    #expect(master.master.elements.count == 1)
-    let task = Task { try await p.readLayout(at:path) }; task.cancel()
-    do { _ = try await task.value; Issue.record("cancelled read succeeded") } catch is CancellationError { }
+@Test func layoutAndMasterDetailsHonorCancellation() async throws {
+    let p = try projection(projectionFixtures[0]), layout = try p.nativeLayout(ofSlide:0), path = try #require(p.slides[0].layoutID)
+    #expect(layout.elements.count == 3)
+    #expect(try p.nativeMaster(of: layout).elements.count == 1)
+    #expect(try p.nativeDetails(ofLayout:"ppt/slideLayouts/missing.xml") == nil)
+    let task = Task { withUnsafeCurrentTask { $0?.cancel() }; return try p.nativeDetails(ofLayout:path) }
+    await #expect(throws:CancellationError.self) { try await task.value }
 }
 
 @Test func themeOverrideAndColorValuesAreSharedAcrossProperties() throws {
@@ -287,16 +279,15 @@ func fieldAndSpacingEditsKeepRunsAndStrictNamespace(_ name: String) throws {
         parts["ppt/slideLayouts/slideLayout1.xml"] = Data(layout.xml.utf8)
     }
     let p = try Presentation(data:bytes)
-    #expect(p.slides[0].themeOverridePath == "ppt/theme/override.xml")
-    let override = try #require(p.sourceThemes.first { $0.isOverride == true })
+    #expect(p.native.slides[0].themeOverridePath == "ppt/theme/override.xml")
+    let override = try #require(p.native.themes.first { $0.isOverride == true })
     #expect(ColorResolver.resolve(try #require(override.colors["accent1"])).color?.alpha == 0.5)
-    let text = try #require(p.slides[0].elements[0].text?.paragraphs[0].runs[0].style.color)
+    let text = try #require(p.native.slides[0].elements[0].text?.paragraphs[0].runs[0].style.color)
     #expect(ColorResolver.resolve(text).color?.alpha == 0.5)
-    let layout = try p.readLayout(at:#require(p.slides[0].layoutPath))
-    guard case .solid(let cellColor) = layout.layout.elements[1].table?.rows[0][0].fill,
-          case .solid(let background) = p.slides[0].background else { Issue.record("missing direct colors"); return }
+    let layout = try p.nativeLayout(ofSlide:0)
+    guard case .solid(let cellColor) = layout.elements[1].table?.rows[0][0].fill,
+          case .solid(let background) = p.native.slides[0].background else { Issue.record("missing direct colors"); return }
     #expect(ColorResolver.resolve(cellColor).color?.alpha == 0.5)
     #expect(ColorResolver.resolve(background).color?.alpha == 0.5)
-    #expect(layout.diagnostics.allSatisfy { $0.location.slideID == nil })
     #expect(try p.write().data == bytes)
 }

@@ -8,6 +8,11 @@ public struct Size: Sendable, Equatable, Codable {
     public static let widescreen = Size(width: 960, height: 540)
     public static let standard = Size(width: 720, height: 540)
 }
+public struct Point: Sendable, Equatable, Codable {
+    public var x: Double
+    public var y: Double
+    public init(x: Double, y: Double) { self.x = x; self.y = y }
+}
 /// ポイント単位の矩形。グループ内では親のローカル座標。
 public struct Rect: Sendable, Equatable, Codable {
     public var x: Double
@@ -24,7 +29,7 @@ public struct Rect: Sendable, Equatable, Codable {
     public var size: Size { .init(width: width, height: height) }
     public func inset(by i: Insets) -> Rect { .init(x: x + i.left, y: y + i.top, width: width - i.left - i.right, height: height - i.top - i.bottom) }
 }
-/// テキストやレイアウトのポイント単位の余白。
+/// 各辺からの長さ（pt）または割合。
 public struct Insets: Sendable, Equatable, Codable {
     public var top: Double
     public var left: Double
@@ -34,371 +39,234 @@ public struct Insets: Sendable, Equatable, Codable {
     public init(_ all: Double) { self.init(top: all, left: all, bottom: all, right: all) }
     public static let zero = Insets()
 }
-/// RGBまたはテーマ参照。テーマ参照は継承した見た目の解決結果ではない。
-public enum Color: Sendable, Equatable, Codable {
-    case rgb(String)
-    case theme(String)
-    case value(ColorValue)
-    public static let black = Color.rgb("000000")
-    public static let white = Color.rgb("FFFFFF")
-    public static let blue = Color.rgb("2364AA")
+public struct Group: Sendable, Equatable, Codable {
+    public var children: [Element]
+    /// 子の座標領域。`Element.frame`へ縮尺して配置される。
+    public var childFrame: Rect
+    public init(children: [Element], childFrame: Rect) { self.children = children; self.childFrame = childFrame }
 }
-/// 図形・スライド背景・表セルの塗り。
-public enum Fill: Sendable, Equatable, Codable {
-    case none
-    case solid(Color)
-    case gradient(GradientFill)
-    case pattern(PatternFill)
-    case picture(PictureFill)
+/// 意味を解釈していない内容。
+public struct OpaqueContent: Sendable, Equatable, Codable {
+    /// 元形式での種類（`oleObj`、`contentPart`など）。
+    public let kind: String
+    public let summary: String
+    package init(kind: String, summary: String) { self.kind = kind; self.summary = summary }
 }
-/// 線端の矢印形。
-public enum Arrowhead: String, Sendable, Codable { case none, triangle, stealth, diamond, oval, arrow }
-/// 線・図形枠の書式。幅はポイント。
-public struct Stroke: Sendable, Equatable, Codable {
-    public enum Dash: String, Sendable, Codable { case solid, dot, dash, lgDash, dashDot, lgDashDot, lgDashDotDot, sysDash, sysDot, sysDashDot, sysDashDotDot }
-    public var color: Color
-    public var width: Double
-    public var dash: Dash
-    public var startArrow: Arrowhead
-    public var endArrow: Arrowhead
-    public init(color: Color = .black, width: Double = 1, dash: Dash = .solid, startArrow: Arrowhead = .none, endArrow: Arrowhead = .none) {
-        self.color = color; self.width = width; self.dash = dash; self.startArrow = startArrow; self.endArrow = endArrow
-    }
-}
-/// フォント名とポイントサイズ。東アジア・複合文字用フォントを別指定できる。フォントファイルは埋め込まない。
-public struct Font: Sendable, Equatable, Codable {
-    public var family: String?
-    public var size: Double?
-    public var eastAsianFamily: String?
-    public var complexScriptFamily: String?
-    /// テーマ内のscript別フォント。JpanとEast Asianは別の指定。
-    public var supplementalFamilies: [String: String]
-    public init(family: String? = nil, size: Double? = nil, eastAsianFamily: String? = nil, complexScriptFamily: String? = nil, supplementalFamilies: [String: String] = [:]) {
-        self.family = family; self.size = size; self.eastAsianFamily = eastAsianFamily; self.complexScriptFamily = complexScriptFamily; self.supplementalFamilies = supplementalFamilies
-    }
-}
-/// 文字の直接指定書式。nilは未指定で、実効値の計算ではない。
-public struct TextStyle: Sendable, Equatable, Codable {
-    public var appearance: TextAppearance?
-    public var font: Font
-    public var bold: Bool?
-    public var italic: Bool?
-    public var underline: Bool?
-    public var color: Color?
-    public var language: String?
-    public init(font: Font = .init(), bold: Bool? = nil, italic: Bool? = nil, underline: Bool? = nil, color: Color? = nil, language: String? = nil) {
-        self.font = font; self.bold = bold; self.italic = italic; self.underline = underline; self.color = color; self.language = language
-    }
-}
-/// リンク先。既存文書の内部スライド参照はパーツパスで保持する。
-public enum Link: Sendable, Equatable, Codable { case external(String), slide(String) }
-/// 一つの文字書式を持つ文字列。改行・タブは文字列中に保持する。
-public struct TextRun: Sendable, Equatable, Codable {
-    public var text: String
-    public var style: TextStyle
-    public var link: Link?
-    public var field: TextField?
-    /// 読取専用。textは数式の字句文字列であり、線形式・計算結果ではない。
-    public var equation: Equation?
-    public init(_ text: String, style: TextStyle = .init(), link: Link? = nil, field: TextField? = nil) { self.text = text; self.style = style; self.link = link; self.field = field }
-}
-/// 行の揃え位置。
-public enum TextAlignment: String, Sendable, Codable { case left = "l", center = "ctr", right = "r", justified = "just" }
-/// 段落の箇条書き。
-public enum Bullet: Sendable, Equatable, Codable { case none, character(String), numbered(String, start: Int) }
-/// 段落書式。余白はポイント、lineSpacingは行高倍率。
-public struct ParagraphStyle: Sendable, Equatable, Codable {
-    public var alignment: TextAlignment?
-    public var level: Int?
-    public var leftMargin: Double?
-    public var indent: Double?
-    public var spaceBefore: Double?
-    public var spaceAfter: Double?
-    public var lineSpacing: Double?
-    public var lineSpacingValue: TextSpacing?
-    public var spaceBeforeValue: TextSpacing?
-    public var spaceAfterValue: TextSpacing?
-    public var bullet: Bullet?
-    public init(alignment: TextAlignment? = nil, level: Int? = nil, leftMargin: Double? = nil, indent: Double? = nil, spaceBefore: Double? = nil, spaceAfter: Double? = nil, lineSpacing: Double? = nil, bullet: Bullet? = nil, lineSpacingValue: TextSpacing? = nil, spaceBeforeValue: TextSpacing? = nil, spaceAfterValue: TextSpacing? = nil) {
-        self.alignment = alignment; self.level = level; self.leftMargin = leftMargin; self.indent = indent; self.spaceBefore = spaceBefore; self.spaceAfter = spaceAfter; self.lineSpacing = lineSpacing; self.bullet = bullet; self.lineSpacingValue = lineSpacingValue; self.spaceBeforeValue = spaceBeforeValue; self.spaceAfterValue = spaceAfterValue
-    }
-}
-/// 段落。defaultTextStyleは直接指定の既定run書式。
-public struct Paragraph: Sendable, Equatable, Codable {
-    public var runs: [TextRun]
-    public var style: ParagraphStyle
-    public var defaultTextStyle: TextStyle
-    /// 空段落・段落終端の直接指定書式。
-    public var endTextStyle: TextStyle
-    public init(runs: [TextRun] = [], style: ParagraphStyle = .init(), defaultTextStyle: TextStyle = .init(), endTextStyle: TextStyle = .init()) { self.endTextStyle = endTextStyle; self.runs = runs; self.style = style; self.defaultTextStyle = defaultTextStyle }
-    public init(_ text: String, style: ParagraphStyle = .init(), textStyle: TextStyle = .init()) { self.init(runs: [.init(text, style: textStyle)], style: style) }
-    public var plainText: String { runs.map(\.text).joined() }
-}
-/// 図形内テキストの縦位置。
-public enum VerticalAlignment: String, Sendable, Codable { case top = "t", center = "ctr", bottom = "b" }
-/// 図形内の段落・余白・折り返し。レンダリングや文字計測は行わない。
-public struct TextBody: Sendable, Equatable, Codable {
-    private enum CodingKeys: String, CodingKey {
-        case appearance
-        case paragraphs
-        case insets
-        case verticalAlignment
-        case wrapsText = "wrap"
-        case listStyle
-    }
-
-    public var appearance: TextAppearance?
-    public var paragraphs: [Paragraph]
-    public var insets: Insets?
-    public var verticalAlignment: VerticalAlignment?
-    public var wrapsText: Bool?
-    public var listStyle: TextListStyle?
-    public init(paragraphs: [Paragraph] = [], insets: Insets? = nil, verticalAlignment: VerticalAlignment? = nil, wrapsText: Bool? = nil, listStyle: TextListStyle? = nil) {
-        self.paragraphs = paragraphs; self.insets = insets; self.verticalAlignment = verticalAlignment; self.wrapsText = wrapsText; self.listStyle = listStyle
-    }
-    public init(_ text: String, style: TextStyle = .init(), alignment: TextAlignment? = nil, insets: Insets? = nil, verticalAlignment: VerticalAlignment? = nil) {
-        self.init(paragraphs: text.components(separatedBy: "\n").map { Paragraph($0, style: .init(alignment: alignment), textStyle: style) }, insets: insets, verticalAlignment: verticalAlignment)
-    }
-    public var plainText: String { paragraphs.map(\.plainText).joined(separator: "\n") }
-}
-/// DrawingMLで共有されるプリセット名。未知のプリセットも名前のまま保持する。
-public struct ShapeGeometry: Sendable, Equatable, Codable, ExpressibleByStringLiteral {
-    public var preset: String
-    public init(_ preset: String) { self.preset = preset }
-    public init(stringLiteral value: String) { preset = value }
-    public static let rectangle: Self = "rect"
-    public static let roundedRectangle: Self = "roundRect"
-    public static let ellipse: Self = "ellipse"
-    public static let triangle: Self = "triangle"
-    public static let diamond: Self = "diamond"
-    public static let chevron: Self = "chevron"
-    public static let rightArrow: Self = "rightArrow"
-    public static let line: Self = "line"
-    public static let straightConnector: Self = "straightConnector1"
-    public static let elbowConnector: Self = "bentConnector3"
-}
-/// 保存する画像。読んだ画像はpath参照、新規画像はdataを指定する。
-public struct Image: Sendable, Equatable, Codable {
-    public var crop: ImageCrop?
-    public var path: String?
-    public var data: Data?
-    public var contentType: String?
-    public var alternativeText: String
-    public init(data: Data, contentType: String, alternativeText: String = "") { self.path = nil; self.data = data; self.contentType = contentType; self.alternativeText = alternativeText }
-    public init(path: String, contentType: String? = nil, alternativeText: String = "") { self.path = path; self.data = nil; self.contentType = contentType; self.alternativeText = alternativeText }
-}
-/// 表セル。rowSpan/columnSpanと継続セルのフラグを保持する。
-public struct TableCell: Sendable, Equatable, Codable {
-    public var nativeProperties: NativeCellProperties?
-    public var nativeFormula: CellFormula?
-    public var borders: [TableCellBorder]?
-    public var value: TableCellValue?
-    public var formula: String?
-    public var text: TextBody
-    public var fill: Fill?
-    public var border: Stroke?
-    public var insets: Insets?
-    public var rowSpan: Int
-    public var columnSpan: Int
-    public var isMergeContinuation: Bool
-    public init(_ text: String = "", style: TextStyle = .init(), fill: Fill? = nil, border: Stroke? = nil, insets: Insets? = nil, rowSpan: Int = 1, columnSpan: Int = 1, isMergeContinuation: Bool = false) {
-        self.text = .init(text, style: style); self.fill = fill; self.border = border; self.insets = insets; self.rowSpan = rowSpan; self.columnSpan = columnSpan; self.isMergeContinuation = isMergeContinuation
-    }
-}
-/// 表。columnWidthsとrowHeightsはポイント。
-public struct Table: Sendable, Equatable, Codable {
-    public var columnWidths: [Double]
-    public var rowHeights: [Double]
-    public var rows: [[TableCell]]
-    public var styleID: String?
-    public init(columnWidths: [Double], rowHeights: [Double], rows: [[TableCell]], styleID: String? = nil) { self.columnWidths = columnWidths; self.rowHeights = rowHeights; self.rows = rows; self.styleID = styleID }
-    public var plainText: String { rows.map { $0.map { $0.text.plainText }.joined(separator: "\t") }.joined(separator: "\n") }
-}
-/// レイアウト上のプレースホルダー。継承値の自動解決は行わない。
-public struct Placeholder: Sendable, Equatable, Codable {
-    public var kind: String
-    public var index: Int?
-    public init(kind: String = "obj", index: Int? = nil) { self.kind = kind; self.index = index }
-}
-/// 図形、線、画像、表、グループ、未解釈要素。idはスライド内で一意。
+/// スライド上の一つの要素。共通の属性と、種類ごとの`content`を持つ。idはスライド内で一意。
 public struct Element: Sendable, Equatable, Codable, Identifiable {
-    private enum CodingKeys: String, CodingKey {
-        case nativeGeometry
-        case sourceProperties
-        case nativeObjectID
-        case media
-        case nativeFeatures
-        case id
-        case name
-        case kind
-        case isTextBox
-        case frame
-        case rotation
-        case isFlippedHorizontally = "flipHorizontal"
-        case isFlippedVertically = "flipVertical"
-        case geometry
-        case transform2D
-        case textPath
-        case geometryEngine
-        case customGeometry
-        case enhancedGeometry
-        case equation
-        case effects
-        case model3D
-        case spatialGeometry
-        case scene3D
-        case shape3D
-        case chart
-        case diagram
-        case fill
-        case stroke
-        case text
-        case image
-        case table
-        case children
-        case childFrame
-        case placeholder
-        case rawXML
+    public enum Content: Sendable, Equatable, Codable {
+        indirect case shape(Shape)
+        indirect case connector(Connector)
+        indirect case image(Image)
+        indirect case table(Table)
+        indirect case chart(Chart)
+        indirect case diagram(Diagram)
+        indirect case media(Media)
+        indirect case model3D(Model3D)
+        indirect case group(Group)
+        /// 意味を解釈していない内容。読み取りだけが作り、保存では元のまま残す。
+        indirect case opaque(OpaqueContent)
+        package var name: String {
+            switch self { case .shape: "shape"; case .connector: "connector"; case .image: "image"; case .table: "table"; case .chart: "chart"; case .diagram: "diagram"; case .media: "media"; case .model3D: "model3D"; case .group: "group"; case .opaque: "opaque" }
+        }
     }
-
-    public var nativeGeometry: NativeGeometry?
-    /// 直接属性・省略・未知内容を全て取得するための原本構造。編集用モデルではない。
-    public var sourceProperties: SourceXMLNode?
-    /// 形式固有のバイナリobject identity。意味未解釈の内容はcodecの原本索引で取得する。
-    public var nativeObjectID: UInt64?
-    public var media: [MediaReference]?
-    public var nativeFeatures: [NativeFeatureDescriptor]?
-    public enum Kind: String, Sendable, Codable { case shape, connector, image, table, group, opaque }
+    /// 多くの要素が使わない属性。すべて既定値なら箱を持たない。
+    private struct Extra: Sendable, Equatable, Codable {
+        var effects: Effects?
+        var scene3D: Scene3D?
+        var shape3D: Shape3D?
+        var link: Link?
+        var placeholder: Placeholder?
+    }
+    private enum CodingKeys: String, CodingKey {
+        case id, name, contentStorage = "content", frameStorage = "frame", rotationStorage = "rotation", flipHStorage = "isFlippedHorizontally", flipVStorage = "isFlippedVertically"
+        case isHidden, fill, stroke, box = "extra", alternativeText, isDecorative
+    }
     public var id: String
     public var name: String
-    public var kind: Kind
-    /// テキストボックスと図形中のラベルを区別する。
-    public var isTextBox: Bool
-    /// nilは継承または未指定。サイズを計算した結果ではない。
-    public var frame: Rect?
-    public var rotation: Double
-    public var isFlippedHorizontally: Bool
-    public var isFlippedVertically: Bool
-    public var geometry: ShapeGeometry?
-    public var transform2D: DrawingTransform?
-    public var textPath: TextPathProperties?
-    public var geometryEngine: String?
-    public var customGeometry: CustomGeometry?
-    public var enhancedGeometry: EnhancedGeometry?
-    /// ODP objectの数式。inline数式はTextRun.equationに保持する。
-    public var equation: Equation?
-    public var effects: ElementEffects?
-    public var model3D: Model3DReference?
-    public var spatialGeometry: SpatialGeometry?
-    public var scene3D: Scene3D?
-    public var shape3D: Shape3D?
-    public var chart: Chart?
-    public var diagram: Diagram?
+    private var contentStorage: Content
+    private var frameStorage: Rect?
+    private var rotationStorage: Double
+    private var flipHStorage: Bool
+    private var flipVStorage: Bool
+    public var isHidden: Bool
     public var fill: Fill?
     public var stroke: Stroke?
-    public var text: TextBody?
-    public var image: Image?
-    public var table: Table?
-    public var children: [Element]
-    /// グループ内座標領域。frameへ縮尺して配置される。
-    public var childFrame: Rect?
-    public var placeholder: Placeholder?
-    /// 保存で保全される未解釈XMLの説明用コピー。編集不可。
-    public internal(set) var rawXML: String?
-    public init(id: String = UUID().uuidString, name: String = "", kind: Kind = .shape, frame: Rect? = nil, geometry: ShapeGeometry? = .rectangle, fill: Fill? = nil, stroke: Stroke? = nil, text: TextBody? = nil, image: Image? = nil, table: Table? = nil, children: [Element] = [], childFrame: Rect? = nil) {
-        self.id = id; self.name = name; self.kind = kind; self.isTextBox = false; self.frame = frame; self.rotation = 0; self.isFlippedHorizontally = false; self.isFlippedVertically = false; self.geometry = geometry; self.fill = fill; self.stroke = stroke; self.text = text; self.image = image; self.table = table; self.children = children; self.childFrame = childFrame; self.placeholder = nil; self.rawXML = nil; self.customGeometry = nil; self.effects = nil; self.chart = nil; self.diagram = nil
+    private var box: Box<Extra>?
+    /// 画像だけでなく、チャート・動画・図解にも付ける。
+    public var alternativeText: String?
+    public var isDecorative: Bool
+
+    private subscript<T: Equatable>(extra key: WritableKeyPath<Extra, T?>) -> T? {
+        get { box?.value[keyPath: key] }
+        set {
+            var value = box?.value ?? Extra()
+            guard value[keyPath: key] != newValue else { return }
+            value[keyPath: key] = newValue; box = value == Extra() ? nil : Box(value)
+        }
     }
-    public var plainText: String { text?.plainText ?? equation?.lexicalText ?? table?.plainText ?? children.map(\.plainText).filter { !$0.isEmpty }.joined(separator: "\n") }
-    package mutating func setRawXML(_ value: String) { rawXML = value }
+    public var effects: Effects? { get { self[extra: \.effects] } set { self[extra: \.effects] = newValue } }
+    public var scene3D: Scene3D? { get { self[extra: \.scene3D] } set { self[extra: \.scene3D] = newValue } }
+    public var shape3D: Shape3D? { get { self[extra: \.shape3D] } set { self[extra: \.shape3D] = newValue } }
+    public var link: Link? { get { self[extra: \.link] } set { self[extra: \.link] = newValue } }
+    public var placeholder: Placeholder? { get { self[extra: \.placeholder] } set { self[extra: \.placeholder] = newValue } }
+
+    public var content: Content { get { contentStorage } set { contentStorage = newValue; adoptConnectorPoints() } }
+    /// nilは継承または未指定。サイズを計算した結果ではない。
+    public var frame: Rect? { get { frameStorage } set { frameStorage = newValue; updateConnectorPoints() } }
+    public var rotation: Double { get { rotationStorage } set { rotationStorage = newValue; updateConnectorPoints() } }
+    public var isFlippedHorizontally: Bool { get { flipHStorage } set { flipHStorage = newValue; updateConnectorPoints() } }
+    public var isFlippedVertically: Bool { get { flipVStorage } set { flipVStorage = newValue; updateConnectorPoints() } }
+
+    /// frameを省いた接続線は、両端の位置からframeを決める。
+    public init(id: String = UUID().uuidString, name: String = "", content: Content, frame: Rect? = nil) {
+        self.init(id: id, name: name, content: content, frame: frame, rotation: 0, flipH: false, flipV: false)
+        adoptConnectorPoints()
+    }
+    /// 読み取り用。配置から接続線の端点を決める。
+    package init(id: String, name: String, content: Content, frame: Rect?, rotation: Double, flipH: Bool, flipV: Bool) {
+        self.id = id; self.name = name; contentStorage = content; frameStorage = frame; rotationStorage = rotation; flipHStorage = flipH; flipVStorage = flipV
+        isHidden = false; box = nil; isDecorative = false
+        updateConnectorPoints()
+    }
+
+    /// 反転と回転を適用した、線の始点と終点。
+    private var connectorPoints: (Point, Point)? {
+        guard let f = frameStorage else { return nil }
+        let start = Point(x: flipHStorage ? f.maxX : f.minX, y: flipVStorage ? f.maxY : f.minY), end = Point(x: flipHStorage ? f.minX : f.maxX, y: flipVStorage ? f.minY : f.maxY)
+        return (Self.rotate(start, around: f, by: rotationStorage), Self.rotate(end, around: f, by: rotationStorage))
+    }
+    private static func rotate(_ p: Point, around f: Rect, by degrees: Double) -> Point {
+        guard degrees != 0 else { return p }
+        let a = degrees * .pi / 180, x = p.x - f.midX, y = p.y - f.midY
+        return .init(x: f.midX + x * cos(a) - y * sin(a), y: f.midY + x * sin(a) + y * cos(a))
+    }
+    private mutating func updateConnectorPoints() {
+        guard case .connector(var connector) = contentStorage, let (start, end) = connectorPoints else { return }
+        if case .point = connector.start { connector.start = .point(start) }
+        if case .point = connector.end { connector.end = .point(end) }
+        contentStorage = .connector(connector)
+    }
+    private mutating func adoptConnectorPoints() {
+        guard case .connector(let connector) = contentStorage else { return }
+        let current = connectorPoints
+        var start = current?.0, end = current?.1
+        if case .point(let p) = connector.start { start = p }
+        if case .point(let p) = connector.end { end = p }
+        guard let start, let end, current.map({ $0.0 != start || $0.1 != end }) ?? true else { return }
+        // 回転は中点を変えない。中点を中心に戻した対角の点が、回転前の角になる。
+        let middle = Rect(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2, width: 0, height: 0)
+        let a = Self.rotate(start, around: middle, by: -rotationStorage), b = Self.rotate(end, around: middle, by: -rotationStorage)
+        frameStorage = .init(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
+        flipHStorage = b.x < a.x; flipVStorage = b.y < a.y
+    }
+
+    public var text: TextBody? { if case .shape(let shape) = contentStorage { shape.text } else { nil } }
+    public var image: Image? { if case .image(let image) = contentStorage { image } else { nil } }
+    public var table: Table? { if case .table(let table) = contentStorage { table } else { nil } }
+    public var chart: Chart? { if case .chart(let chart) = contentStorage { chart } else { nil } }
+    public var diagram: Diagram? { if case .diagram(let diagram) = contentStorage { diagram } else { nil } }
+    public var media: Media? { if case .media(let media) = contentStorage { media } else { nil } }
+    public var children: [Element] { if case .group(let group) = contentStorage { group.children } else { [] } }
+    public var plainText: String {
+        switch contentStorage {
+        case .shape(let shape): shape.text?.plainText ?? ""
+        case .table(let table): table.plainText
+        case .diagram(let diagram): diagram.plainText
+        case .group(let group): group.children.map(\.plainText).filter { !$0.isEmpty }.joined(separator: "\n")
+        default: ""
+        }
+    }
 }
 /// 一枚のスライド。idはPresentation内で一意。既存スライドのidentityを維持する。
 public struct Slide: Sendable, Equatable, Codable, Identifiable {
-    private enum CodingKeys: String, CodingKey {
-        case sizeOverride
-        case media
-        case commentThreads
-        case transition
-        case timing
-        case comments
-        case nativeFeatures
-        case id
-        case name
-        case isHidden
-        case background
-        case elements
-        case notes
-        case layoutPath
-        case showsMasterShapes = "showMasterShapes"
-        case colorMapOverride
-        case usesMasterColorMapping
-        case backgroundReference
-        case themeOverridePath
-    }
-
-    /// 文書既定寸法と異なるページの直接寸法（pt）。
-    public var sizeOverride: Size?
-    public var media: [MediaReference]?
-    public var commentThreads: [CommentThread]?
-    public var transition: SlideTransition?
-    public var timing: SlideTiming?
-    public var comments: [SlideComment]?
-    public var nativeFeatures: [NativeFeatureDescriptor]?
     public var id: String
     public var name: String
     public var isHidden: Bool
     public var background: Fill?
     public var elements: [Element]
     public var notes: TextBody?
-    /// 読み取ったレイアウトへのパッケージ参照。
-    public var layoutPath: String?
+    public var transition: SlideTransition?
+    /// 再生順。未解釈の項目も`.unmodeled`として順番に残る。
+    public var animations: [SlideAnimation]
+    public var comments: [SlideComment]
     public var showsMasterShapes: Bool?
-    public var colorMapOverride: [String: String]?
-    public var usesMasterColorMapping: Bool?
-    public var backgroundReference: StyleReference?
-    public var themeOverridePath: String?
+    /// 読み取ったレイアウトのID。`Presentation.masters`のレイアウトを指す。
+    public package(set) var layoutID: String?
     public init(id: String = UUID().uuidString, name: String = "", elements: [Element] = [], notes: TextBody? = nil, background: Fill? = nil) {
-        self.id = id; self.name = name; self.elements = elements; self.notes = notes; self.background = background; self.isHidden = false; self.layoutPath = nil; self.showsMasterShapes = nil; self.colorMapOverride = nil; self.usesMasterColorMapping = nil; self.backgroundReference = nil; self.themeOverridePath = nil
+        self.id = id; self.name = name; self.elements = elements; self.notes = notes; self.background = background
+        isHidden = false; transition = nil; animations = []; comments = []; showsMasterShapes = nil; layoutID = nil
     }
     public var plainText: String { elements.map(\.plainText).filter { !$0.isEmpty }.joined(separator: "\n") }
     /// テキストボックスを末尾へ追加し、そのIDを返す。
     @discardableResult public mutating func addText(_ text: String, frame: Rect, style: TextStyle = .init(), alignment: TextAlignment? = nil, name: String = "") -> String {
-        var e = Element(name: name, frame: frame, text: .init(text, style: style, alignment: alignment)); e.isTextBox = true; elements.append(e); return e.id
+        add(.init(name: name, content: .shape(.init(text: .init(text, style: style, alignment: alignment), isTextBox: true)), frame: frame))
     }
     @discardableResult public mutating func addShape(_ geometry: ShapeGeometry = .rectangle, frame: Rect, fill: Fill? = nil, stroke: Stroke? = nil, text: TextBody? = nil, name: String = "") -> String {
-        let e = Element(name: name, frame: frame, geometry: geometry, fill: fill, stroke: stroke, text: text); elements.append(e); return e.id
+        var element = Element(name: name, content: .shape(.init(geometry, text: text)), frame: frame)
+        element.fill = fill; element.stroke = stroke; return add(element)
     }
     /// 始点・終点から線を配置する。矢印や破線はStrokeで指定する。
-    @discardableResult public mutating func addLine(from start: (x: Double, y: Double), to end: (x: Double, y: Double), stroke: Stroke = .init(), geometry: ShapeGeometry = .straightConnector) -> String {
-        var e = Element(kind: .connector, frame: .init(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y)), geometry: geometry, stroke: stroke)
-        e.isFlippedHorizontally = end.x < start.x; e.isFlippedVertically = end.y < start.y; elements.append(e); return e.id
+    @discardableResult public mutating func addLine(from start: Point, to end: Point, stroke: Stroke = .init(), geometry: ShapeGeometry = .straightConnector) -> String {
+        var element = Element(content: .connector(.init(geometry, start: .point(start), end: .point(end))))
+        element.stroke = stroke; return add(element)
     }
-    @discardableResult public mutating func addImage(_ image: Image, frame: Rect) -> String {
-        let e = Element(kind: .image, frame: frame, geometry: nil, image: image); elements.append(e); return e.id
+    /// 画素数を読めない画像では、`fit`と`fill`も`stretch`と同じ配置になる。
+    @discardableResult public mutating func addImage(_ image: Image, frame: Rect, contentMode: Image.ContentMode = .stretch, alternativeText: String? = nil) -> String {
+        var image = image, frame = frame
+        if contentMode != .stretch, let w = image.pixelWidth, let h = image.pixelHeight, frame.width > 0, frame.height > 0 {
+            let ratio = (Double(w) / Double(h)) / (frame.width / frame.height)
+            if contentMode == .fit {
+                let width = ratio >= 1 ? frame.width : frame.width * ratio, height = ratio >= 1 ? frame.height / ratio : frame.height
+                frame = .init(x: frame.midX - width / 2, y: frame.midY - height / 2, width: width, height: height)
+            } else if ratio > 1 { image.crop.left = (1 - 1 / ratio) / 2; image.crop.right = image.crop.left }
+            else if ratio < 1 { image.crop.top = (1 - ratio) / 2; image.crop.bottom = image.crop.top }
+        }
+        var element = Element(content: .image(image), frame: frame)
+        element.alternativeText = alternativeText; return add(element)
     }
-    @discardableResult public mutating func addTable(_ table: Table, frame: Rect) -> String {
-        let e = Element(kind: .table, frame: frame, geometry: nil, table: table); elements.append(e); return e.id
+    @discardableResult public mutating func addTable(_ table: Table, frame: Rect) -> String { add(.init(content: .table(table), frame: frame)) }
+    private mutating func add(_ element: Element) -> String { elements.append(element); return element.id }
+
+    /// 図形・グループ・表の文字を置き換え、件数を返す。書式は維持する。ノートは対象外。
+    @discardableResult public mutating func replaceText(_ target: String, with replacement: String) -> Int {
+        func replace(_ elements: inout [Element]) -> Int {
+            var count = 0
+            for i in elements.indices {
+                switch elements[i].content {
+                case .shape(var shape):
+                    if let n = shape.text?.replaceText(target, with: replacement), n > 0 { elements[i].content = .shape(shape); count += n }
+                case .group(var group):
+                    let n = replace(&group.children); if n > 0 { elements[i].content = .group(group); count += n }
+                case .table(var table):
+                    var n = 0
+                    for row in table.rows.indices { for column in table.rows[row].indices { n += table.rows[row][column].text.replaceText(target, with: replacement) } }
+                    if n > 0 { elements[i].content = .table(table); count += n }
+                default: break
+                }
+            }
+            return count
+        }
+        return replace(&elements)
     }
-}
-/// 新規文書の色とフォントのテーマ。既存テーマの読み取りはパーツ保全で扱う。
-public struct Theme: Sendable, Equatable, Codable {
-    public var name: String
-    public var titleFont: Font
-    public var bodyFont: Font
-    public var colors: [String: String]
-    public init(name: String = "SwiftSlides", titleFont: Font = .init(family: "Aptos Display", eastAsianFamily: "Yu Gothic"), bodyFont: Font = .init(family: "Aptos", eastAsianFamily: "Yu Gothic"), colors: [String: String] = ["dk1":"000000", "lt1":"FFFFFF", "dk2":"172B4D", "lt2":"F4F6F8", "accent1":"2364AA", "accent2":"24A19C", "accent3":"E8AA42", "accent4":"7952B3", "accent5":"D65A5A", "accent6":"748DA6", "hlink":"0563C1", "folHlink":"954F72"]) {
-        self.name = name; self.titleFont = titleFont; self.bodyFont = bodyFont; self.colors = colors
+    /// 該当するプレースホルダーのID。見つからない、または一つに決まらなければthrowする。
+    public func placeholderID(_ selector: PlaceholderSelector) throws -> String {
+        func all(_ elements: [Element]) -> [Element] { elements.flatMap { [$0] + all($0.children) } }
+        let matches = all(elements).filter { element in
+            guard let placeholder = element.placeholder else { return false }
+            switch selector {
+            case .title: return [.title, .centeredTitle].contains(placeholder.kind)
+            case .subtitle: return placeholder.kind == .subtitle
+            case .content: return [.body, .object].contains(placeholder.kind)
+            case .date: return placeholder.kind == .date
+            case .footer: return placeholder.kind == .footer
+            case .slideNumber: return placeholder.kind == .slideNumber
+            case .index(let index): return (placeholder.index ?? 0) == index
+            }
+        }
+        guard matches.count == 1 else { throw SlideError.invalidModel(matches.isEmpty ? "該当するプレースホルダーがありません" : "プレースホルダーが一つに決まりません") }
+        return matches[0].id
     }
-}
-/// 原本テーマの投影。フォント名・色参照を直接読み、見た目の解決済み値とは区別する。
-public struct ThemePart: Sendable, Equatable, Codable {
-    public var path: String
-    public var name: String
-    public var titleFont: Font
-    public var bodyFont: Font
-    public var colors: [String: Color]
-    public var effectStyles: [ElementEffects]?
-    public var isOverride: Bool?
-    public init(path: String, name: String, titleFont: Font, bodyFont: Font, colors: [String: Color], effectStyles: [ElementEffects]? = nil, isOverride: Bool? = nil) { self.isOverride = isOverride; self.effectStyles = effectStyles; self.path = path; self.name = name; self.titleFont = titleFont; self.bodyFont = bodyFont; self.colors = colors }
 }
 /// 文書プロパティ。日時・作者は指定された値だけを保存する。
 public struct Metadata: Sendable, Equatable, Codable {
@@ -413,23 +281,27 @@ public struct Metadata: Sendable, Equatable, Codable {
 public struct Presentation: Sendable {
     public var size: Size
     public var slides: [Slide]
+    /// PPTXのマスターとレイアウト。ほかの形式では空。
+    public var masters: [SlideMaster]
+    /// 先頭のマスターのテーマ。マスターがなければ既定のテーマを返す。
+    public var theme: Theme {
+        get { masters.first?.theme ?? .init() }
+        set { if masters.isEmpty { masters = [.blank(theme: newValue)] } else { masters[0].theme = newValue } }
+    }
     public var metadata: Metadata
-    /// 新規文書用テーマ。既存文書のテーマ変更は安全性のため拒否される。
-    public var theme: Theme
     public var firstSlideNumber: Int?
-    public internal(set) var defaultTextStyle: TextListStyle?
-    /// パッケージから読み取ったテーマ定義。継承・色変換の解決は行わない。
-    public internal(set) var sourceThemes: [ThemePart]
-    public internal(set) var sourceFormat: PresentationFormat?
-    public internal(set) var readWarnings: [SlideWarning]
-    public internal(set) var packageParts: [PackagePart]
+    public package(set) var sourceFormat: PresentationFormat?
+    public package(set) var readWarnings: [SlideWarning]
+    public package(set) var packageParts: [PackagePart]
     package var storage: Preservation?
     package var slideClones: [String: SlideClone] = [:]
-    public init(size: Size = .widescreen, slides: [Slide] = [], metadata: Metadata = .init(), theme: Theme = .init()) {
-        self.size = size; self.slides = slides; self.metadata = metadata; self.theme = theme; self.firstSlideNumber = nil; self.defaultTextStyle = nil; self.sourceThemes = []; self.sourceFormat = nil; self.readWarnings = []; self.packageParts = []; self.storage = nil
+    package var detailSource: NativeDetailSource?
+    public init(size: Size = .widescreen, theme: Theme = .init(), slides: [Slide] = [], metadata: Metadata = .init()) {
+        self.size = size; self.slides = slides; masters = [.blank(theme: theme)]; self.metadata = metadata
+        firstSlideNumber = nil; sourceFormat = nil; readWarnings = []; packageParts = []; storage = nil
     }
     public var plainText: String { slides.map(\.plainText).joined(separator: "\n\n") }
-    /// 参照画像や未知パーツのオリジナルbytesを必要時に展開・CRC検査する。
+    /// 文書の中のパーツを必要時に展開・CRC検査する。
     public func asset(at path: String) throws -> Data {
         try assetSync(at: path)
     }
@@ -443,9 +315,16 @@ public struct Presentation: Sendable {
         let data = try storage.archive.read(path)
         try Task.checkCancellation(); return data
     }
-    package mutating func setDefaultTextStyle(_ value: TextListStyle?) { defaultTextStyle = value }
+    /// 資源のbytes。外部の資源は取得せずthrowする。
+    public func data(for asset: Asset) throws -> Data {
+        if let path = asset.partPath { return try assetSync(at: path) }
+        guard let data = try asset.suppliedData() else { throw SlideError.missingPart("外部の資源は取得しません") }
+        return data
+    }
     package mutating func addReadWarning(_ value: SlideWarning) { readWarnings.append(value) }
-    package mutating func preserve(_ value: Preservation, format: PresentationFormat, warnings: [SlideWarning], parts: [PackagePart], themes: [ThemePart]) { sourceThemes = themes; storage = value; sourceFormat = format; readWarnings = warnings; packageParts = parts }
+    package mutating func preserve(_ value: Preservation, format: PresentationFormat, warnings: [SlideWarning], parts: [PackagePart], details: NativeDetailSource) {
+        storage = value; sourceFormat = format; readWarnings = warnings; packageParts = parts; detailSource = details
+    }
 }
 /// パッケージパーツの検査情報。expandedSizeは宣言値でありメモリ使用量ではない。
 public struct PackagePart: Sendable, Equatable, Codable {
@@ -460,15 +339,18 @@ package struct Preservation: Sendable {
     package let archive: PackageArchive
     package let mainPart: String
     package let limits: PackageLimits
+    /// 詳細値を読み直すときも、読み取り時に渡された外部workbookの供給元を使う。
+    package var workbookProvider: (@Sendable (PartReference) throws -> Data)?
     package let originalSize: Size
     package let originalSlides: [Slide]
     package let originalMetadata: Metadata
-    package let originalTheme: Theme
+    package let originalMasters: [SlideMaster]
     package let originalFirstSlideNumber: Int?
     package let slidePaths: [String: String]
     package let notesPaths: [String: String]
     package let notesOmitted: Bool
-    package init(data: Data, archive: PackageArchive, mainPart: String, limits: PackageLimits, originalSize: Size, originalSlides: [Slide], originalMetadata: Metadata, originalTheme: Theme, slidePaths: [String: String], notesPaths: [String: String], notesOmitted: Bool, originalFirstSlideNumber: Int? = nil) {
-        self.data = data; self.archive = archive; self.mainPart = mainPart; self.limits = limits; self.originalSize = originalSize; self.originalSlides = originalSlides; self.originalMetadata = originalMetadata; self.originalTheme = originalTheme; self.slidePaths = slidePaths; self.notesPaths = notesPaths; self.notesOmitted = notesOmitted; self.originalFirstSlideNumber = originalFirstSlideNumber
+    package init(data: Data, archive: PackageArchive, mainPart: String, limits: PackageLimits, original: Presentation, slidePaths: [String: String], notesPaths: [String: String], notesOmitted: Bool) {
+        self.data = data; self.archive = archive; self.mainPart = mainPart; self.limits = limits; originalSize = original.size; originalSlides = original.slides; originalMetadata = original.metadata; originalMasters = original.masters
+        originalFirstSlideNumber = original.firstSlideNumber; self.slidePaths = slidePaths; self.notesPaths = notesPaths; self.notesOmitted = notesOmitted
     }
 }

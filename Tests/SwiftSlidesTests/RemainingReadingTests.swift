@@ -4,7 +4,7 @@ import Testing
 import SwiftSlides
 
 @Test func enhancedGuideEvaluationAndFailures() throws {
-    let p = try Presentation(data: fixture("semantic-reading.odp")), geometry = try #require(p.slides[0].elements.first { $0.id == "enhanced" }?.enhancedGeometry)
+    let p = try Presentation(data: fixture("semantic-reading.odp")), geometry = try #require(p.native.slides[0].elements.first { $0.id == "enhanced" }?.enhancedGeometry)
     let result = try GeometryEvaluator.evaluate(geometry)
     #expect(result.guides["edge"] == 50 && result.path?[1].arguments == [25, 50])
     #expect(result.textAreas == [.init(x: 0, y: 0, width: 25, height: 50)])
@@ -30,7 +30,7 @@ import SwiftSlides
         run.content.insert(.node(try MarkupNode.fragment("<a:rPr spc=\"125\" baseline=\"25000\" cap=\"small\" strike=\"dblStrike\" u=\"wavy\" kern=\"1200\"/>")), at: 0)
         parts[path] = Data(root.xml.utf8)
     }
-    let p = try Presentation(data: data), e = try #require(p.slides[0].elements.first { $0.effects != nil })
+    let p = try Presentation(data: data), e = try #require(p.native.slides[0].elements.first { $0.effects != nil })
     let values = try #require(e.effects?.direct).compactMap { if case .drawing(let d) = $0 { d } else { nil } }
     #expect(values.map(\.kind) == [.glow, .innerShdw, .softEdge])
     #expect(values[0].values["rad"] == 2 && values[0].colors == [.rgb("FF0000")])
@@ -38,9 +38,13 @@ import SwiftSlides
     let a = try #require(e.text?.paragraphs.first?.runs.first?.style.appearance)
     #expect(a.spacing == 1.25 && a.baseline == 0.25 && a.capitalization == "small" && a.strike == "dblStrike" && a.kerning == 12)
     #expect(try p.write().data == data)
-    var edited = p; edited.slides[0].elements[0].text?.paragraphs[0].runs[0].text = "changed"
-    #expect(throws: SlideError.self) { try edited.write().data }
-    #expect(try JSONDecoder().decode(Element.self, from: JSONEncoder().encode(e)) == e)
+    // 文字だけを変えても、書式と効果は残る。
+    let id = try #require(p.slides[0].elements.first { $0.effects != nil }).id
+    var edited = p; try edited.slides[0].editElement(id: id) { try $0.editText { $0.paragraphs[0].runs[0].content = .text("changed") } }
+    let changed = try #require(try Presentation(data: edited.write().data).nativeDetails(ofElement: id, onSlide: p.slides[0].id))
+    #expect(changed.text?.paragraphs[0].runs[0].text == "changed" && changed.text?.paragraphs[0].runs[0].style.appearance == a)
+    #expect(changed.effects?.direct == e.effects?.direct)
+    #expect(try JSONDecoder().decode(NativeDetails.Element.self, from: JSONEncoder().encode(e)) == e)
     let dagData = try changedFixture("stored.pptx") { parts in
         let path = "ppt/slides/slide1.xml", root = try MarkupNode.parse(#require(parts[path]), part: path, limits: .init())
         let props = try #require(root.descendants("sp").first?.child("spPr")); props.remove(["effectLst", "effectDag"])
@@ -48,7 +52,7 @@ import SwiftSlides
         parts[path] = Data(root.xml.utf8)
     }
     let dagDeck = try Presentation(data: dagData)
-    let effects = try #require(dagDeck.slides[0].elements[0].effects?.direct)
+    let effects = try #require(dagDeck.native.slides[0].elements[0].effects?.direct)
     let dag = try #require(effects.compactMap { if case .drawing(let e) = $0 { e } else { nil } }.first)
     #expect(dag.children[0].values["tx"] == 2 && dag.children[0].values["ty"] == -1)
     #expect(dag.children[1].values["tx"] == 0.25 && dag.children[1].values["ty"] == -0.5)
@@ -62,12 +66,12 @@ import SwiftSlides
         page.content.append(.node(try MarkupNode.parse(Data(xml.utf8), part: path, limits: .init())))
         parts[path] = Data(root.xml.utf8)
     }
-    let p = try Presentation(data: data), scene = try #require(p.slides[0].elements.first { $0.spatialGeometry?.kind == .scene })
+    let p = try Presentation(data: data), scene = try #require(p.native.slides[0].elements.first { $0.spatialGeometry?.kind == .scene })
     #expect(scene.kind == .group && scene.children.map { $0.spatialGeometry?.kind } == [.cube, .light])
     #expect(scene.spatialGeometry?.matrix?.count == 12 && scene.spatialGeometry?.tokens["projection"] == "perspective")
     #expect(abs((scene.spatialGeometry?.vectors["vrp"]?.z ?? 0) - 2 * 72 / 2.54) < 1e-8)
     #expect(scene.children[1].spatialGeometry?.flags["enabled"] == true)
-    #expect(p.slides[0].elements.first { $0.id == "enhanced" }?.spatialGeometry?.flags["extrusion"] == true)
+    #expect(p.native.slides[0].elements.first { $0.id == "enhanced" }?.spatialGeometry?.flags["extrusion"] == true)
 }
 
 @Test func workbookStoredValuesAndSparseRanges() throws {
@@ -91,7 +95,7 @@ import SwiftSlides
 
 @Test func embeddedWorkbookAndExplicitExternalProvider() throws {
     let data = try fixture("stored.pptx"), original = try Presentation(data: data)
-    let chart = try #require(original.slides.flatMap(\.elements).first { $0.chart != nil }?.chart)
+    let chart = try #require(original.native.slides.flatMap(\.elements).first { $0.chart != nil }?.chart)
     #expect(chart.workbook != nil && chart.groups[0].series[0].values?.workbookPoints != nil)
     let bytes = try original.asset(at: #require(chart.externalData?.path))
     let external = try changedFixture("stored.pptx") { parts in
@@ -99,25 +103,25 @@ import SwiftSlides
         let rel = try #require(root.children.first); rel.set("Target", "https://example.invalid/fictional.xlsx"); rel.set("TargetMode", "External"); parts[path] = Data(root.xml.utf8)
     }
     let unresolved = try Presentation(data: external)
-    #expect(unresolved.slides.flatMap(\.elements).first { $0.chart != nil }?.chart?.workbook == nil)
+    #expect(unresolved.native.slides.flatMap(\.elements).first { $0.chart != nil }?.chart?.workbook == nil)
     var options = ReadOptions(); options.workbookProvider = { reference in
         guard reference.externalTarget == "https://example.invalid/fictional.xlsx" else { throw SlideError.invalidModel("外部参照") }; return bytes
     }
     let resolved = try Presentation(data: external, options: options)
-    #expect(resolved.slides.flatMap(\.elements).first { $0.chart != nil }?.chart?.workbook == chart.workbook)
+    #expect(resolved.native.slides.flatMap(\.elements).first { $0.chart != nil }?.chart?.workbook == chart.workbook)
 }
 
 @Test(arguments: ["remaining-native.keynote.zip", "remaining-preuff.keynote.zip"])
 func keynoteFormulaMergeAndAxes(_ name: String) throws {
     let p = try Presentation(data: fixture(name))
-    let table = try #require(p.slides[0].elements.first { $0.table != nil }?.table), formula = try #require(table.rows[1][0].nativeFormula)
+    let table = try #require(p.native.slides[0].elements.first { $0.table != nil }?.table), formula = try #require(table.rows[1][0].nativeFormula)
     #expect(table.rows[0][0].columnSpan == 2 && table.rows[0][1].isMergeContinuation)
     #expect(table.rows[1][0].value?.number == 5 && formula.tokens.map(\.kind) == ["NUMBER_NODE", "NUMBER_NODE", "ADDITION_NODE"])
     #expect(formula.tokens[0].number == 2 && formula.tokens[1].number == 3 && formula.dialect == "keynote:TSCE")
-    let axis = try #require(p.slides[0].elements.first { $0.chart != nil }?.chart?.axes.first)
+    let axis = try #require(p.native.slides[0].elements.first { $0.chart != nil }?.chart?.axes.first)
     #expect(axis.minimum == -5 && axis.maximum == 100 && axis.title == "Fictional axis" && axis.isDeleted == false)
     #expect(axis.nativeProperties?["valueshowmajorgridlines"] == "1")
-    #expect(try JSONDecoder().decode(Table.self, from: JSONEncoder().encode(table)) == table)
+    #expect(try JSONDecoder().decode(NativeDetails.Table.self, from: JSONEncoder().encode(table)) == table)
 }
 
 @Test(arguments: ["stored.pptx", "semantic-reading.odp", "remaining-native.keynote.zip"])
@@ -147,8 +151,8 @@ func legacyXMLReadOnlyCodecs(_ input: (String, PresentationFormat, String)) thro
 @Test func legacyPPTLivePersistOrderAndProducerText() throws {
     let data = try fixture("libreoffice-legacy.ppt"), p = try Presentation(data: data)
     #expect(p.sourceFormat == .ppt && p.size == .init(width: 960, height: 540) && p.slides.count == 2)
-    #expect(p.slides[0].elements.prefix(3).map(\.plainText) == ["売上成長 — 90 days", "顧客集中", "実行"])
-    #expect(p.slides[1].plainText == "Metrics" && p.slides.map(\.id) == ["256", "257"])
+    #expect(p.native.slides[0].elements.prefix(3).map(\.plainText) == ["売上成長 — 90 days", "顧客集中", "実行"])
+    #expect(p.native.slides[1].plainText == "Metrics" && p.slides.map(\.id) == ["256", "257"])
     #expect(try p.asset(at: "original.ppt") == data)
     #expect(throws: SlideError.self) { try p.write().data }
     #expect(throws: SlideError.self) { try Presentation(data: data, options: .init(limits: .init(maxExpandedBytes: 100))) }
@@ -171,10 +175,10 @@ func legacyXMLReadOnlyCodecs(_ input: (String, PresentationFormat, String)) thro
         try #require(layout.child("cSld")?.child("spTree")).content.append(.node(copy))
         parts[slidePath] = Data(slide.xml.utf8); parts[layoutPath] = Data(layout.xml.utf8)
     }
-    let p = try Presentation(data: data), e = try #require(p.slides[0].elements.first { $0.id == "900" })
+    let p = try Presentation(data: data), e = try #require(p.native.slides[0].elements.first { $0.id == "900" })
     #expect(e.scene3D == nil)
-    let resolved = try p.resolveElement(slideID: p.slides[0].id, elementID: e.id)
-    #expect(resolved.element.scene3D?.cameraPreset == "perspectiveFront" && resolved.element.shape3D?.extrusionHeight == 2)
+    let resolved = try p.resolveElement(slideID: p.native.slides[0].id, elementID: e.id)
+    #expect(resolved.details.scene3D?.cameraPreset == "perspectiveFront" && resolved.details.shape3D?.extrusionHeight == 2)
     #expect(resolved.origins["scene3D"]?.kind == .layout && resolved.origins["shape3D"]?.kind == .layout)
     let modelBytes = Data("fictional 3D asset".utf8)
     let modelData = try changedFixture("stored.pptx") { parts in
@@ -187,7 +191,7 @@ func legacyXMLReadOnlyCodecs(_ input: (String, PresentationFormat, String)) thro
         rel.set("Id", "fictional3d"); rel.set("Type", "http://schemas.microsoft.com/office/2017/10/relationships/model3d"); rel.set("Target", "../media/fictional.bin")
         rels.content.append(.node(rel)); parts[relPath] = Data(rels.xml.utf8); parts["ppt/media/fictional.bin"] = modelBytes
     }
-    let modelDeck = try Presentation(data: modelData), model = try #require(modelDeck.slides[0].elements.first { $0.model3D != nil }?.model3D)
+    let modelDeck = try Presentation(data: modelData), model = try #require(modelDeck.native.slides[0].elements.first { $0.model3D != nil }?.model3D)
     #expect(model.model.path == "ppt/media/fictional.bin" && model.model.externalTarget == nil)
     #expect(try modelDeck.asset(at: #require(model.model.path)) == modelBytes)
 }
@@ -212,7 +216,7 @@ func legacyXMLReadOnlyCodecs(_ input: (String, PresentationFormat, String)) thro
         parts["index.apxl"] = Data(String(decoding: try #require(parts["index.apxl"]), as: UTF8.self).replacingOccurrences(of: "<sf:p>Fictional legacy Keynote</sf:p>", with: "<sf:unknown-picture sf:href=\"fictional.png\"/>").utf8)
     }
     let p = try Presentation(data: data)
-    #expect(!p.slides[0].elements.isEmpty && p.slides[0].elements[0].sourceProperties?.descendants(named: "unknown-picture").count == 1)
+    #expect(!p.native.slides[0].elements.isEmpty && p.native.slides[0].elements[0].sourceProperties?.descendants(named: "unknown-picture").count == 1)
     let archive = try PackageArchive(fixture("legacy-xml.key.zip")), xml = try archive.read("index.apxl")
     #expect(try PresentationFormat.detect(xml) == .keynoteLegacy)
     #expect(try Presentation(data: xml).plainText == "Fictional legacy Keynote")
@@ -221,7 +225,7 @@ func legacyXMLReadOnlyCodecs(_ input: (String, PresentationFormat, String)) thro
 @Test func keynoteProducerFormulaAndMergeMatchAppValues() throws {
     // Keynote 15.4: A2=2、B2=3、C2="=A2+B2"、A1:B1結合。
     let p = try Presentation(data: fixture("keynote-formula-15.4.key.zip"))
-    let table = try #require(p.slides[0].elements.first { $0.table != nil }?.table)
+    let table = try #require(p.native.slides[0].elements.first { $0.table != nil }?.table)
     #expect(table.rows[0][0].columnSpan == 2 && table.rows[0][1].isMergeContinuation)
     #expect(table.rows[1][2].value?.number == 5)
     let tokens = try #require(table.rows[1][2].nativeFormula).tokens
@@ -242,8 +246,8 @@ func odpSemanticReadingAcrossDeclaredVersions(_ version: String) throws {
         }
     }
     let p = try Presentation(data: data)
-    #expect(p.slides[0].elements.first { $0.id == "enhanced" }?.enhancedGeometry?.path?.count == 16)
-    #expect(p.slides[0].elements.contains { $0.equation?.dialect == .mathML })
-    let geometry = try #require(p.slides[0].elements.first { $0.id == "enhanced" }?.enhancedGeometry)
+    #expect(p.native.slides[0].elements.first { $0.id == "enhanced" }?.enhancedGeometry?.path?.count == 16)
+    #expect(p.native.slides[0].elements.contains { $0.equation?.dialect == .mathML })
+    let geometry = try #require(p.native.slides[0].elements.first { $0.id == "enhanced" }?.enhancedGeometry)
     #expect(try GeometryEvaluator.evaluate(geometry).handles[0].values["handle-position-y"] == 50)
 }

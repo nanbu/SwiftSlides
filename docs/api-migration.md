@@ -1,6 +1,46 @@
-# API全体レビューに伴う移行
+# 移行
 
-SwiftSlidesは未リリースで、API互換性は未保証。SwiftSheets 1.0の公開範囲と命名規則に揃えた変更を以下に記す。
+## 0.1.0から0.2.0
+
+破壊的変更は0.2.0に集めた。互換用の別名はない。0.1.0のモデルのJSONは読まない。
+
+| 0.1.0 | 0.2.0 |
+|---|---|
+| `Element(kind:geometry:text:image:table:…)` | `Element(content:frame:)` |
+| `element.text?.paragraphs[0] = …` | `try element.editText { $0.paragraphs[0] = … }` |
+| `element.kind == .image` | `if case .image = element.content` |
+| `element.image?.alternativeText` | `element.alternativeText` |
+| `Image(data:contentType:)` | `try Image(data:)` |
+| `Fill.picture(PictureFill)` | `Fill.image(ImageFill)` |
+| `Color.theme("accent1")` | そのまま使える。`.theme(.accent1)`も可 |
+| `Stroke.color` | `Stroke.fill`。`Stroke(color:width:)`はそのまま |
+| `TextStyle.appearance` | `TextStyle`の各プロパティ |
+| `TextStyle.underline: Bool?` | `Underline?`。`underline: true`はそのまま |
+| `lineSpacing: Double` / `lineSpacingValue` / `effectiveLineSpacing` | `lineSpacing: TextSpacing?`の一つ。段落前後も同じ |
+| `TableCell.rowSpan` / `columnSpan` / `isMergeContinuation` | `Table.merges`、`merge(_:)` |
+| `TableCell.border` / `borders: [TableCellBorder]?` | `borders: CellBorders` |
+| `Slide.timing` / `targetElementIDs` | `Slide.animations`。元の構造は`nativeDetails(ofSlide:)`の`timing` |
+| `Slide.comments` / `commentThreads` | `Slide.comments: [SlideComment]` |
+| `Slide.layoutPath`、`readLayout(at:)`、`readMaster(at:)` | `Slide.layoutID`、`Presentation.masters` |
+| `Presentation.sourceThemes: [ThemePart]` | `Presentation.masters[i].theme` |
+| `Chart.groups` / `ChartData` / `ChartAxis` | `Chart.series` / `categories` / 各`Axis` |
+| 各型の`rawXML`、`source`、`properties` | `Presentation.sourceXML(ofElement:onSlide:)` |
+| `WriteOptions(strict:)` | `WriteOptions(losses:)` |
+| `TextRun.equation`の構造、`Element.customGeometry`、`Element.effects`の元の値など | `nativeDetails(ofElement:onSlide:)`の同じ名前の値 |
+| `Presentation.defaultTextStyle` | `nativeDetails()`の`defaultTextStyle` |
+| `transaction(options:_:)`の`strict` | `losses`。既定は`write`と同じ`.reject` |
+
+動作の違い:
+
+- `strict: true`は意味を変えない書き直しも拒否した。`.reject`が拒否するのは、内容が消えるか近い表現に置き換わる保存だけ。以前`strict: false`で保存していた処理は、既定のままで通ることが多い。消えることを承知で保存する場合は`WriteOptions(losses: .report)`を使う。
+- `text`・`image`・`table`などは読み取り専用。`editText`などは、要素の種類が違うと`contentMismatch`をthrowし、値を変えない。
+- マスターとレイアウトを開くときに読む。壊れたマスター・レイアウトを持つ文書は開けない。
+- チャートと保存済みの図解は`opaque`ではなく`chart`・`diagram`になる。変更の保存はまだ拒否する。
+- 警告なしで返る保存が増える。書き換えただけの箇所は警告に出ない。
+
+## API全体レビューに伴う移行（0.1.0の公開前）
+
+API互換性は未保証。SwiftSheets 1.0の公開範囲と命名規則に揃えた変更を以下に記す。表の「現行」は0.1.0の名前で、0.2.0で変わったものは上の表が優先する。
 
 | 従来 | 現行 |
 |---|---|

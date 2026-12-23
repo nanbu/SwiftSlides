@@ -128,7 +128,7 @@ private struct APIProbeSource: PresentationSlideSource {
     let bytes = try fixture()
     let reader = try await CodecSet.all.slideReader(bytes, format: .pptx, options: .init(includesNotes: false))
     #expect(try await reader.slide(id: "256").slide.notes == nil)
-    let imagePath = try #require(try await reader.slide(id: "256").slide.elements[5].image?.path)
+    let imagePath = try #require(try await reader.slide(id: "256").slide.elements[5].image?.asset.partPath)
     #expect(try await reader.asset(at: imagePath) == fixture("fixture.png"))
     let deck = try await Presentation.read(bytes, format: .pptx).presentation
     #expect(try await Presentation.inspect(bytes, format: .pptx).slideCount == 2)

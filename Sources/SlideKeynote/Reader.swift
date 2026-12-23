@@ -10,17 +10,17 @@ package struct KeynoteCodec: SlideReadingCodec {
     package func openSlides(_ data: Data, options: ReadOptions) throws -> any PresentationSlideSource { try KeynoteSource(data,options:options) }
     package func read(_ data: Data, options: ReadOptions) throws -> ReadResult {
         let source=try KeynoteSource(data,options:options)
-        var slides:[Slide]=[],warnings=source.warnings,totalText=0,totalCells=0
+        var slides:[SlideCore.Slide]=[],conversion=source.conversion,warnings=source.warnings,totalText=0,totalCells=0
         for index in source.slideDescriptors.indices {
-            let result=try source.slide(at:index),count=result.slide.plainText.utf8.count+(result.slide.notes?.plainText.utf8.count ?? 0)
+            let result=try source.nativeSlide(at:index),count=result.slide.plainText.utf8.count+(result.slide.notes?.plainText.utf8.count ?? 0)
             guard count <= options.limits.maxExpandedBytes-totalText else { throw SlideError.limitExceeded("Keynote全文字の展開量") };totalText += count
             func cells(_ elements:[Element]) -> Int { elements.reduce(0) { $0+($1.table?.rows.reduce(0) { $0+$1.count } ?? 0)+cells($1.children) } }
             let cellCount=cells(result.slide.elements)
             guard cellCount <= options.limits.maxTableCells-totalCells else { throw SlideError.limitExceeded("Keynote全表のセル展開量") };totalCells += cellCount
-            slides.append(result.slide);warnings += result.warnings
+            slides.append(try conversion.slide(result.slide));warnings += result.warnings
         }
-        var p=Presentation(size:source.summary.size,slides:slides)
-        p.preserve(.init(data:source.data,archive:source.archive,mainPart:"Index/Document.iwa",limits:options.limits,originalSize:p.size,originalSlides:slides,originalMetadata:p.metadata,originalTheme:p.theme,slidePaths:Dictionary(uniqueKeysWithValues:source.slideIDs.map { (String($0),source.index.byID[$0]![0].part) }),notesPaths:[:],notesOmitted:!options.includesNotes),format:.keynote,warnings:warnings,parts:source.summary.parts,themes:[])
+        var p=Presentation(size:source.summary.size,slides:slides);p.masters=[]
+        p.preserve(.init(data:source.data,archive:source.archive,mainPart:"Index/Document.iwa",limits:options.limits,original:p,slidePaths:Dictionary(uniqueKeysWithValues:source.slideIDs.map { (String($0),source.index.byID[$0]![0].part) }),notesPaths:[:],notesOmitted:!options.includesNotes),format:.keynote,warnings:warnings,parts:source.summary.parts,details:.init { [options] in try KeynoteSource($0,options:options) })
         return .init(presentation:p)
     }
     package func write(_ presentation: Presentation, options: WriteOptions) throws -> WriteResult { throw SlideError.unsafeEdit("Keynote codecは読取専用です") }
@@ -34,7 +34,7 @@ extension Presentation {
     @concurrent public func readKeynoteObjects() async throws -> KeynoteInventory { try keynoteObjectsSync() }
     private func keynoteObjectsSync() throws -> KeynoteInventory { try readKeynoteObjects() }
 }
-struct KeynoteSource: PresentationSlideSource {
+struct KeynoteSource: NativeSlideSource {
     var cacheStatistics: ReadingCacheStatistics? { archive.cacheStatistics.adding(index.cacheStatistics) }
     let data: Data, archive: PackageArchive, options: ReadOptions, index: KeynoteObjectIndex, slideIDs: [UInt64], hidden: [UInt64:Bool], summary: PresentationSummary
     let dataReferences: [KeynoteDataReference], warnings: [SlideWarning]
@@ -128,7 +128,7 @@ struct KeynoteSource: PresentationSlideSource {
         }
         return try attributedText(strings,storage:o)
     }
-    func slide(at index:Int) throws -> SlideReadResult {
+    func nativeSlide(at index:Int) throws -> (slide: Slide, warnings: [SlideWarning]) {
         guard slideIDs.indices.contains(index) else { throw SlideError.invalidModel("Keynote slide index範囲外") }
         let id=slideIDs[index],o=try object(id);var ids=Set<UInt64>(),warnings:[SlideWarning]=[],textBudget=0,cellBudget=0
         func element(_ id:UInt64,depth:Int) throws -> Element {
@@ -189,7 +189,7 @@ struct KeynoteSource: PresentationSlideSource {
             if options.includesNotes { let note=try object(ref(o.fields,27));guard note.type == 15 else { throw SlideError.corruptedPackage("Keynote note型不正") };slide.notes=try text(ref(note.fields,1),budget:&textBudget) }
             else { warnings.append(.init(code:.notesOmitted,part:o.part,element:"note",message:"Keynoteノート読取を省略しました",slideID:String(id))) }
         }
-        return .init(slide:slide,warnings:warnings)
+        return (slide,warnings)
     }
     func asset(at path:String) throws -> Data { try archive.read(path) }
 }

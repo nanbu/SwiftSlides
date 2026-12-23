@@ -76,25 +76,20 @@ import SlideDecrypt
     #expect(zero.value(for: "0") == nil && zero.statistics.retainedBytes == 0)
 }
 
-@Test func renamedModelPropertiesPreserveExistingJSONKeys() throws {
+@Test func modelRoundTripsThroughJSON() throws {
     var slide = Slide(id: "s")
-    var element = Element(id: "e", text: TextBody(paragraphs: [], wrapsText: false))
-    element.isFlippedHorizontally = true; element.isFlippedVertically = true
-    element.effects = .init(direct: [.outerShadow(.init(rotatesWithShape: false))])
-    element.fill = .gradient(.init(stops: [], rotatesWithShape: false))
+    var element = Element(id: "e", content: .shape(.init(.roundedRectangle(cornerRadius: 0.2), text: .init("A\nB"))))
+    element.isFlippedHorizontally = true; element.isFlippedVertically = true; element.rotation = 30
+    element.fill = .gradient(.init(from: .white, to: .theme(.accent1), angle: 90)); element.stroke = Stroke.none
+    element.link = .external("https://example.com/")
     slide.elements = [element]; slide.showsMasterShapes = false
-    slide.transition = .init(advancesOnClick: false)
-    let encoded = try JSONEncoder().encode(slide)
-    let string = String(decoding: encoded, as: UTF8.self)
-    for key in ["flipHorizontal", "flipVertical", "wrap", "showMasterShapes", "rotateWithShape", "advanceOnClick"] {
-        #expect(string.contains("\"\(key)\":"))
-    }
-    #expect(try JSONDecoder().decode(Slide.self, from: encoded) == slide)
+    slide.transition = .init(.fade, duration: .seconds(1), advancesOnClick: false)
+    #expect(try JSONDecoder().decode(Slide.self, from: JSONEncoder().encode(slide)) == slide)
 }
 
 @Test func invalidDistributionRollsBackBeforeChangingAnyElement() throws {
-    let initial = [Element(frame: .init(x: 1, y: 2, width: 10, height: 10)),
-                   Element(frame: .init(x: 5, y: 6, width: -1, height: 10))]
+    let initial = [Element(content: .shape(.init()), frame: .init(x: 1, y: 2, width: 10, height: 10)),
+                   Element(content: .shape(.init()), frame: .init(x: 5, y: 6, width: -1, height: 10))]
     var elements = initial
     #expect(throws: SlideError.self) { try Layout.distribute(&elements, along: .horizontal, in: .init(x: 0, y: 0, width: 100, height: 100)) }
     #expect(elements == initial)

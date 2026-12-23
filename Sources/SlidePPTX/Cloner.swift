@@ -113,7 +113,6 @@ enum PPTXCloner {
             let tree = try MarkupNode.parse(package.archive.read(styles), part: styles, limits: storage.limits)
             if !tree.children.isEmpty { throw SlideError.unsafeEdit("独自table styleの取り込みは未対応です") }
         }
-        var renewedFields: [String: [String: String]] = [:]
         var data: [String: Data] = [:], types: [String: String] = [:]
         for part in copied.sorted() {
             let target = mapping[part]!
@@ -123,7 +122,7 @@ enum PPTXCloner {
                 var changed = false
                 func renewMetadata(_ node: MarkupNode) {
                     if PPTXInventory.metadataID(node) { node.set("val", String(UInt32.random(in: 0...UInt32.max))); changed = true }
-                    if node.isA && node.name == "fld", let id = node.attr("id") { let new = "{" + UUID().uuidString + "}"; renewedFields[part,default:[:]][id] = new; node.set("id",new); changed = true }
+                    if node.isA && node.name == "fld", node.attr("id") != nil { node.set("id","{" + UUID().uuidString + "}"); changed = true }
                     for child in node.children { renewMetadata(child) }
                 }
                 renewMetadata(tree)
@@ -145,44 +144,51 @@ enum PPTXCloner {
                 data[OPCPackage.relationshipPart(for: target)] = Data(relRoot.xml.utf8)
             }
         }
-        var slide = snapshot.slides[sourceIndex]; slide.id = newID
-        slide.layoutPath = slide.layoutPath.flatMap { mapping[$0] }
-        slide.themeOverridePath = slide.themeOverridePath.map { mapping[$0] ?? $0 }
-        func rebase(_ body: inout TextBody, part: String) throws {
-            for p in body.paragraphs.indices {
-                for r in body.paragraphs[p].runs.indices {
-                    if let id = body.paragraphs[p].runs[r].field?.id, let renewed = renewedFields[part]?[id] { body.paragraphs[p].runs[r].field?.id = renewed }
-                    if case .slide(let part) = body.paragraphs[p].runs[r].link {
-                        guard let originalID = sourceSlides[part], let target = slideTargets[originalID] else { throw SlideError.unsafeEdit("モデルのリンク対応がありません") }
-                        body.paragraphs[p].runs[r].link = .slide(target)
-                    }
-                }
-            }
+        // 写したパーツを読み直し、資源の場所をまとめて新しいパスにする。リンク先だけは対応表で決める。
+        // 前の取り込みと共有するパーツも、読み取りの対象にする。
+        var readable = data, readableTypes = types
+        for clone in destination.slideClones.values { readable.merge(clone.parts) { own, _ in own }; readableTypes.merge(clone.contentTypes) { own, _ in own } }
+        for part in copied {
+            let relPart = OPCPackage.relationshipPart(for: part)
+            guard package.archive.entries[relPart] != nil else { continue }
+            let root = try MarkupNode.parse(data[OPCPackage.relationshipPart(for: mapping[part]!)]!, part: relPart, limits: storage.limits), rels = try package.relationships(from: part)
+            for node in root.children { if let id = node.attr("Id"), let rel = rels[id], rel.type == "slide", let path = rel.path { node.set("Target", OPCPackage.uri(for: "/" + path)) } }
+            readable[OPCPackage.relationshipPart(for: mapping[part]!)] = Data(root.xml.utf8)
         }
-        func rebaseReference(_ reference: inout PartReference?) { if let path = reference?.path { reference?.path = mapping[path] ?? path } }
-        func rebaseElements(_ elements: inout [Element], part: String) throws {
+        let reader = try PPTXReader(encoded.data, options: .init(limits: storage.limits, includesNotes: !storage.notesOmitted), package: package, extraParts: readable, extraTypes: readableTypes)
+        var conversion = reader.conversion
+        var slide = try conversion.slide(reader.readSlide(id: newID, path: mapping[sourcePart]!))
+        func rebase(_ link: Link?) throws -> Link? {
+            guard case .slide(let part) = link else { return link }
+            guard let originalID = sourceSlides[part], let target = slideTargets[originalID] else { throw SlideError.unsafeEdit("モデルのリンク対応がありません") }
+            return .slide(target)
+        }
+        func rebase(_ body: inout TextBody) throws {
+            for p in body.paragraphs.indices { for r in body.paragraphs[p].runs.indices { body.paragraphs[p].runs[r].link = try rebase(body.paragraphs[p].runs[r].link) } }
+        }
+        func rebase(_ nodes: [Diagram.Node]) throws -> [Diagram.Node] {
+            try nodes.map { var node = $0; try rebase(&node.text); node.children = try rebase(node.children); return node }
+        }
+        func rebase(_ elements: inout [Element]) throws {
             for i in elements.indices {
-                if let path = elements[i].image?.path { elements[i].image?.path = mapping[path] ?? path }
-                if var text = elements[i].text { try rebase(&text,part:part); elements[i].text = text }
-                if var table = elements[i].table {
-                    for row in table.rows.indices { for col in table.rows[row].indices { try rebase(&table.rows[row][col].text,part:part) } }
-                    elements[i].table = table
+                elements[i].link = try rebase(elements[i].link)
+                switch elements[i].content {
+                case .shape(var shape): if var text = shape.text { try rebase(&text); shape.text = text; elements[i].content = .shape(shape) }
+                case .table(var table):
+                    for row in table.rows.indices { for column in table.rows[row].indices { try rebase(&table.rows[row][column].text) } }
+                    elements[i].content = .table(table)
+                case .group(var group): try rebase(&group.children); elements[i].content = .group(group)
+                case .diagram(var diagram): diagram.nodes = try rebase(diagram.nodes); elements[i].content = .diagram(diagram)
+                default: break
                 }
-                if var chart = elements[i].chart {
-                    if let path = chart.part.path { chart.part.path = mapping[path] ?? path }
-                    rebaseReference(&chart.externalData); elements[i].chart = chart
-                }
-                if var diagram = elements[i].diagram {
-                    let drawingPart = diagram.drawing?.path ?? part
-                    rebaseReference(&diagram.data); rebaseReference(&diagram.layout); rebaseReference(&diagram.quickStyle)
-                    rebaseReference(&diagram.colors); rebaseReference(&diagram.drawing)
-                    try rebaseElements(&diagram.elements,part:drawingPart); elements[i].diagram = diagram
-                }
-                try rebaseElements(&elements[i].children,part:part)
             }
         }
-        try rebaseElements(&slide.elements,part:sourcePart)
-        if var notes = slide.notes { try rebase(&notes,part:storage.notesPaths[snapshot.slides[sourceIndex].id] ?? sourcePart); slide.notes = notes }
+        try rebase(&slide.elements)
+        if var notes = slide.notes { try rebase(&notes); slide.notes = notes }
+        let masters = try copied.filter { package.type(of: $0)?.hasSuffix("slideMaster+xml") == true }.sorted().map { part in
+            let native = try reader.master(at: mapping[part]!)
+            return try conversion.master(native, theme: native.themePath.map { ModelConversion.theme(try reader.theme(at: $0)) } ?? .init(), layouts: native.layoutPaths.map { try conversion.layout(reader.layout(at: $0)) })
+        }
         func location(_ value: ReferenceLocation) -> ReferenceLocation {
             let part: String
             if let source = PPTXInventory.relationshipSource(value.part), let mapped = mapping[source] { part = OPCPackage.relationshipPart(for: mapped) }
@@ -196,11 +202,13 @@ enum PPTXCloner {
                   relationshipType: $0.relationshipType, targetPart: $0.targetPart.map { mapping[$0] ?? $0 },
                   targetElementID: $0.targetElementID, isExternal: $0.isExternal)
         }, unresolvedScopes: graph.unresolvedScopes.filter { copied.contains($0.part) }.map(location))
-        let clone = SlideClone(baseline: slide, slidePath: mapping[sourcePart]!,
+        let clone = SlideClone(baseline: slide, masters: masters, slidePath: mapping[sourcePart]!,
             notesPath: storage.notesPaths[snapshot.slides[sourceIndex].id].flatMap { mapping[$0] }, notesOmitted: storage.notesOmitted,
             parts: data, contentTypes: types, links: links, graph: cloneGraph, origins: origins)
         var candidate = destination
-        candidate.slides.insert(slide, at: insertion); candidate.slideClones[newID] = clone
+        candidate.slides.insert(slide, at: insertion); candidate.masters += masters;
+        if candidate.detailSource == nil { candidate.detailSource = .pptx }
+        candidate.slideClones[newID] = clone
         _ = try PPTXWriter(candidate, format: format, options: .init()).write()
         try Task.checkCancellation()
         destination = candidate; return newID

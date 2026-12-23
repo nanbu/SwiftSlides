@@ -18,10 +18,10 @@ public struct WorkbookSheet: Sendable, Equatable, Codable {
     public init(name: String, cells: [String: WorkbookCell]) { self.name = name; self.cells = cells }
 }
 public struct WorkbookRangeResolution: Sendable, Equatable, Codable {
-    public let points: [ChartPoint]
+    public let points: [NativeDetails.ChartPoint]
     public let pointCount: Int
     public let ranges: [WorkbookCellRange]?
-    public init(points: [ChartPoint], pointCount: Int, ranges: [WorkbookCellRange]? = nil) { self.points = points; self.pointCount = pointCount; self.ranges = ranges }
+    public init(points: [NativeDetails.ChartPoint], pointCount: Int, ranges: [WorkbookCellRange]? = nil) { self.points = points; self.pointCount = pointCount; self.ranges = ranges }
 }
 public final class WorkbookData: Sendable, Equatable, Codable {
     public let sheets: [WorkbookSheet]

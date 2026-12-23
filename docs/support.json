@@ -9,29 +9,29 @@
   {
     "feature": "テキスト・段落・リンク",
     "read": "対応",
-    "write": "対応",
-    "boundary": "TextBody / Paragraph / TextRun / Link",
-    "test": "lineDirectionAndRichParagraphs"
+    "write": "対応（変えたrunだけを書換え）",
+    "boundary": "TextBody / Paragraph / TextRun / Link、編集はeditText",
+    "test": "runEditsKeepUnknownAttributesOfEveryRun"
   },
   {
     "feature": "フォント・文字書式",
     "read": "直接指定を読取",
-    "write": "対応",
-    "boundary": "Font / TextStyle",
+    "write": "対応（単色の塗り・輪郭まで）",
+    "boundary": "Font / TextStyle、下線・取り消し線・文字間隔・蛍光ペン等",
     "test": "independentProducerOracle"
   },
   {
     "feature": "図形・線・矢印・破線",
     "read": "プリセット/直接指定",
-    "write": "対応",
-    "boundary": "Element / ShapeGeometry / Fill / Stroke",
-    "test": "createRichPresentation"
+    "write": "プリセット・調整値・単色の塗りと線",
+    "boundary": "Element.Content / ShapeGeometry / Fill / Stroke",
+    "test": "newPresentationReadsBackAsTheSameModel"
   },
   {
     "feature": "グループ・ローカル座標",
     "read": "対応",
     "write": "対応",
-    "boundary": "children / childFrame",
+    "boundary": "Element.Content.group / Group.childFrame",
     "test": "groupEditingAndElementReorder"
   },
   {
@@ -44,16 +44,16 @@
   {
     "feature": "画像・代替文",
     "read": "必要時にbytesを展開",
-    "write": "対応",
-    "boundary": "Image / asset(at:)",
+    "write": "対応（代替文は全種類の要素）",
+    "boundary": "Image / Element.alternativeText / data(for:)",
     "test": "editedImageRetainsPackage"
   },
   {
     "feature": "表",
     "read": "結合情報も読取",
-    "write": "非結合表の生成/編集",
-    "boundary": "Table / TableCell",
-    "test": "geometryImagesGroupsTablesAndNotes"
+    "write": "生成・編集・行列の増減、結合表は内容だけ編集",
+    "boundary": "Table / TableCell / CellBorders",
+    "test": "tableRowsAndColumnsKeepUnknownCellContent"
   },
   {
     "feature": "ノート・メタデータ",
@@ -64,30 +64,30 @@
   },
   {
     "feature": "テーマ・script別フォント",
-    "read": "sourceThemesで定義読取",
+    "read": "マスターごとに読取",
     "write": "新規Themeのみ",
-    "boundary": "ThemePart / Theme / Font",
+    "boundary": "SlideMaster.theme / Theme / Font",
     "test": "themeFontsRead"
   },
   {
     "feature": "master/layoutの型付き読取",
     "read": "直接要素・表・参照鎖・文字既定",
-    "write": "原本を保持・投影変更を拒否",
-    "boundary": "readLayout / readMaster、継承の自動適用なし",
+    "write": "原本を保持・変更を拒否",
+    "boundary": "Presentation.masters / Slide.layoutID、継承の自動適用なし",
     "test": "inheritedPartsTablesChartsAndSavedDiagram"
   },
   {
     "feature": "Chart/SmartArt/OLE",
-    "read": "chart cache・保存済みdiagram、OLEはopaque",
-    "write": "原本を保持・投影変更を拒否",
+    "read": "chart・保存済みdiagram、OLEはopaque",
+    "write": "原本を保持・内容の変更を拒否",
     "boundary": "Element.chart / diagram、描画・再計算なし",
     "test": "inheritedPartsTablesChartsAndSavedDiagram"
   },
   {
     "feature": "アニメーション・遷移・拡張XML",
     "read": "効果・時刻・timing木・拡張XML",
-    "write": "原本を保持・投影変更を拒否",
-    "boundary": "Slide.transition / timing / nativeFeatures、再生なし",
+    "write": "原本を保持・変更を拒否",
+    "boundary": "Slide.transition / animations、元の時間構造はNativeDetails、再生なし",
     "test": "transitionsTimingMediaAndComments"
   },
   {
@@ -142,8 +142,8 @@
   {
     "feature": "構造化診断",
     "read": "判明した機能・位置・件数",
-    "write": "書換え診断と既存strict規則",
-    "boundary": "SlideDiagnostic / warnings互換",
+    "write": "書換え診断と損失の一覧",
+    "boundary": "SlideDiagnostic / lossyWrite",
     "test": "readAndWriteDiagnosticsCarryKnownIdentity"
   },
   {
@@ -152,6 +152,20 @@
     "write": "危険な削除を拒否",
     "boundary": "XML/relationship、非XML内部は未解釈",
     "test": "inventoryListsLocatedReferencesAndIdentities"
+  },
+  {
+    "feature": "元形式の詳細な値",
+    "read": "要素・スライド・マスターごとに読み直し",
+    "write": "対象外（原本を保持）",
+    "boundary": "nativeDetails / sourceXML、変更後も原本の値",
+    "test": "nativeDetailsReturnTheOriginalAfterEdits"
+  },
+  {
+    "feature": "損失の規則",
+    "read": "対象外",
+    "write": "既定は拒否、全件を返す・報告・機能IDごとの許可",
+    "boundary": "LossPolicy、破損や未対応の編集は常に拒否",
+    "test": "everyLossIsReportedOnceAndPoliciesDecide"
   },
   {
     "feature": "保存計画・変更検知",
@@ -198,7 +212,7 @@
   {
     "feature": "文書単位のtransaction",
     "read": "モデルと原本を値として保持",
-    "write": "writer検査後に反映・strict既定",
+    "write": "writer検査後に反映・損失は既定で拒否",
     "boundary": "事前エンコードの時間とDataメモリが必要",
     "test": "transactionFailuresKeepModelAndOriginalSnapshot"
   },
@@ -225,58 +239,58 @@
   },
   {
     "feature": "フィールド保持と明示評価",
-    "read": "ID/type/cache/書式・初期番号",
-    "write": "基本保存・run/cache一致が必要",
-    "boundary": "TextFieldEvaluator、Gregorian日時・番号",
+    "read": "種類・cache・初期番号",
+    "write": "表示文字と種類の保存",
+    "boundary": "TextField / TextFieldEvaluator、Gregorian日時・番号",
     "test": "spacingAndFieldsSaveWithoutFlattening"
   },
   {
     "feature": "順序付き色変換",
     "read": "基本値と変換、透明度系の解決",
-    "write": "原本保持・新しい色の書換えを拒否",
-    "boundary": "ColorValue / ColorResolver、他の変換は診断",
+    "write": "色変換ごと保存",
+    "boundary": "Color / ColorResolver、明るさ・不透明度、他の変換は診断",
     "test": "colorOrderUnknownAndThemeComposition"
   },
   {
     "feature": "自由曲線・外側の影",
     "read": "Bezier/close・数値座標・影・effectRef",
-    "write": "原本保持・投影変更を拒否",
-    "boundary": "CustomGeometry / ElementEffects、式・合成は未提供",
+    "write": "原本保持・変更を拒否",
+    "boundary": "ShapePath / Effects、式と元の値はNativeDetails",
     "test": "colorGeometryAndOuterShadowProjection"
   },
   {
     "feature": "gradient/pattern/image fill",
     "read": "直接値・参照・原本XML",
-    "write": "原本を保持・投影変更を拒否",
-    "boundary": "Fill追加case、継承・描画の自動適用なし",
+    "write": "原本を保持、単色・なし・継承へは変更可",
+    "boundary": "Fill、継承・描画の自動適用なし",
     "test": "advancedFillsCropAndCellBorders"
   },
   {
     "feature": "画像crop",
     "read": "上下左右の倍率・負値",
-    "write": "原本を保持・投影変更を拒否",
-    "boundary": "Image.crop / ImageCrop",
+    "write": "原本を保持・変更を拒否",
+    "boundary": "Image.crop",
     "test": "advancedFillsCropAndCellBorders"
   },
   {
     "feature": "セルの個別辺・対角罫線",
     "read": "各辺と明示noFill",
-    "write": "同じ行列の局所編集で保持",
-    "boundary": "TableCell.bordersは読取専用、borderは左辺互換",
-    "test": "tableTextPatchKeepsDistinctBordersAndAdditionalXML"
+    "write": "単色の罫線と明示的ななし",
+    "boundary": "TableCell.borders: CellBorders",
+    "test": "newPresentationReadsBackAsTheSameModel"
   },
   {
     "feature": "音声・動画参照",
     "read": "内部/外部参照・content type",
-    "write": "原本を保持・投影変更を拒否",
+    "write": "原本を保持・変更を拒否",
     "boundary": "Element.media、取得・再生・デコードなし",
     "test": "modernCommentsAndExternalVideoRetainDescriptors"
   },
   {
     "feature": "コメント",
     "read": "従来コメント・新thread/reply・作者・位置",
-    "write": "原本を保持・投影変更を拒否",
-    "boundary": "Slide.comments / commentThreads、anchor/taskはSourceXMLで保持",
+    "write": "原本を保持・変更を拒否",
+    "boundary": "Slide.comments、元の構造はNativeDetails",
     "test": "modernCommentsAndExternalVideoRetainDescriptors"
   },
   {
@@ -303,7 +317,7 @@
   {
     "feature": "ChartML追加データ",
     "read": "scatter/bubble・多段カテゴリ・書式構造",
-    "write": "原本保持・投影変更を拒否",
+    "write": "原本保持・変更を拒否",
     "boundary": "疎なindexとlevelを保持、再計算/描画なし",
     "test": "scatterBubbleAndMultilevelChartStructures"
   },
@@ -366,22 +380,22 @@
   {
     "feature": "PPTX数式構造",
     "read": "OMMLの型・引数境界・段落内順序",
-    "write": "原本保持・文字領域の再構成を拒否",
-    "boundary": "TextRun.equation、計算/線形式化/描画なし",
+    "write": "数式を残した周囲の編集・削除、作成は拒否",
+    "boundary": "TextRun.equation、構造はNativeDetails、計算/描画なし",
     "test": "ommlStructureAndInlineOrder"
   },
   {
     "feature": "PPTX図形の3D属性",
     "read": "直接camera/light・押出し・bevel・色",
-    "write": "原本保持・投影変更/新規生成を拒否",
-    "boundary": "Element.scene3D / shape3D、直接値と明示継承、描画なし",
+    "write": "原本保持・変更/新規生成を拒否",
+    "boundary": "Element.scene3D / shape3D、詳細はNativeDetails、描画なし",
     "test": "scene3DDirectValuesAndOmissions"
   },
   {
     "feature": "ODP MathML数式",
     "read": "内部object・inline・token/引数順・annotation原本",
     "write": "未提供",
-    "boundary": "Element.equation / TextRun.equation、計算/描画なし",
+    "boundary": "NativeDetails.Element.equation / TextRun.equation、計算/描画なし",
     "test": "odpMathMLStructureSourcesAndInlineOrder"
   },
   {
@@ -394,8 +408,8 @@
   {
     "feature": "追加文字外観とDrawingML効果",
     "read": "間隔・baseline・caps・strike・underline・効果tree",
-    "write": "未提供",
-    "boundary": "TextAppearance/DrawingEffect、未知属性は原本",
+    "write": "文字の書式は対応、効果は拒否",
+    "boundary": "TextStyle / NativeDetails.DrawingEffect、未知属性は原本",
     "test": "pptxAdditionalEffectsAndTextAppearance"
   },
   {

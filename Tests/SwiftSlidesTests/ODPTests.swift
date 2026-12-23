@@ -28,9 +28,9 @@ private let foNS = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
     let data = try fixture("styles.odp"), p = try Presentation(data:data)
     #expect(p.sourceFormat == .odp); #expect(p.slides.count == 2); #expect(abs(p.size.width-960) < 0.00001); #expect(p.size.height == 540)
     #expect(p.metadata.title == "Fictional ODP")
-    let first = p.slides[0], rect = first.elements[0]
+    let first = p.native.slides[0], rect = first.elements[0]
     #expect(rect.text?.plainText == "Hello  世界\tlink\nEnd")
-    #expect(rect.fill == Fill.none); #expect(first.background == nil)
+    #expect(rect.fill == NativeDetails.Fill.none); #expect(first.background == nil)
     #expect(rect.text?.paragraphs[0].runs[0].style.font.size == nil)
     #expect(rect.text?.paragraphs[0].runs[0].style.bold == true)
     #expect(rect.text?.paragraphs[0].runs.first(where: { $0.text == "世界" })?.style.font.size == 24)
@@ -55,9 +55,9 @@ private let foNS = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
         parts["content.xml"] = Data(xml.utf8)
     }
     let p = try Presentation(data:data,options:.init(includesNotes:false))
-    #expect(p.slides[0].elements[1].kind == .opaque); #expect(p.slides[0].elements[2].kind == .opaque)
-    #expect(p.slides[0].elements[2].rawXML?.contains("external.png") == true)
-    #expect(p.slides[0].notes == nil); #expect(p.readWarnings.contains { $0.code == .notesOmitted })
+    #expect(p.native.slides[0].elements[1].kind == .opaque); #expect(p.native.slides[0].elements[2].kind == .opaque)
+    #expect(p.native.slides[0].elements[2].rawXML?.contains("external.png") == true)
+    #expect(p.native.slides[0].notes == nil); #expect(p.readWarnings.contains { $0.code == .notesOmitted })
 }
 @Test func odpRejectsBrokenReferencesCyclesVersionEncryptionAndRepeatBomb() throws {
     for replacement in [
@@ -83,7 +83,7 @@ private let foNS = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
     let p = try Presentation(data:fixture("libreoffice.odp"))
     #expect(p.slides.count == 2)
     #expect(p.plainText.contains("売上成長"))
-    #expect(p.slides[0].notes?.plainText.contains("架空データ") == true)
+    #expect(p.native.slides[0].notes?.plainText.contains("架空データ") == true)
     #expect(p.readWarnings.allSatisfy { !$0.part.isEmpty })
     #expect(p.readWarnings.contains { $0.code == .unsupportedContent })
 }
@@ -111,7 +111,7 @@ private let foNS = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
         parts["content.xml"] = Data(xml.utf8)
     }
     let p = try Presentation(data:anonymous)
-    #expect(p.slides[0].id != p.slides[1].id)
-    #expect(p.slides[0].elements[0].id != p.slides[0].elements[1].children[0].id)
-    #expect(p.slides[0].elements[2].image?.contentType == "image/png")
+    #expect(p.native.slides[0].id != p.native.slides[1].id)
+    #expect(p.native.slides[0].elements[0].id != p.native.slides[0].elements[1].children[0].id)
+    #expect(p.native.slides[0].elements[2].image?.contentType == "image/png")
 }

@@ -102,7 +102,7 @@ public struct PreservationSummary: Sendable, Equatable, Codable {
     public let hasOriginal: Bool
     public let originalBytes: Int
     public let retainedPartCount: Int
-    /// 現在のモデル内にあるopaque要素。グループ内も含む。
+    /// 現在のモデル内にある、種類を解釈していない要素。グループ内も含む。
     public let opaqueElementCount: Int
     /// 読取時の診断。現在の編集内容の診断ではない。
     public let warningCounts: [SlideWarning.Code: Int]
@@ -113,7 +113,7 @@ extension Presentation {
         var opaque = 0
         var pending = slides.flatMap(\.elements)
         while let element = pending.popLast() {
-            if element.kind == .opaque { opaque += 1 }
+            if case .opaque = element.content { opaque += 1 }
             pending.append(contentsOf: element.children)
         }
         var counts: [SlideWarning.Code: Int] = [:]

@@ -3,5 +3,5 @@
 .DS_Store
 *.doccarchive/
 
-# 配布ファイル（DMG）は git に入れない — dl.nambu.dev から配る（Playbook ADR-034）
+# 配布ファイル（DMG）は git に入れない — dl.nambu.dev から配る
 *.dmg

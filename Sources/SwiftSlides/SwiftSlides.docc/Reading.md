@@ -7,13 +7,17 @@
 画像は`asset(at:)`で必要時に展開してCRCを検査します。外部参照は取得しません。
 
 モデルの寸法はポイント、角度は度。グループ内はローカル座標です。
-Font/Color/Strokeは直接指定または生のテーマ参照。sourceThemesには原本テーマ定義を投影します。
-レイアウト・マスターの直接値はreadLayout / readMasterで取得でき、直接モデルへ継承を自動適用しません。PPTXの明示的なresolveElementは限定継承と出典・診断を返します。ColorValueは順序付き変換を保持し、ColorResolverは透明度系だけを初期解決します。
+モデルの値は直接指定した値か、テーマへの参照です。`nil`は継承、`.none`は明示的な「なし」を表します。マスター・レイアウト・テーマは`Presentation.masters`にあり、スライドは`Slide.layoutID`で参照します。継承は自動で適用しません。PPTXの`resolveElement`は限定した継承と、出典・診断を返します。`ColorValue`は色変換の順序を保ち、`ColorResolver`は透明度の変換だけを解決します。
+
+元形式だけにある詳細な値は`nativeDetails(ofElement:onSlide:)`などで、原本のXMLは`sourceXML(ofElement:onSlide:)`で読みます。どちらも呼んだときに原本を読み直し、モデルを変更した後も原本の値を返します。
 
 `write`は保存bytesと警告を返します。bytesは結果の`.data`から取り出します。
 PPTX/PPTMの未変更保存は原本bytes。編集保存は変更XMLを再直列化し、未変更パーツの圧縮済payloadを転写します。
-文字段落や表の再構成は未対応書式を落とす場合があるため警告し、strictは警告のある変更を拒否します。
-PPTMの形式変更、既存テーマ・layout変更、opaque要素編集、署名付き文書の編集は拒否します。
+文字と表は、変えたrun・段落・セルだけを書き換え、未対応の書式を残します。
+
+編集と一緒に未対応の内容が消えるときは、`WriteOptions.losses`に従います。既定の`.reject`は、損失の全件を持つ`SlideError.lossyWrite`をthrowします。`.report`は保存して警告で返し、`.allow`は指定した機能IDの損失だけを認めます。意味を変えない書き直しは損失に数えません。
+
+PPTMの形式変更、既存のテーマ・マスター・レイアウトの変更、未解釈の要素の移動、まだ保存できない機能の変更、署名付き文書の編集は、`losses`にかかわらず拒否します。
 
 ZIPとXMLの上限は解析量の上限で、プロセスメモリ予算ではありません。
 inspectと未変更パーツ転写は全CRC検証ではありません。展開するパーツでCRCを検査します。
@@ -26,7 +30,7 @@ Swift 6.4 / Swift 6言語モード。同期codec契約に加え、read / inspect
 
 `capabilities.capability(for:operation:profile:)`は機能ID・操作・プロファイルが一致する宣言とfixtureの証拠を返します。StrictとTransitionalは別々に照会し、未掲載はunverifiedです。証拠は回帰テストの定義への参照で、実アプリ互換性の保証ではありません。
 
-`ReadResult.diagnostics`と`WriteResult.diagnostics`はwarningsの構造化投影です。安定コード、read/write段階、処理内容、判明した機能IDと位置、件数を返します。位置のsourceElementはXML名等であり、モデルelementIDとは別です。元のwarningsとstrict保存の規則も維持しています。
+`ReadResult.diagnostics`と`WriteResult.diagnostics`はwarningsの構造化投影です。安定コード、read/write段階、処理内容、判明した機能IDと位置、件数を返します。位置のsourceElementはXML名等であり、モデルelementIDとは別です。
 
 
 ## ODPと選択reader
@@ -40,7 +44,7 @@ SlideReaderはsnapshotと不変索引を共有し、要求したスライドをS
 
 editSlide(id:_:) / editElement(id:_:) / editText(_:)は仮の値を編集し、クロージャーの正常終了時だけ反映します。要素検索はgroup内も含みます。対象不在・重複ID・対象ID変更は拒否します。保存可否はwriterで別途検査します。
 
-transaction(options:_:)は複数の編集をwriterで検査し、成功時だけ反映してWriteResultを返します。strictの既定はtrue、ファイル保存は行いません。事前エンコードの時間とメモリが必要です。write/transactionの戻り値は警告を確認するか、明示的に`_ =`で破棄します。
+transaction(options:_:)は複数の編集をwriterで検査し、成功時だけ反映してWriteResultを返します。損失の扱いは`write`と同じで、ファイル保存は行いません。事前エンコードの時間とメモリが必要です。write/transactionの戻り値は警告を確認するか、明示的に`_ =`で破棄します。
 
 Data入口のread/inspectとSlideReaderは明示formatを受けます。CodecSet.formats / contains / codec(for:)で登録を照会し、CodecSet.slideReaderのasync入口では索引構築も呼出元Actorから移します。SlideReader.assetとSavePlanを使うwriteにもasync overloadがあります。
 
@@ -49,18 +53,18 @@ URL保存は明示形式→元形式→PPTXで選び、拡張子によって変�
 
 ## 表示用の直接値
 
-TextSpacingはpointsとpercentage（100%=1）を区別します。ParagraphStyleのeffectiveLineSpacing / effectiveSpaceBefore / effectiveSpaceAfterは新しい単位付き属性を旧Double属性より優先します。overlaying(_:)は指定属性だけを単位ごと上書きし、0を未指定へ変えません。TextBody.listStyle、Presentation.defaultTextStyle、masterのtextStylesは継承前の直接値です。
+`TextSpacing`は`.points`と`.percentage`（1が100%）を区別します。`ParagraphStyle`の行間と段落前後は、この一つの型で表します。`overlaying(_:)`は指定した属性だけを単位ごと上書きし、0を未指定へ変えません。文字枠・文書・マスターの既定の書式は、`NativeDetails`で継承前の値を読めます。
 
-TextRun.fieldはID/type/cacheとfield内の段落書式を保持します。TextFieldEvaluatorは明示された日時・locale・timeZone・slideNumberから評価し、未知typeや特殊暦はキャッシュと診断を返します。評価は原本を変更しません。保存する更新ではrun.textとfield.cachedTextを合わせます。firstSlideNumberとslideNumber(for:)は非表示も含む現在の文書順を使います。
+`TextField`は種類と保存済みの表示文字を持ちます。`TextFieldEvaluator`は、渡した日時・locale・timeZone・スライド番号から評価し、未知の種類や特殊な暦では保存済みの文字と診断を返します。評価は文書を変更しません。保存する更新では`cachedText`を書き換えます。`firstSlideNumber`と`slideNumber(for:)`は、非表示も含む現在の順序を使います。
 
-Color.value、Element.customGeometry / effects / chart / diagramは原本の追加投影です。未知の色変換・高度な効果は保持と診断を優先します。DrawingMLの17演算guideと楕円弧はGeometryEvaluatorで評価できます。chartの点列は疎なindex付きで、欠落値を0へ変えません。diagramは保存済みdrawingとデータ文字を返し、自動配置しません。chartとdiagramのkindはopaqueを維持します。
+自由曲線・効果・チャート・図解は、共通の値を`Element`で、元の値を`NativeDetails.Element`で読めます。DrawingMLの17演算と楕円弧は`GeometryEvaluator`で評価できます。チャートの欠けた点は`nil`で、0へ変えません。図解の表示用図形は保存済みのものを返し、自動配置しません。
 
-新しい投影を変更した保存と新規生成は拒否します。自由曲線や影を持つ既存要素の位置編集では原本XMLを維持します。master/layout読取には同期・async入口があり、原本と取り込み済みパーツを読みます。element IDはpart pathと組にして識別します。描画順・showMasterSp・色map・themeOverrideの適用と文字測定は呼出側の責務です。
+自由曲線・効果・チャート・図解の変更と新規生成は、保存を拒否します。位置を変えたときは元のXMLを残します。マスターとレイアウトの要素のIDは、パーツのパスと組にして識別します。描画順、色の対応付け、themeOverrideの適用、文字の計測は呼出側の責務です。
 
 
-追加の読取投影として、Fillのgradient/pattern/picture、Image.crop、TableCell.borders、Slide.transition / timing / comments、Element.media / nativeFeaturesを提供します。ODPの型付きセル値とformulaも表示文字と分離します。追加投影の変更・新規保存は拒否します。詳しくは<doc:display-values>を参照してください。
+グラデーション・模様・画像の塗り、画像の切り抜き、画面切り替え、アニメーション、メディア、コメントは読み取り専用です。ODPのセルの値と式は`NativeDetails.Element.table`で読めます。詳しくは<doc:display-values>を参照してください。
 
-ODPの埋込MathMLはElement.equation、段落内はTextRun.equationから読みます。annotationは字句連結に含めません。custom-shapeのElement.enhancedGeometryはviewBox、modifier、guide式、16種類のパス命令と数値/参照を返します。未知命令は原本と診断へ残し、GeometryEvaluator.evaluateでguide/path/text area/handleの式を元の座標領域で評価できます。外部参照取得・保存は提供しません。
+ODPの埋込MathMLは`NativeDetails.Element.equation`、段落内は`NativeDetails.TextRun.equation`から読みます。annotationは字句連結に含めません。custom-shapeの`NativeDetails.Element.enhancedGeometry`はviewBox、modifier、guide式、16種類のパス命令と数値/参照を返します。未知命令は原本と診断へ残し、GeometryEvaluator.evaluateでguide/path/text area/handleの式を元の座標領域で評価できます。外部参照取得・保存は提供しません。
 
 
 ## 現行Keynoteと暗号化文書
@@ -72,10 +76,10 @@ SlideDecryptは独立したproductです。password入口またはdecrypt関数�
 
 ## 追加書式・workbook・旧形式
 
-TextStyle.appearance / TextBody.appearanceは文字間隔pt、baseline比率、script token、caps/strike/underline、fill/outline/effect/3Dを返します。KeynoteのbaselinePointsも元のptで保持します。Element.spatialGeometryはODF scene/object/extrusion、model3DはDrawingMLモデル資源の内部pathまたは外部URLを返します。resolveElementで3Dの継承値と出所を取得できます。
+文字の外観・効果・立体の元の値は`NativeDetails.TextStyle`と`NativeDetails.TextBody`の`appearance`、ODFの3Dは`NativeDetails.Element.spatialGeometry`、3Dモデルの参照は`model3D`で読みます。`resolveElement`で3Dの継承値と出所を取得できます。
 
-Chart.workbookは内部XLSXまたはReadOptions.workbookProviderが明示供給したbytesを読み、保存済みセル値・型・formula/sourceを返します。ChartData.pointsはchart cache、workbookPointsはworkbookから解決した値です。欠損cacheを0にせず、再計算しません。shared formula等の追加属性も原本に残します。
+`NativeDetails.Chart.workbook`は内部XLSXまたはReadOptions.workbookProviderが明示供給したbytesを読み、保存済みセル値・型・formula/sourceを返します。`NativeDetails.ChartData`の`points`はchart cache、workbookPointsはworkbookから解決した値です。欠損cacheを0にせず、再計算しません。shared formula等の追加属性も原本に残します。
 
-Keynote TableCell.nativeFormulaはTSCE tokenとcacheを別々に保持し、結合セルはrowSpan/columnSpan/isMergeContinuationに投影します。ChartAxisはUFF/PreUFFの軸範囲・titleとnativePropertiesを返します。未解釈の複合属性はwire索引に残します。
+Keynoteの`NativeDetails.TableCell.nativeFormula`はTSCE tokenとcacheを別々に保持し、結合は`Table.merges`で返します。`NativeDetails.ChartAxis`はUFF/PreUFFの軸範囲・titleとnativePropertiesを返します。未解釈の複合属性はwire索引に残します。
 
 SlideLegacyを単独リンクすると旧PPT、Keynote2 XML/plain/gzip、旧Impress SXIを読めます。未知図形/書式は原本と警告に保持し、全旧版・暗号化・保存には対応しません。

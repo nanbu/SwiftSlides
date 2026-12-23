@@ -12,9 +12,9 @@ import SwiftSlides
     #expect(try original.write(using: copy).data == data)
     var changed = original
     changed.slides[0].elements[0].frame?.x = 80
-    let patch = try changed.planWrite(options: .init(strict: true))
+    let patch = try changed.planWrite(options: .init())
     #expect(patch.canSave)
-    #expect(patch.actions.filter { $0.kind == .patch }.map(\.part) == ["ppt/slides/slide1.xml", "ppt/slides/_rels/slide1.xml.rels"].sorted())
+    #expect(patch.actions.filter { $0.kind == .patch }.map(\.part) == ["ppt/slides/slide1.xml"])
     #expect(patch.changedExpandedBytes > 0)
     #expect(try Presentation(data: changed.write(using: patch).data).slides[0].elements[0].frame?.x == 80)
     let create = try textPresentation().planWrite()
@@ -28,7 +28,7 @@ import SwiftSlides
     let sentinel = Data("既存の出力先".utf8)
     try sentinel.write(to: url)
     defer { try? FileManager.default.removeItem(at: url) }
-    p.slides[0].elements[0].text = .init("Changed")
+    try p.slides[0].elements[0].editText { $0 = .init("Changed") }
     #expect(throws: SlideError.stalePlan) { try p.write(to: url, using: plan) }
     #expect(try Data(contentsOf: url) == sentinel)
     p = try Presentation(data: fixture())
@@ -43,15 +43,18 @@ import SwiftSlides
     let invalid = try p.planWrite()
     #expect(!invalid.canSave && invalid.diagnostics.first?.code == "invalidModel")
     p = try Presentation(data: fixture())
-    p.slides[1].elements[0].frame?.x = 12
+    p.theme.name = "変更"
     let unsafe = try p.planWrite()
     #expect(!unsafe.canSave && unsafe.diagnostics.first?.code == "unsafeEdit")
     #expect(throws: SlideError.self) { try p.write(using: unsafe) }
     #expect(try !p.planWrite(as: .odp).canSave)
-    p = try Presentation(data: fixture())
-    p.slides[0].elements[0].text = .init("Rewrite")
-    #expect(try p.planWrite().diagnostics.contains { $0.action == .rewritten })
-    #expect(try !p.planWrite(options: .init(strict: true)).canSave)
+    p = try Presentation(data: lossyFixture())
+    try p.slides[0].elements[0].editText { $0 = .init("Rewrite") }
+    let lossy = try p.planWrite()
+    #expect(!lossy.canSave && lossy.diagnostics.allSatisfy { $0.action == .dropped && $0.severity == .error })
+    #expect(throws: SlideError.lossyWrite(lossy.diagnostics)) { try p.write(using: lossy) }
+    let reported = try p.planWrite(options: .init(losses: .report))
+    #expect(reported.canSave && reported.diagnostics.contains { $0.action == .dropped })
 }
 
 @Test func fingerprintMatchesIndependentSHA256Vectors() throws {

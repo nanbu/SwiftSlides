@@ -33,7 +33,7 @@ extension PPTXReader {
         warn(part, node, .uninterpretedFormatting, "3D sceneの直接camera/lightを読みます。継承・透視変換・描画は行いません", feature: "GEO-012")
         return try .init(cameraPreset: preset, fieldOfView: fieldOfView, zoom: zoom,
                          cameraRotation: rotation3D(drawingChild(camera, "rot"), part: part), lightRig: rig, lightDirection: direction,
-                         lightRotation: rotation3D(drawingChild(light, "rot"), part: part), source: SourceXMLNode(node))
+                         lightRotation: rotation3D(drawingChild(light, "rot"), part: part), source: source(node))
     }
     func shape3D(_ node: MarkupNode?, part: String) throws -> Shape3D? {
         guard let node else { return nil }
@@ -46,6 +46,6 @@ extension PPTXReader {
                          contourWidth: dimension3D(node, "contourW", part: part), material: node.attr("prstMaterial"),
                          topBevel: bevel(drawingChild(node, "bevelT")), bottomBevel: bevel(drawingChild(node, "bevelB")),
                          extrusionColor: color(drawingChild(node, "extrusionClr"), part: part), contourColor: color(drawingChild(node, "contourClr"), part: part),
-                         source: SourceXMLNode(node))
+                         source: source(node))
     }
 }

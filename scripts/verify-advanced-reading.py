@@ -22,7 +22,7 @@ P14 = 'http://schemas.microsoft.com/office/powerpoint/2010/main'
 
 
 def verify(path, cli):
-    snapshot = json.loads(subprocess.check_output([str(cli), 'read-json', str(path)], text=True))
+    snapshot = json.loads(subprocess.check_output([str(cli), 'details-json', str(path)], text=True))
     counts = dict(gradient=0, pattern=0, picture=0, crop=0, border=0, transition=0, timing=0, media=0, comments=0)
     with zipfile.ZipFile(path) as archive:
         main = ET.fromstring(archive.read('ppt/presentation.xml'))

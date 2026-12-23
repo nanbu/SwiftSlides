@@ -98,31 +98,32 @@ struct ODPDocument: Sendable {
         }
         initialWarnings = warnings
     }
-    func slide(at index: Int) throws -> SlideReadResult {
+    func nativeSlide(at index: Int) throws -> (slide: Slide, warnings: [SlideWarning]) {
         guard pages.indices.contains(index) else { throw SlideError.invalidModel("reader index範囲外") }
         return try decode(index,options:options).0
     }
-    private func decode(_ index: Int, options: ReadOptions) throws -> (SlideReadResult,Int,Int) {
+    func contentType(of path: String) -> String? { summary.parts.first { $0.path == path }?.contentType }
+    private func decode(_ index: Int, options: ReadOptions) throws -> ((slide: Slide, warnings: [SlideWarning]),Int,Int) {
         let node = try pageIndex.page(pages[index],limits:options.limits)
         let parser = ODPPageParser(archive:archive,styles:styles,options:options,slideID:descriptors[index].id,contentTypes:Dictionary(uniqueKeysWithValues:summary.parts.compactMap { part in part.contentType.map { (part.path,$0) } }))
         let result = try parser.read(node,descriptor:descriptors[index])
         var slide = result.slide
         let size = try styles.pageSize(master:node.odf(ODF.draw,"master-page-name"))
         if size != summary.size { slide.sizeOverride = size }
-        return (.init(slide:slide,warnings:result.warnings),parser.tableCells,parser.textBytes)
+        return ((slide,result.warnings),parser.tableCells,parser.textBytes)
     }
     func read() throws -> ReadResult {
-        var slides: [Slide] = [], warnings = initialWarnings
+        var slides: [SlideCore.Slide] = [], warnings = initialWarnings, conversion = conversion
         var remainingCells = options.limits.maxTableCells, remainingText = options.limits.maxExpandedBytes
         for index in pages.indices {
             var bounded = options; bounded.limits.maxTableCells = remainingCells; bounded.limits.maxExpandedBytes = remainingText
             let (result,cells,text) = try decode(index,options:bounded)
             remainingCells -= cells; remainingText -= text
-            slides.append(result.slide); warnings += result.warnings
+            slides.append(try conversion.slide(result.slide)); warnings += result.warnings
         }
-        var p = Presentation(size:summary.size,slides:slides,metadata:summary.metadata)
-        let storage = Preservation(data:data,archive:archive,mainPart:"content.xml",limits:options.limits,originalSize:summary.size,originalSlides:slides,originalMetadata:summary.metadata,originalTheme:p.theme,slidePaths:Dictionary(uniqueKeysWithValues:slides.map { ($0.id,"content.xml") }),notesPaths:[:],notesOmitted:!options.includesNotes)
-        p.preserve(storage,format:.odp,warnings:warnings,parts:summary.parts,themes:[])
+        var p = Presentation(size:summary.size,slides:slides,metadata:summary.metadata); p.masters = []
+        let storage = Preservation(data:data,archive:archive,mainPart:"content.xml",limits:options.limits,original:p,slidePaths:Dictionary(uniqueKeysWithValues:slides.map { ($0.id,"content.xml") }),notesPaths:[:],notesOmitted:!options.includesNotes)
+        p.preserve(storage,format:.odp,warnings:warnings,parts:summary.parts,details:.init { [options] in try ODPDocument($0,options:options) })
         return .init(presentation:p)
     }
 }
@@ -143,7 +144,7 @@ final class ODPPageParser {
     func warn(_ node: MarkupNode, _ message: String, code: SlideWarning.Code = .unsupportedContent, id: String? = nil, feature: FeatureID? = nil) {
         warnings.add(code,part:"content.xml",element:node.name,message:message,feature:feature,slideID:slideID,elementID:id)
     }
-    func read(_ node: MarkupNode, descriptor: SlideDescriptor) throws -> SlideReadResult {
+    func read(_ node: MarkupNode, descriptor: SlideDescriptor) throws -> (slide: Slide, warnings: [SlideWarning]) {
         func reserve(_ node: MarkupNode) {
             if let id = node.odf("http://www.w3.org/XML/1998/namespace","id") ?? node.odf(ODF.draw,"id") { reservedIDs.insert(id) }
             for child in node.children { reserve(child) }
@@ -166,7 +167,7 @@ final class ODPPageParser {
         slide.background = try fill(styles.direct(name:node.odf(ODF.draw,"style-name"),family:"drawing-page"))
         if !resolved.properties.isEmpty { warn(node,"ページ書式は原本とstyle索引に保持します。モデル背景は直接値のみです",code:.uninterpretedFormatting) }
         try readAdvanced(node, into: &slide)
-        return .init(slide:slide,warnings:warnings.result)
+        return (slide,warnings.result)
     }
     func element(_ node: MarkupNode) throws -> Element {
         try Task.checkCancellation(); nextID += 1
@@ -409,7 +410,7 @@ final class ODPPageParser {
 extension ODPCodec: SlideReadingCodec {
     package func openSlides(_ data: Data, options: ReadOptions) throws -> any PresentationSlideSource { try ODPDocument(data,options:options) }
 }
-extension ODPDocument: PresentationSlideSource {
+extension ODPDocument: NativeSlideSource {
     var slideDescriptors: [SlideDescriptor] { descriptors }
     func asset(at path: String) throws -> Data { try archive.read(path) }
 }

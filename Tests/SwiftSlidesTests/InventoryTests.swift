@@ -35,7 +35,7 @@ import SwiftSlides
 
     var slide = Slide()
     slide.addShape(frame: .init(x: 0, y: 0, width: 30, height: 30))
-    slide.addLine(from: (30, 30), to: (60, 60))
+    slide.addLine(from: .init(x: 30, y: 30), to: .init(x: 60, y: 60))
     let connectorData = try Presentation(slides: [slide]).write().data
     let connectorArchive = try PackageArchive(connectorData)
     var cp = try Dictionary(uniqueKeysWithValues: connectorArchive.paths.map { ($0, try connectorArchive.read($0)) })

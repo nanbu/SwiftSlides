@@ -11,7 +11,13 @@ public enum DiagnosticStage: String, Sendable, Codable { case read, write }
 public enum DiagnosticSeverity: String, Sendable, Codable { case information, warning, error }
 /// 未解釈の原本保持と意味の解決・書換えを区別する。
 public enum DiagnosticAction: String, Sendable, Codable {
-    case preserved, unresolved, omitted, rewritten, retainedUnreferenced, unverified
+    case preserved, unresolved, omitted, retainedUnreferenced, unverified
+    /// 意味を変えずに書き直した。損失に数えない。
+    case rewritten
+    /// 出力に含まれない。
+    case dropped
+    /// 近い表現に置き換えた。
+    case substituted
 }
 
 /// 判明した位置だけを記録する。sourceElementはXML名等でありモデルIDではない。
@@ -53,6 +59,8 @@ extension SlideWarning {
         case .notesOmitted: action = .omitted
         case .rewrittenContent: action = .rewritten
         case .orphanedParts: action = .retainedUnreferenced
+        case .droppedContent: action = .dropped
+        case .substitutedContent: action = .substituted
         }
         return .init(code: .init(rawValue: code.rawValue), feature: feature, stage: stage, action: action,
                      location: .init(part: part, sourceElement: element, slideID: slideID, elementID: elementID),

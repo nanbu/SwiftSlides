@@ -45,7 +45,7 @@ public enum ColorResolver {
         func evaluate(_ input: Color, seen: Set<String>, depth: Int) -> ResolvedColor? {
             guard depth < 32 else { return fail("色参照が深すぎます") }
             let value: ColorValue
-            switch input { case .rgb(let s): value = .init(base: .sRGB(s)); case .theme(let s): value = .init(base: .scheme(s)); case .value(let v): value = v }
+            switch input { case .rgb(let s): value = .init(base: .sRGB(s)); case .theme(let s): value = .init(base: .scheme(s.rawValue)); case .value(let v): value = v }
             var output: ResolvedColor?
             switch value.base {
             case .sRGB(let s): output = hex(s)
@@ -109,44 +109,4 @@ public struct CustomGeometry: Sendable, Equatable, Codable {
     public var adjustments: [GeometryGuide]
     public var rawXML: String
     public init(paths: [GeometryPath] = [], guides: [GeometryGuide] = [], adjustments: [GeometryGuide] = [], rawXML: String = "") { self.paths = paths; self.guides = guides; self.adjustments = adjustments; self.rawXML = rawXML }
-}
-public struct StyleReference: Sendable, Equatable, Codable {
-    public var index: Int?
-    public var color: Color?
-    public init(index: Int? = nil, color: Color? = nil) { self.index = index; self.color = color }
-}
-/// 外側の影の直接値。nilは属性未指定。長さはpt、角度は度、scaleは倍率。
-public struct OuterShadow: Sendable, Equatable, Codable {
-    private enum CodingKeys: String, CodingKey {
-        case blurRadius
-        case distance
-        case direction
-        case scaleX
-        case scaleY
-        case skewX
-        case skewY
-        case alignment
-        case rotatesWithShape = "rotateWithShape"
-        case color
-    }
-
-    public var blurRadius: Double?
-    public var distance: Double?
-    public var direction: Double?
-    public var scaleX: Double?
-    public var scaleY: Double?
-    public var skewX: Double?
-    public var skewY: Double?
-    public var alignment: String?
-    public var rotatesWithShape: Bool?
-    public var color: Color?
-    public init(blurRadius: Double? = nil, distance: Double? = nil, direction: Double? = nil, scaleX: Double? = nil, scaleY: Double? = nil, skewX: Double? = nil, skewY: Double? = nil, alignment: String? = nil, rotatesWithShape: Bool? = nil, color: Color? = nil) {
-        self.blurRadius = blurRadius; self.distance = distance; self.direction = direction; self.scaleX = scaleX; self.scaleY = scaleY; self.skewX = skewX; self.skewY = skewY; self.alignment = alignment; self.rotatesWithShape = rotatesWithShape; self.color = color
-    }
-}
-public enum VisualEffect: Sendable, Equatable, Codable { case outerShadow(OuterShadow), drawing(DrawingEffect), unsupported(name: String, xml: String) }
-public struct ElementEffects: Sendable, Equatable, Codable {
-    public var direct: [VisualEffect]?
-    public var reference: StyleReference?
-    public init(direct: [VisualEffect]? = nil, reference: StyleReference? = nil) { self.direct = direct; self.reference = reference }
 }

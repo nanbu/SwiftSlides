@@ -8,8 +8,8 @@ private let odpDraw = "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
 private let odpSVG = "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
 private let odpMath = "http://www.w3.org/1998/Math/MathML"
 
-private func semanticElement(_ p: Presentation, _ id: String) throws -> Element {
-    try #require(p.slides[0].elements.first { $0.id == id })
+private func semanticElement(_ p: Presentation, _ id: String) throws -> NativeDetails.Element {
+    try #require(p.native.slides[0].elements.first { $0.id == id })
 }
 private func semanticMutation(_ part: String = "content.xml", _ edit: (MarkupNode) throws -> Void) throws -> Data {
     try changedFixture(semanticFixture) { parts in
@@ -34,7 +34,7 @@ private func semanticMutation(_ part: String = "content.xml", _ edit: (MarkupNod
     #expect(geometry.handles.first?.attributes[odpDraw + "|handle-position"] == "$0 ?edge")
     #expect(geometry.source.attributes[odpDraw + "|extrusion"] == "true")
     #expect(geometry.source.descendants(named: "future", namespace: "urn:fictional:future").first?.attributes["flag"] == "geometry")
-    #expect(try JSONDecoder().decode(Element.self, from: JSONEncoder().encode(element)) == element)
+    #expect(try JSONDecoder().decode(NativeDetails.Element.self, from: JSONEncoder().encode(element)) == element)
 }
 
 @Test func odpEnhancedGeometryUnknownEmptyAndOmittedAreDistinct() throws {
@@ -98,7 +98,7 @@ private func semanticMutation(_ part: String = "content.xml", _ edit: (MarkupNod
     #expect(try semanticElement(p, "formula-group").children[0].equation?.lexicalText == "b4")
     #expect(try semanticElement(p, "external-math").equation == nil)
     #expect(p.readDiagnostics.contains { $0.feature == "OBJ-005" && $0.location.part == "Formula/content.xml" && $0.message.contains("未解釈") })
-    #expect(try JSONDecoder().decode(Equation.self, from: JSONEncoder().encode(equation)) == equation)
+    #expect(try JSONDecoder().decode(NativeDetails.Equation.self, from: JSONEncoder().encode(equation)) == equation)
 }
 
 @Test func odpMathMLRejectsMalformedArgumentsAndMissingObjects() throws {
@@ -132,14 +132,14 @@ private func semanticMutation(_ part: String = "content.xml", _ edit: (MarkupNod
     }
     // package XMLを再利用しても、数式tokenはページごとの展開予算に含める。
     let first = try SlideReader(data: repeated, format: .odp)
-    #expect(try first.slide(id: "semantic-second").slide.elements.contains { $0.equation != nil })
+    #expect(try first.nativeDetails(ofSlide: "semantic-second")?.elements.contains { $0.equation != nil } == true)
     let large = try changedFixture(semanticFixture) { package in
         package = try parts(repeated)
         package["Formula/content.xml"] = Data(("<math xmlns='http://www.w3.org/1998/Math/MathML'><mi>" + String(repeating: "a", count: 20_000) + "</mi></math>").utf8)
     }
     var limits = PackageLimits(); limits.maxExpandedBytes = try PackageArchive(large, limits: .init()).entries.values.reduce(0) { $0 + $1.expandedSize }
     let bounded = try SlideReader(data: large, format: .odp, options: .init(limits: limits))
-    #expect(try bounded.slide(id: "semantic-page").slide.elements.first { $0.id == "package-math" }?.equation?.lexicalText.count == 20_000)
+    #expect(try bounded.nativeDetails(ofSlide: "semantic-page")?.elements.first { $0.id == "package-math" }?.equation?.lexicalText.count == 20_000)
     #expect(throws: SlideError.limitExceeded("ODP数式表示文字の展開予算")) { try Presentation(data: large, options: .init(limits: limits)) }
     let manyOperands = try semanticMutation { root in
         try #require(root.descendants("enhanced-geometry", ns: odpDraw).first).attributes[odpDraw + "|enhanced-path"] = "M " + Array(repeating: "0", count: 202).joined(separator: " ")
@@ -150,12 +150,8 @@ private func semanticMutation(_ part: String = "content.xml", _ edit: (MarkupNod
         try #require(root.descendants("enhanced-geometry", ns: odpDraw).first).attributes[odpDraw + "|modifiers"] = Array(repeating: "0", count: 201).joined(separator: " ")
     }
     #expect(throws: SlideError.limitExceeded("ODP modifier予算")) { try Presentation(data: manyModifiers, options: .init(limits: limits)) }
-    var newElement = Element(frame: .init(x: 0, y: 0, width: 10, height: 10))
-    newElement.enhancedGeometry = try semanticElement(p, "enhanced").enhancedGeometry
-    #expect(throws: SlideError.self) { try Presentation(slides: [Slide(elements: [newElement])]).write().data }
-    newElement.enhancedGeometry = nil; newElement.equation = try semanticElement(p, "package-math").equation
-    #expect(throws: SlideError.self) { try Presentation(slides: [Slide(elements: [newElement])]).write().data }
+    // 読み取った数式は文字のrunに入る。新しい文書への保存は拒否する。
+    let equation = try #require(p.slides[0].elements.first { $0.id == "text-math" }?.text)
+    #expect(throws: SlideError.self) { try Presentation(slides: [Slide(elements: [.init(content: .shape(.init(text: equation)), frame: .init(x: 0, y: 0, width: 10, height: 10))])]).write().data }
     #expect(throws: SlideError.self) { try p.write(as: .odp).data }
-    var existing = try Presentation(data: fixture()); existing.slides[0].elements[0].equation = newElement.equation
-    #expect(throws: SlideError.self) { try existing.write(options: .init(strict: false)).data }
 }

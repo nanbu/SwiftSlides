@@ -2,11 +2,60 @@
 
 この仕様はAPIと対応境界の正典。初期開発版、API互換性は未保証。
 
+## 0.2.0の契約: 編集できるモデルと損失の規則（2026-12-22）
+
+[作成・編集APIの設計](authoring-api.md)の段階1。型の宣言は同書の2〜18節を正典とし、ここには0.2.0で実際に動く範囲と、保存の規則を記す。以下の節と食い違う点は本節を優先する。0.1.0の別名は残さず、0.1.0のJSONは読まない。
+
+### モデルと元形式の値
+
+- `Element`は共通の属性と`content`に分ける。種類に合わない組合せは作れない。`text`・`image`・`table`などは読み取り専用の取り出し口で、変更は`editText` / `editImage` / `editTable` / `editChart` / `editDiagram` / `editMedia`で行う。種類が違えば`contentMismatch(expected:actual:)`をthrowし、値を変えない。文字のない図形への`editText`は空の`TextBody`から始める。
+- モデルの値に原本XMLを入れない。要素の原本は`Presentation.sourceXML(ofElement:onSlide:)`、パーツ全体は`readSourceXML(at:)`で読む。
+- 元形式だけにある詳細な値は`NativeDetails`にまとめる。`nativeDetails(ofElement:onSlide:)`と`nativeDetails(ofSlide:)`は、呼ばれたときに原本のそのスライドだけを読み直し、`NativeDetails.Element` / `NativeDetails.Slide`を返す。新しい要素・スライドと、原本のない文書ではnil。レイアウトは`nativeDetails(ofLayout:)`、マスターは`nativeDetails(ofMaster:)`、文書単位の既定文字とテーマ（theme overrideを含む）は`nativeDetails()`で読む。0.1.0で読めた値は減らさない。モデルの変更後も原本の値を返す。`SlideReader`にも同じスライド単位の入口を置く。
+- 開いた文書の通常の読み取りでは、原本XMLの写しと詳細値を作って捨てることをしない。
+- `ShapeGeometry.inherited`は、元のファイルに形の指定がなく、レイアウトから継承することを表す。`ShapePath.hasUnmodeledContent`は、式・複数パスなど`ShapePath`で表せない内容が原本にあることを表す。
+- `ShapeGeometry`の調整値はDrawingMLの値そのもの（`50000`が0.5）。`roundedRectangle(cornerRadius:)`は割合を受けて換算する。
+- 線の端点が`.point`の接続線は、`frame`と反転が端点を決める。どちらを変えても、もう一方が同じ値になる。
+- `Fill.none`、`Stroke.none`、`Effects.none`、`Underline.none`は明示的な「なし」、`nil`は継承。`noFill`の線は幅を持っていても`Stroke.none`として読む。線に塗りの指定がなければ`tx1`として読む（0.1.0と同じ）。
+- 行内の改行は`"\n"`だけのrunとして読む。保存では`"\n"`を含むrunを分ける。
+- マスターとレイアウトは開くときにすべて読み、`Presentation.masters`に置く。PPTXの`SlideMaster.id`・`SlideLayout.id`・`Slide.layoutID`はパーツのパス。`theme`は先頭のマスターのテーマへの入口で、マスターがなければ既定のテーマを返す。ODP・Keynote・旧形式の`masters`は空とする。新しい文書は白紙レイアウトを一つ持つ。標準の6レイアウトは段階4で加える。
+- 数式runの`expression`は、構造への変換を提供するまでnilとする。字句文字列と元のXMLは使える。時間構造は再生順の`.unmodeled`項目として、対象・開始条件とともに返す。3Dモデルは段階6まで`opaque`として返す。いずれも元の構造は`NativeDetails`にある。
+
+- 画像の参照がない画像塗りは、モデルでは`nil`として読む。チャートの点別書式・近似曲線・誤差範囲・文字書式は段階3まで空とする。どちらも元の値は`NativeDetails`にある。
+- 詳細値を読み直すときも、`ReadOptions.workbookProvider`が指定されていれば呼ぶ。
+- 壊れたマスター・レイアウトを持つ文書は、開く時点で拒否する（0.1.0は開けた）。
+
+### 0.2.0で保存できるもの
+
+- 0.1.0で保存できたもの: 要素の追加・削除・並べ替え、位置・回転・反転、名前、プリセット図形、単色の塗りと線、文字、画像の差し替え、表、背景、ノート、スライドの追加・削除・並べ替え・複製・取り込み、寸法、開始番号、メタデータ。
+- 加わるもの: 要素の表示/非表示と全種類の代替文、プリセットの調整値、色変換を持つ色、線の端と角、文字の全属性（取り消し線・大文字化・文字間隔・上下移動・蛍光ペン・下線の種類・単色の輪郭）、タブ位置、自動調整・文字の向き・段組み、セルの各辺の単色罫線・縦位置・文字の向き、数式や結合セルを含む文字領域・表の、数式・結合に触れない編集。
+- まだ保存できないもの: グラデーション・模様・画像の塗り、効果、立体、要素リンク、装飾指定、画像の切り抜き・形・補正、自由曲線、接続先の変更、結合の変更、チャート・図解・動画・3D・数式の作成と変更、画面切り替え・アニメーション・コメントの変更、テーマ・マスター・レイアウトの変更、プレースホルダーの作成。型は宣言済みで、使った保存は`unsafeEdit`になる。元からある値は、変えなければ残る。`isAuthorable`は、作成できるようになるまでfalseを返す。
+- グラデーション・模様・画像の塗りを、単色・なし・継承へ置き換えて保存できる。逆は`unsafeEdit`。`Fill.group`は要素の塗りで使え、線と背景では`invalidModel`になる。
+- 新しい要素の塗り・線が`nil`のときは、XMLに何も書かない。SVGと外部画像の新規保存は`unsafeEdit`。
+- 関連（relationship）のファイルは、内容が変わらなければ元のbytesを残す。
+- `WriteOptions.commentStyle`は宣言だけを行う。コメントを保存できるようになるまで結果に影響しない。
+- 追加だけで済むメソッドは、その機能を保存できる段階で加える: `addConnector`、`addChart`、`addMedia`、`addModel3D`、`addEquation`、`addShapeDiagram`、`removeElement`、`addAnimation`、`addComment` / `editComment`、`addSlide(layout:)`、`setText(_:in:)`、`setContent`、`layout(_:)`、`editLayout`、`changeLayout`、`addPlaceholder`、行列の挿入・削除、`Chart.embedData`、`Equation(latex:)`、`macroProject`、`removeSignatures`、`signatureStatus`、`convert`。
+
+### 文字の保存
+
+段落とrunを元の並びと照合する。一致した段落とrunは元のXMLのまま残す。変わったrunは元のrunを写し、文字と、値が変わった属性だけを書き換える。runを分けたときは、分かれた先のどれも元の未対応属性を引き継ぐ。書式が同じ新しいrunは、同じ段落にある元のrunの`rPr`を引き継ぐ。段落の`pPr`、終端の`endParaRPr`、領域の`bodyPr`も、変わった属性だけを書き換え、`lstStyle`は残す。run以外の未対応の子要素は、直前のrunの後ろに残す。元の数式は、そのまま残すか取り除くことだけができる。
+
+新しいフィールドのIDは、パーツのパスと連番から決める。乱数は使わない。
+
+### 損失の規則
+
+`WriteOptions.strict`を`losses`に置き換える。既定は`.reject`。
+
+- 損失は`dropped`（出力に含まれない）と`substituted`（近い表現に置き換えた）だけ。`rewritten`（意味を変えない書き直し）と`retainedUnreferenced`は損失に数えない。
+- `.reject`は、損失を最後まで集めてから`lossyWrite([SlideDiagnostic])`をthrowする。`.report`は保存し、警告で返す。`.allow`は指定した機能IDの損失だけを認める。機能IDのない損失は`.allow`では認めない。
+- 呼出側がモデル上で消した・置き換えた内容は損失に数えない。モデルに現れない内容が一緒に消えるときだけ損失とする。0.2.0で損失になるのは、未対応の行内要素を含む段落・文字領域の削除、行数・列数を変えた表の未対応内容、差し替えた画像の未対応の加工情報。
+- 参照の破損、不正なモデル、未解釈の内容の変更、上の「まだ保存できないもの」は、`losses`にかかわらず`unsafeEdit`または`invalidModel`で拒否する。
+- `planWrite`は、損失による拒否を全件の診断を持つ保存不可の計画として返す。
+
 ## API全体レビューによる統一（2026-10-08）
 
 SwiftSheetsの1.0前の整理（B.46–B.68、B.89–B.94）に合わせ、文書操作は`CodecSet`とumbrellaの同じ動詞・ラベルを使う。メモリ保存の正規入口は`Presentation.write(as:options:)`、計画済み保存は`write(using:options:)`とする。公開前の0.1.0で`data` / `encoded` / `save`の別名を削除し、警告を受け取れる`write`へ一本化する。`WriteResult.data`と`warnings`は不変とする。`inspect`は全入口・公開codecで`InspectOptions(limits:)`を受ける。エラーの引数ラベルは`noCodec(for:)`と`unsupportedEncryption(detail:)`へ揃える。URLのread / inspect / slideReaderとpassword付き入口にも`format:`を提供する。省略時は内容判定、明示時は選択codecの内容検査とし、拡張子から推測しない。
 
-具体的な組込codecはpackage限定とし、公開する選択は`Codec.pptx`等へ一本化する。第三者用protocolは維持する。ODP書式索引は`ODPStyleIndex(data:limits:)` / `init(contentsOf:limits:)`から取得する。Boolの動詞は`includesNotes` / `showsMasterShapes` / `rotatesWithShape` / `advancesOnClick`とし、折返しは`wrapsText`、反転は`isFlippedHorizontally` / `isFlippedVertically`とする。モデルJSONの既存キーはCodingKeysで維持し、ファイル形式の属性名は変えない。
+具体的な組込codecはpackage限定とし、公開する選択は`Codec.pptx`等へ一本化する。第三者用protocolは維持する。ODP書式索引は`ODPStyleIndex(data:limits:)` / `init(contentsOf:limits:)`から取得する。Boolの動詞は`includesNotes` / `showsMasterShapes` / `rotatesWithShape` / `advancesOnClick`とし、折返しは`wrapsText`、反転は`isFlippedHorizontally` / `isFlippedVertically`とする。モデルJSONのキーはプロパティ名と同じにし、ファイル形式の属性名は変えない。
 
 `ReadOptions`の全設定はinitializerで渡せる。`ReaderCacheBudget`はumbrellaとCodecSetの同期・非同期file readerでも利用可能にする。予算は保持Dataの合計であり、辞書・索引・返却モデル・解析中の一時領域やRSS全体の上限ではない。ゼロ予算では空Dataもキャッシュせず、空エントリだけで無制限に増やさない。キャッシュヒットとLRU更新は件数に比例する配列走査を行わず、挿入時の追出しだけを追出し件数に比例させる。
 
@@ -36,7 +85,7 @@ file-backed readerは入力fileの開いたdescriptorから範囲を読み、ZIP
 ## 構成と共通モデル
 
 Swift 6.4以上、Swift 6言語モード。2026-10-03時点の最新安定版6.4を最低ツールチェーンとCIに固定する。macOS 14 / iOS 17以上、Foundation/FoundationXMLとシステムzlib。外部Swift依存なし。
-SlideCore: Sendableの値型Presentation/Slide/Element/TextBody/Paragraph/TextRun/Table/Image/Geometry、コーデック契約、ZIP/XML。
+SlideCore: Sendableの値型Presentation/Slide/Element/TextBody/Paragraph/TextRun/Table/Image/Geometry、元形式の値`NativeDetails`とモデルへの変換、コーデック契約、ZIP/XML。
 SlidePPTX: ECMA-376 / ISO 29500 PresentationML。SwiftSlides:再公開と便利な入口。
 寸法はポイント(1 pt = 12,700 EMU)、角度は度。配列はファイル順・描画順。
 共通モデルは形式固有のXML名を公開APIの主語にしない。テーマ色・未解決のスタイルは参照として保持し、解決済み外観と混同しない。
@@ -58,7 +107,7 @@ ODPはSlideODP、KeynoteはSlideKeynoteの読取専用codec。暗号文書は独
 
 詳細能力の正典は`docs/capabilities.json`。`python3 scripts/build-capabilities.py`でPPTX/ODPの宣言を生成し、`--check`で機能ID・重複・fixtureのSHA-256・対応テスト・操作/プロファイル別の証拠・生成結果を検査する。`CapabilityEvidence`は架空fixtureと回帰テストの定義・検証範囲を示す。テスト実行結果や実アプリ互換性の証明ではない。fixtureの加工条件はscopeに記す。掲載した限定範囲以外は未検証のままとする。
 
-`ReadResult.diagnostics`、`WriteResult.diagnostics`、`Presentation.readDiagnostics`は既存warningsの構造化投影。拡張可能な`DiagnosticCode`、read/write段階、severity、action、FeatureID（判明時のみ）、part/sourceElement/slideID/elementIDの位置、件数・説明を返す。sourceElementは従来のwarning.elementであり、XMLのlocal name等とモデルIDを同一視しない。未知の機能・位置を文言やlocal nameから推測しない。collectorは機能と位置が同じ診断だけ集約する。既存のwarnings、count、strict保存・危険編集の拒否規則は維持する。構造化診断が空でも完全互換を意味しない。参照inventoryとSavePlanは下記の契約を持つ。
+`ReadResult.diagnostics`、`WriteResult.diagnostics`、`Presentation.readDiagnostics`は既存warningsの構造化投影。拡張可能な`DiagnosticCode`、read/write段階、severity、action、FeatureID（判明時のみ）、part/sourceElement/slideID/elementIDの位置、件数・説明を返す。sourceElementは従来のwarning.elementであり、XMLのlocal name等とモデルIDを同一視しない。未知の機能・位置を文言やlocal nameから推測しない。collectorは機能と位置が同じ診断だけ集約する。既存のwarnings、count、危険編集の拒否規則は維持する。構造化診断が空でも完全互換を意味しない。参照inventoryとSavePlanは下記の契約を持つ。
 
 `Presentation.preservationSummary`はsourceFormat、原本有無・bytes、保持パーツ数、現在モデル内のopaque要素数、読取時警告の集計を返す。パーツを展開せず、グループ内opaqueも数える。未知パーツの完全列挙、依存inventory、署名検証、マクロ解釈、変換可能性は含まない。原本のない新規文書では原本bytes/partsは0。ReadResultからも同じ概要を取得できる。
 
@@ -70,23 +119,23 @@ ODPはSlideODP、KeynoteはSlideKeynoteの読取専用codec。暗号文書は独
 
 ### ODPのMathMLと高度図形（追加実装）
 
-`Element.equation`と`TextRun.equation`はODPの埋込/inline MathMLも返す。`Equation.Dialect.mathML`を追加し、token、分数、根号、上下添字、上下限、行列、semanticsの構造を元の子順で保持する。MathMLの引数は元要素の位置で区別し、OMMLの引数wrapperを捏造しない。`lexicalText`は数式tokenのみを連結し、annotation/annotation-xmlは含めない。直接math:math、および内部objectのcontent.xmlにあるMathMLルートを対象とし、同じframeのpreview画像は原本構造に残す。Content MathMLのapply/bind/演算子/変数/数値成分を型付きで返す。未知ノードはnativeと診断に残す。外部objectは取得しない。既知の引数数の不整合、欠損内部参照、XML/展開予算違反は拒否する。計算・線形式化・描画・保存を追加しない。
+`NativeDetails.Element.equation`と`NativeDetails.TextRun.equation`はODPの埋込/inline MathMLも返す。`NativeDetails.Equation.Dialect.mathML`を使い、token、分数、根号、上下添字、上下限、行列、semanticsの構造を元の子順で保持する。MathMLの引数は元要素の位置で区別し、OMMLの引数wrapperを捏造しない。`lexicalText`は数式tokenのみを連結し、annotation/annotation-xmlは含めない。直接math:math、および内部objectのcontent.xmlにあるMathMLルートを対象とし、同じframeのpreview画像は原本構造に残す。Content MathMLのapply/bind/演算子/変数/数値成分を型付きで返す。未知ノードはnativeと診断に残す。外部objectは取得しない。既知の引数数の不整合、欠損内部参照、XML/展開予算違反は拒否する。計算・線形式化・描画・保存を追加しない。
 
-`Element.enhancedGeometry`はODP custom-shapeの直接type、viewBox、modifier、guide式、鏡像指定、text area、handle原本を返す。`EnhancedPathCommand`はODFの命令を型で区別し、`GeometryOperand`は数値・modifier index・guide名を区別する。命令と引数は原本順、座標はviewBox内の値で、ptへ早期換算しない。guide式は明示的なGeometryEvaluatorで評価する。省略pathはnil、明示空pathは空配列。未知命令/字句はpath全体を未解決（nil）とし原本と診断を返す。既知命令の引数数、不正な非有限数・負viewBox寸法、modifier/guide欠損・重複guideは拒否する。transformは順序付き行列へ投影する。独自draw:engineは原本と識別子を保持し、明示providerを使用できる。3D/extrusionはSpatialGeometryにも投影する。text-pathの配置指示はTextPathPropertiesへ投影し、glyph配置・文字計測は行わない。
+`NativeDetails.Element.enhancedGeometry`はODP custom-shapeの直接type、viewBox、modifier、guide式、鏡像指定、text area、handle原本を返す。`EnhancedPathCommand`はODFの命令を型で区別し、`GeometryOperand`は数値・modifier index・guide名を区別する。命令と引数は原本順、座標はviewBox内の値で、ptへ早期換算しない。guide式は明示的なGeometryEvaluatorで評価する。省略pathはnil、明示空pathは空配列。未知命令/字句はpath全体を未解決（nil）とし原本と診断を返す。既知命令の引数数、不正な非有限数・負viewBox寸法、modifier/guide欠損・重複guideは拒否する。transformは順序付き行列へ投影する。独自draw:engineは原本と識別子を保持し、明示providerを使用できる。3D/extrusionはSpatialGeometryにも投影する。text-pathの配置指示はTextPathPropertiesへ投影し、glyph配置・文字計測は行わない。
 
 このsubsetの根拠は[ODF 1.3 Part 3](https://docs.oasis-open.org/office/OpenDocument/v1.3/OpenDocument-v1.3-part3-schema.html)の10.4.6/10.6.2/19.145と[W3C MathML 3](https://www.w3.org/TR/MathML3/)で、ODF 1.3の合成fixtureで検査する。ODF 1.2/1.4のschemaとLibreOfficeで確認した限定範囲は検証記録を参照する。PPTXへのモデル持込・投影変更で追加値を黙って捨てず拒否する。ODP保存は読取専用のまま。
 
 ### 残対応の読取契約（2026-10-08、追加実装）
 
-PPTXの数式は`TextRun.equation`で段落内の順序を保って返す。OMMLの分数、根号、上下添字、総和、行列、関数等を`EquationNode`の型と引数ノードへ投影し、未知ノード・書式・原本の名前空間は`Equation.source`に保持する。`TextRun.text`は数式のtextノードを文書順に連結した字句文字列であり、演算子を補った線形式や計算結果ではない。`a14:m`とOMMLの直接数式、対応名前空間だけを要求するAlternateContentのChoiceを対象とし、Fallbackと未知Choiceは同じ原本構造に保持する。未知Choiceを数式として選ばない。数式を含む文字領域の再構成・数式の新規保存を拒否する（除去してから保存する操作も含む）。無関係な位置変更・未変更保存は原本を保持する。表セル・notes・layout/masterでも同じ読取を適用する。未対応ノードは診断し、計算・LaTeX変換・描画を提供しない。
+PPTXの数式は`TextRun.Content.equation`で段落内の順序を保って返し、構造は`NativeDetails.TextRun.equation`にある。OMMLの分数、根号、上下添字、総和、行列、関数等を`EquationNode`の型と引数ノードへ投影し、未知ノード・書式・原本の名前空間は`Equation.source`に保持する。`lexicalText`は数式のtextノードを文書順に連結した字句文字列であり、演算子を補った線形式や計算結果ではない。`a14:m`とOMMLの直接数式、対応名前空間だけを要求するAlternateContentのChoiceを対象とし、Fallbackと未知Choiceは同じ原本構造に保持する。未知Choiceを数式として選ばない。数式の新規保存と変更を拒否する。数式を残した周囲の編集、数式runの削除、位置変更、未変更保存はできる。表セル・notes・layout/masterでも同じ読取を適用する。未対応ノードは診断し、計算・LaTeX変換・描画を提供しない。
 
-PPTXの`Element.scene3D`は直接指定のcamera preset/FOV/zoomとcamera/lightの回転、light rig/directionを、`Element.shape3D`は深さ・押出し・輪郭幅・材質・上下bevel・色を返す。寸法はpt、角度は度、zoomは100%=1。省略値はnilとし、既定値や実効継承を補わない。backdropと未知属性は各`source`に保持する。数値・必須camera/light要素の破損を拒否し、投影の変更・新規生成を拒否する。model3D資源参照と文字3Dは追加読取契約を参照。chartの3D、透視変換、描画はこのsubsetに含めない。Transitionalと名前空間置換Strictの合成fixtureで検査し、実アプリ互換性は別途unverifiedとする。
+PPTXの`NativeDetails.Element.scene3D`は直接指定のcamera preset/FOV/zoomとcamera/lightの回転、light rig/directionを、`NativeDetails.Element.shape3D`は深さ・押出し・輪郭幅・材質・上下bevel・色を返す。寸法はpt、角度は度、zoomは100%=1。省略値はnilとし、既定値や実効継承を補わない。backdropと未知属性は各`source`に保持する。数値・必須camera/light要素の破損を拒否し、投影の変更・新規生成を拒否する。model3D資源参照と文字3Dは追加読取契約を参照。chartの3D、透視変換、描画はこのsubsetに含めない。Transitionalと名前空間置換Strictの合成fixtureで検査し、実アプリ互換性は別途unverifiedとする。
 
 構造の参照元はMicrosoft公開[DrawingML Math](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/853b19c7-68a9-4f9a-a2ae-5e6cb0d02e62)、[Scene3D](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.drawing.scene3dtype)、[Shape3D](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.drawing.shape3dtype)。型識別と直接値の投影に限定する。
 
 全機能の意味解釈と、全内容への原本アクセスを区別する。`Presentation.readSourceXML(at:)`は任意の保持XMLを、名前空間・属性・混在文字列・子要素の順序を保持した不変`SourceXMLNode`として返す。qualifiedNameとattributeNamesで元のQNameを保持し、namespaceBindingsにはその要素で有効な接頭辞→URI（既定名前空間は空文字列、xmlは標準URI）を含む。QNameを持つ属性値やMC Requiresの接頭辞はこの束縛から解決でき、子要素による接頭辞の再定義も区別する。型付きモデルにまだない拡張、数式、3D、ink、view/settings、table style、notes/handoutもこの入口から取得できる。意味の未解釈を能力台帳のsupportedへ変更する根拠にはしない。XML深さ・ノード数・partサイズ・キャンセル・CRC検査は通常の読取と共通。
 
-新コメントは作者・rich text・reply・status・作成時刻・task属性・anchor構造を読み、従来コメントとは別の`CommentThread`を返す。位置は新コメントのEMUをptへ換算する。未知anchor/task拡張は名前空間つき木と原本XMLを保持する。チャートはscatter/bubbleのx/y/size、多段カテゴリ、全既存ChartML群の系列・軸・書式構造を取得する。描画・式再計算は行わない。
+新コメントは作者・rich text・reply・status・作成時刻・task属性・anchor構造を読み、従来コメントとは別の`NativeDetails.CommentThread`を返す。両形式とも`Slide.comments`へ変換する。位置は新コメントのEMUをptへ換算する。未知anchor/task拡張は名前空間つき木と原本XMLを保持する。チャートはscatter/bubbleのx/y/size、多段カテゴリ、全既存ChartML群の系列・軸・書式構造を取得する。描画・式再計算は行わない。
 
 PPTXの継承読取は明示的な`resolveElement(slideID:elementID:)`で行い、layout/masterのplaceholder照合、位置・塗り・段落/文字既定を解決し、属性ごとの出典と未解決診断を返す。直接モデルや原本を変更しない。フォント計測・SmartArt配置・固有効果の評価は範囲外。あいまいなplaceholderを選ばず診断する。
 
@@ -100,24 +149,24 @@ KeynoteはSnappy/IWA/Protobufの上限つき不変索引とobject/data参照を�
 
 追加の読取契約（2026-10-08）:
 
-- `Fill.gradient` / `.pattern` / `.picture`はstop順・位置、線形角度、path、前景/背景色、内部/外部画像参照、crop・tile/stretchと原本XMLを保持する。stop listや画像参照の省略は継承で補わず、空stop/nil imageと診断で明示する。画像参照は所在partを基準に解決し、外部取得はしない。`Image.crop`は上下左右の倍率（100%=1、負値も保持）。追加の塗りとcropの生成・変更保存は拒否し、未変更値と無関係な編集は原本を保持する。
-- `TableCell.borders`は上下左右と対角線の直接罫線を区別し、明示noFillを保持する。`TableCell.value`はODPのvalue-typeと字句値・通貨、`formula`は名前空間接頭辞を含む原本式を保持する。数値や日時を表示文字から推測せず、再計算しない。追加属性は読取専用で、PPTX生成・変更保存で黙って落とさない。PPTX表にも`maxTableCells`を文書全体と選択スライド単位で適用する。
-- `Slide.transition`は効果名/名前空間、speed、クリック進行、進行時刻(ms)、拡張duration(ms)とXMLを保持する。`Slide.timing`は名前空間つきノード木・全属性・対象shape ID・XMLを読む。indefinite等の時間値を0に置換せず字句値として扱い、再生・トリガー評価は提供しない。
-- `Element.media`はaudio/videoとOffice拡張mediaの内部/外部参照・content typeを返す。`Slide.comments`は従来コメントの作者ID/名前/イニシャル、原本日時、位置(pt)、本文、原本XMLを返す。新形式コメントや未解釈拡張は`NativeFeatureDescriptor`に原本XML・所在part・名前空間・参照を残し、意味を解釈できたと表示しない。投影変更・新規保存は拒否する。
+- `NativeDetails.Fill.gradient` / `.pattern` / `.picture`はstop順・位置、線形角度、path、前景/背景色、内部/外部画像参照、crop・tile/stretchと原本XMLを保持する。stop listや画像参照の省略は継承で補わず、空stop/nil imageと診断で明示する。画像参照は所在partを基準に解決し、外部取得はしない。`NativeDetails.Image.crop`は上下左右の倍率（100%=1、負値も保持）で、省略された辺を区別する。`Image.crop`では省略を0とする。追加の塗りとcropの生成・変更保存は拒否し、未変更値と無関係な編集は原本を保持する。
+- `NativeDetails.TableCell.borders`は上下左右と対角線の直接罫線を区別し、明示noFillを保持する。`TableCell.value`はODPのvalue-typeと字句値・通貨、`formula`は名前空間接頭辞を含む原本式を保持する。数値や日時を表示文字から推測せず、再計算しない。値と式は読取専用で、PPTX生成・変更保存で黙って落とさない。PPTX表にも`maxTableCells`を文書全体と選択スライド単位で適用する。
+- `NativeDetails.Slide.transition`は効果名/名前空間、speed、クリック進行、進行時刻(ms)、拡張duration(ms)とXMLを保持する。`NativeDetails.Slide.timing`は名前空間つきノード木・全属性・対象shape ID・XMLを読む。indefinite等の時間値を0に置換せず字句値として扱い、再生・トリガー評価は提供しない。
+- `NativeDetails.Element.media`はaudio/videoとOffice拡張mediaの内部/外部参照・content typeを返す。`NativeDetails.Slide.comments`は従来コメントの作者ID/名前/イニシャル、原本日時、位置(pt)、本文、原本XMLを返す。新形式コメントや未解釈拡張は`NativeFeatureDescriptor`に原本XML・所在part・名前空間・参照を残し、意味を解釈できたと表示しない。投影変更・新規保存は拒否する。
 
 根拠: [Microsoft Transition](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.presentation.transition)、[Microsoft Video](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.presentation.video)、[MS-PPTX新コメントpart](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-pptx/b85a9293-bdca-4c6b-a554-8f3918db9791)、[OASIS ODF 1.3 Part 3](https://docs.oasis-open.org/office/OpenDocument/v1.3/OpenDocument-v1.3-part3-schema.html)。実アプリ検証結果は`verification.md`に操作別で記録する。この直接投影契約とは別にSlideKeynoteの読取codecを提供する。全機能の意味解釈は保証しない。
 
 描画用の情報取得をライブラリの責務とし、OS固有の描画・文字計測・ぼかし、Excel数式評価、SmartArt自動配置は提供しない。以下は原本の直接値であり、実効外観・完全互換を保証しない。
 
-- `TextSpacing.points` / `.percentage`はポイントと倍率（100%=1）を区別する。`ParagraphStyle`の`lineSpacingValue` / `spaceBeforeValue` / `spaceAfterValue`が旧Double属性より優先する。旧属性は表現できる単位のときだけ読取で設定する。nilと0を区別し、`overlaying(_:)`で指定属性だけを単位ごと上書きする。`TextBody.listStyle`、`Presentation.defaultTextStyle`、masterのtitle/body/otherスタイルは直接値として保持し、継承の自動適用はしない。
-- `TextRun.field`はID、type、原本キャッシュ、field内の段落書式を保持する。`TextFieldEvaluator`は明示された番号・日時・locale・timeZoneでslidenumとGregorianのdatetime / datetime1〜13 / datetimeFigureOutを評価し、未知・不正・特殊暦はキャッシュと診断を返す。datetimeはlocaleのshort date/timeとする。読取と評価はモデル・原本を変更しない。明示的保存時はrun.textとfield.cachedTextの一致が必要。`Presentation.firstSlideNumber`は未指定と整数を区別し、番号は非表示スライドも含む現在の文書順で求める。
-- `Color.value(ColorValue)`はsRGB/scheme/system/scRGB/HSL/presetの基本値とXML順の変換を保持する。変換なしのsRGB/schemeは既存ケースを使う。`ColorResolver`は明示されたtheme/colorMap/phClrとalpha/alphaMod/alphaOffのみを初期解決対象とし、その他は値と診断を返す。未解決値を成功したRGBへ変えない。新しい色ケースは読取専用で、新規生成・変更保存は拒否する。既存のColorをswitchする利用者は新ケースへの対応が必要。
-- `Presentation.readLayout(at:)` / `readMaster(at:)`は原本または取り込みパーツから共通Element/画像/表を読み、パーツ参照・背景・色map・showMasterSp・文字既定・themeOverrideと診断を返す。IDはパーツ内で一意で、パーツpathと組にして扱う。slideへ継承要素やサンプル文字を自動追加しない。外部取得はしない。
-- `Element.customGeometry`はパス固有座標、move/line/quadratic/cubic/arc/close、guide/adjustment式を保持する。数値パスは利用可能。式・円弧はGeometryEvaluatorで標準演算・楕円の幾何として評価する。`Element.effects`は直接効果リスト、外側の影の寸法・角度・色とeffectRefを保持する。未知効果・DAGはXMLと診断を保持する。テーマeffect styleも投影する。自由曲線・効果の新規生成や属性変更保存は拒否する。
-- `Element.chart`は2D bar/line/pieを中心に元part、種類、grouping、系列順・タイトル・カテゴリ・値のcache/literal・数式・軸・凡例・書式XMLを読む。欠落indexを0で補わず疎な点列として保持する。外部・埋込データは参照だけを返し更新しない。unsupported種類・高度な書式は診断する。要素kindはopaqueを維持し、新規生成・変更保存は拒否する。
-- `Element.diagram`はdata/layout/quickStyle/colors/drawingの参照、データの文字と保存済みdrawingのElementを読む。描画がない場合は診断し、自動配置しない。DrawingML diagramの名前空間を確認し、循環や不正なパーツを空データに変えない。kindはopaqueで、編集保存は拒否する。
+- `TextSpacing.points` / `.percentage`はポイントと倍率（100%=1）を区別する。`ParagraphStyle`の`lineSpacing` / `spaceBefore` / `spaceAfter`はこの一つの型で表す。nilと0を区別し、`overlaying(_:)`で指定属性だけを単位ごと上書きする。`NativeDetails.TextBody.listStyle`、文書の既定文字、masterのtitle/body/otherスタイルは直接値として保持し、継承の自動適用はしない。
+- `TextField`は種類と原本キャッシュを持ち、`NativeDetails.TextField`はID・field内の段落書式も持つ。`TextFieldEvaluator`は明示された番号・日時・locale・timeZoneでslidenumとGregorianのdatetime / datetime1〜13 / datetimeFigureOutを評価し、未知・不正・特殊暦はキャッシュと診断を返す。datetimeはlocaleのshort date/timeとする。読取と評価はモデル・原本を変更しない。保存する更新は`TextField.cachedText`を書き換える。`Presentation.firstSlideNumber`は未指定と整数を区別し、番号は非表示スライドも含む現在の文書順で求める。
+- `Color.value(ColorValue)`はsRGB/scheme/system/scRGB/HSL/presetの基本値とXML順の変換を保持する。変換なしのsRGB/schemeは既存ケースを使う。`ColorResolver`は明示されたtheme/colorMap/phClrとalpha/alphaMod/alphaOffのみを初期解決対象とし、その他は値と診断を返す。未解決値を成功したRGBへ変えない。DrawingMLの色変換は順序どおり保存する。DrawingML以外の名前空間の変換は保存を拒否する。
+- `Presentation.nativeDetails(ofLayout:)` / `nativeDetails(ofMaster:)`は原本または取り込みパーツから要素/画像/表を読み、パーツ参照・背景・色map・showMasterSp・文字既定・themeOverrideと診断を返す。IDはパーツ内で一意で、パーツpathと組にして扱う。slideへ継承要素やサンプル文字を自動追加しない。外部取得はしない。
+- `NativeDetails.Element.customGeometry`はパス固有座標、move/line/quadratic/cubic/arc/close、guide/adjustment式を保持する。数値パスは利用可能。式・円弧はGeometryEvaluatorで標準演算・楕円の幾何として評価する。`NativeDetails.Element.effects`は直接効果リスト、外側の影の寸法・角度・色とeffectRefを保持する。未知効果・DAGはXMLと診断を保持する。テーマeffect styleも投影する。自由曲線・効果の新規生成や属性変更保存は拒否する。
+- `NativeDetails.Element.chart`は2D bar/line/pieを中心に元part、種類、grouping、系列順・タイトル・カテゴリ・値のcache/literal・数式・軸・凡例・書式XMLを読む。欠落indexを0で補わず疎な点列として保持する。外部・埋込データは参照だけを返し更新しない。unsupported種類・高度な書式は診断する。モデルでは`Element.Content.chart`へ変換し、点の欠落をnilとする。新規生成・変更保存は拒否する。
+- `NativeDetails.Element.diagram`はdata/layout/quickStyle/colors/drawingの参照、データの文字と保存済みdrawingのElementを読む。描画がない場合は診断し、自動配置しない。DrawingML diagramの名前空間を確認し、循環や不正なパーツを空データに変えない。モデルでは項目の木を`Element.Content.diagram`へ変換する。編集保存は拒否する。
 
-新しいoptionalモデル属性がない旧JSONはnilとして読める。PPTX Transitional/Strictの合成fixtureで投影・原本保持・危険編集拒否を検証する。ODPについて新しい機能の対応を推測しない。read/preserveとcreate/edit/renderの能力は分けて台帳へ記す。
+PPTX Transitional/Strictの合成fixtureで投影・原本保持・危険編集拒否を検証する。ODPについて新しい機能の対応を推測しない。read/preserveとcreate/edit/renderの能力は分けて台帳へ記す。
 
 フィールド形式の根拠: [Microsoft fld仕様](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/209a8afb-4ce6-4ad9-ad6b-f18da263502e)。色変換の根拠: [DrawingML Primer](https://download.microsoft.com/download/e/1/4/e14fb96f-83b8-4a2a-84db-7fa8acbe061a/Office%20Open%20XML%20Part%203%20-%20Primer.pdf)。
 
@@ -127,17 +176,17 @@ KeynoteはSnappy/IWA/Protobufの上限つき不変索引とobject/data参照を�
 
 Data入口の`Presentation(data:format:options:)`、`Presentation.read(_:format:options:)`、`inspect(_:format:limits:)`はCodecSetと同じ形式指定を受ける。省略時は内容で判定し、指定時はそのcodecが内容を検査する。URLの読取形式を拡張子から推測しない。
 
-`Presentation.editSlide(id:_:)`、`Slide.editElement(id:_:)`、`Element.editText(_:)`はクロージャーの戻り値を返し、正常終了時だけ変更を反映する。対象不在は`slideNotFound(id:)` / `elementNotFound(id:)`、重複・空ID・対象のID変更・文字を編集できないkindまたはtext欠落は`invalidModel`で拒否する。elementの検索はgroupのchildrenも含む。slide IDは文書内、element IDはgroupも含めスライド内で一意。同名slideと別slide間の同じelement IDは許容する。editTextは既存のshapeのTextBodyを編集し、opaque・画像・表・connectorへ文字を追加しない。失敗時は値と原本保持情報を維持する。
+`Presentation.editSlide(id:_:)`、`Slide.editElement(id:_:)`、`Element.editText(_:)`はクロージャーの戻り値を返し、正常終了時だけ変更を反映する。対象不在は`slideNotFound(id:)` / `elementNotFound(id:)`、重複・空ID・対象のID変更は`invalidModel`、中身の種類違いは`contentMismatch`で拒否する。elementの検索はgroupのchildrenも含む。slide IDは文書内、element IDはgroupも含めスライド内で一意。同名slideと別slide間の同じelement IDは許容する。editTextは図形だけに使え、opaque・画像・表・connectorへ文字を追加しない。失敗時は値と原本保持情報を維持する。
 
-これらの編集はIDの整合性を検査するモデル操作であり、全書式・元形式の保存可否はwrite/planWriteで検査する。`CodecSet.transaction(_:options:_:)`とumbrellaの`Presentation.transaction(options:_:)`は複数の編集を仮の値へ適用し、現在の元形式（新規ならPPTX）でエンコード検査が成功した場合だけ文書へ反映する。戻り値は検査で生成した`WriteResult(data,warnings)`。strictの既定値はtrue。クロージャー失敗・不正モデル・危険編集・警告によるstrict拒否・キャンセルでは文書を変更しない。ファイルへは保存しない。エンコード時間と出力Dataのメモリが必要で、COW編集の高速性は未測定。第三者codecの検査内容はそのwrite契約に従う。
+これらの編集はIDの整合性を検査するモデル操作であり、全書式・元形式の保存可否はwrite/planWriteで検査する。`CodecSet.transaction(_:options:_:)`とumbrellaの`Presentation.transaction(options:_:)`は複数の編集を仮の値へ適用し、現在の元形式（新規ならPPTX）でエンコード検査が成功した場合だけ文書へ反映する。戻り値は検査で生成した`WriteResult(data,warnings)`。`losses`の既定は`write`と同じ`.reject`。クロージャー失敗・不正モデル・危険編集・損失による拒否・キャンセルでは文書を変更しない。ファイルへは保存しない。エンコード時間と出力Dataのメモリが必要で、COW編集の高速性は未測定。第三者codecの検査内容はそのwrite契約に従う。
 
 Presentation(data:)/contentsOf、read、inspect。CodecSetで個別リンクも同じ操作。
 OPCのroot relationshipからmainPart、スライドrelationshipから順序を解決。固定パスを仮定しない。
 PPTX/PPTM、Transitional/Strict、stored/deflated ZIPとZIP64の読み取り。
 スライド寸法、名前、表示フラグ、図形/コネクタ/グループ/画像/表、直接指定の文字と段落書式、内部・外部リンク、ノート、メタデータをモデル化。
-グループ内座標は親ローカル座標。グループのchildFrameも保持。継承レイアウトとテーマは原本パーツとして保持、外観計算はしない。
-画像は内部参照とサイズ・代替文。画像バイトはasset(at:)で必要時にCRC検証・展開。
-Chart/SmartArtはopaqueの原本に加え、上記の限定投影を提供する。動画・アニメーション・遷移・コメントは参照/構造/直接値を上記範囲で提供する。OLE・数式・未解釈拡張は原本に保持し、警告する。
+グループ内座標は親ローカル座標。グループのchildFrameも保持。レイアウト・マスター・テーマは`masters`へ読み、外観計算はしない。
+画像は内部参照とサイズ・代替文。画像バイトはasset(at:)または`data(for:)`で必要時にCRC検証・展開。
+Chart/SmartArtは原本に加え、上記の限定投影を提供する。動画・アニメーション・遷移・コメントは参照/構造/直接値を上記範囲で提供する。OLE・数式・未解釈拡張は原本に保持し、警告する。
 未知の図形はopaque要素、元XMLとパーツは保全。
 ノート省略指定時は警告、保存時は原本ノートを維持。
 非PPTのOLEコンテナ、暗号ZIP、壊れたXML、欠落relationship、重複ID、制限超過はthrow。
@@ -158,7 +207,7 @@ Keynoteのcodecは検証時点の最新版だけを実アプリ確認の対象�
 
 PowerPoint形式に必須の手順ではない。通常保存は`write`だけでよい。用途は、保存確認画面で変更・保持・削除パーツと警告を確認し、その確認済みbytesを再エンコードせずに保存すること。計画保持中は出力Dataもメモリに残る。単なる保存可否チェックにはエンコードとfingerprint計算の負担があり、全診断やディスク空き容量・権限の保証には使わない。
 
-`planWrite(as:options:)`は現行writerで出力を事前生成し、不変の`SavePlan`にformat、判明した出力profile、copy/create/patch/removeのpart actions、diagnostics、canSave、変更part数・展開bytes、source/model/optionsのSHA-256 fingerprintを持たせる。初期版は遅延計画ではなく、エンコード時間と出力Dataのメモリが必要。新規・編集・未変更経路を区別する。モデル不正、危険編集、未登録codecはcanSave=falseの診断となる。破損・制限超過・キャンセル・予期しないエラーはthrowし、拒否を空データの成功へ変えない。拒否計画の診断は最初の停止理由であり全理由の網羅を保証しない。
+`planWrite(as:options:)`は現行writerで出力を事前生成し、不変の`SavePlan`にformat、判明した出力profile、copy/create/patch/removeのpart actions、diagnostics、canSave、変更part数・展開bytes、source/model/optionsのSHA-256 fingerprintを持たせる。初期版は遅延計画ではなく、エンコード時間と出力Dataのメモリが必要。新規・編集・未変更経路を区別する。モデル不正、危険編集、損失の拒否、未登録codecはcanSave=falseの診断となる。破損・制限超過・キャンセル・予期しないエラーはthrowし、拒否を空データの成功へ変えない。損失による拒否は全件、それ以外の拒否計画の診断は最初の停止理由であり全理由の網羅を保証しない。
 
 `write(using:)`と`write(to:using:)`は計画の原本・モデル・options一致を再検査し、違えば`SlideError.stalePlan`で拒否する。options省略時は計画時の値を使う。公開varによる直接変更と同じIDの別原本への置換も検知する。計画は読み取ったData snapshotに結び付き、元URLの後日の変更は追跡しない。保存先が原本URLと同じでも読み込みsnapshotを保存する契約であり、元URLを監視する契約ではない。file-backed選択readerは別APIとして変更・置換を検出する。
 
@@ -177,12 +226,12 @@ PPTX/PPTM複製は原本XML、notes、chartと埋込Workbook、内部/外部リ�
 初期版はsourceの現行モデルをエンコードして安定したsnapshotを作り、依存graphをコピーし、targetの保存検査を通してから反映する。大容量cloneの遅延I/O・性能は未測定。staged partsはasset(at:)から取得でき、計画fingerprintにも含める。取り込み後のモデル変更は通常の部分編集規則で検査する。元のURLやsourceの後日の変更は取り込みsnapshotへ影響しない。
 
 新規PPTX:theme/master/layoutとその参照、presentation、slide、notes、media、content types、metadataを出力。
-保存APIはdata(as:options:) / write(to:as:options:) とWriteResult(data,warnings)。URL書き込みはatomic。
+保存APIはwrite(as:options:) / write(to:as:options:) とWriteResult(data,warnings)。URL書き込みはatomic。
 保存形式は明示指定→元形式→PPTXの順で決め、拡張子によって変換しない。`PresentationFormat(fileExtension:)`はpptx/pptm/odp/keyを大文字小文字を区別せず認識し、`fileExtension`で標準拡張子を返す。writeとSavePlanのsaveは、認識できる保存先拡張子が出力形式と違う場合に`outputFormatMismatch(format:fileExtension:)`をthrowし、保存先を変更しない。拡張子なし・未知拡張子は形式を変えない。
 write/transactionのWriteResultはdiscardableにしない。警告を確認するか、`_ =`で明示的に破棄する。保存はwriteのみとし、警告を結果から確認する。
 既存PPTX/PPTM:元ZIPをバックアップとして所有。未変更保存は原本Dataを返す。
 編集保存:不変パーツの展開内容をそのまま保持し、変更ノードをパッチ。既存図形ID・参照・未対応プロパティを維持。
-文字編集は文字本体を置換するため、未対応の文字領域書式を含む場合は警告。strict保存は警告のある書き換えを拒否。
+文字編集はrun単位で差分だけを書き換える（0.2.0の契約を参照）。
 スライド追加・削除・並べ替え、要素追加・削除・並べ替えを提供。既存スライドの単純appendは二重のidentityとして拒否。複製はduplicateSlide、別文書はimportSlideを使う。
 削除したスライドの未参照パーツは残す。リンク等で削除対象を参照する既存XMLは検出して危険な編集を拒否。
 図形種類変更、既存グループ構造など安全にパッチできない変更はthrow。失敗を警告だけに変えない。
