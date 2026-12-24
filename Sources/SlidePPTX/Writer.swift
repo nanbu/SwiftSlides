@@ -13,6 +13,12 @@ final class PPTXWriter {
     var counter = 0
     var notesMasterPath: String?
     var inventory: PackageGraph?
+    /// 出力から取り除いたパーツ。Content-Typeの指定も消す。
+    var removedParts: Set<String> = []
+    private var media: [Data: [(type: String, path: String)]] = [:]
+    static let mainTypes: [PresentationFormat: String] = [.pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml", .pptm: "application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml"]
+    static let macroType = "application/vnd.ms-office.vbaProject"
+    static let macroRelationship = "http://schemas.microsoft.com/office/2006/relationships/vbaProject"
     func graph(_ storage: Preservation) throws -> PackageGraph {
         if let inventory { return inventory }
         let result = try PPTXInventory.build(storage); inventory = result; return result
@@ -33,16 +39,16 @@ final class PPTXWriter {
         try Task.checkCancellation()
         try ModelValidation.presentation(presentation)
         try validateMasters()
+        guard format == .pptm || presentation.macroProject == nil else { throw SlideError.unsafeEdit("マクロが残っているためPPTXに保存できません。macroProjectをnilにするか、PPTMで保存してください") }
         if let storage = presentation.storage {
-            guard presentation.sourceFormat == format else { throw SlideError.unsafeEdit("既存PPTX/PPTMの形式を変更できません。マクロや関連パーツの削除は明示的な変換が必要です") }
-            if presentation.size == storage.originalSize, presentation.slides == storage.originalSlides, presentation.metadata == storage.originalMetadata, presentation.masters == storage.originalMasters, presentation.firstSlideNumber == storage.originalFirstSlideNumber { return .init(data:storage.data) }
-            guard !storage.archive.paths.contains(where:{ $0.hasPrefix("_xmlsignatures/") }) else { throw SlideError.unsafeEdit("署名付き文書は編集保存できません") }
+            guard presentation.sourceFormat == .pptx || presentation.sourceFormat == .pptm else { throw SlideError.unsafeEdit("ほかの形式からの変換は未対応です") }
+            if presentation.sourceFormat == format, !presentation.removesSignatures, presentation.macroProject == storage.originalMacroProject, presentation.size == storage.originalSize, presentation.slides == storage.originalSlides, presentation.metadata == storage.originalMetadata, presentation.masters == storage.originalMasters, presentation.firstSlideNumber == storage.originalFirstSlideNumber { return .init(data:storage.data) }
+            guard presentation.signatureStatus == .unsigned else { throw SlideError.unsafeEdit("署名付き文書は編集保存できません。removeSignatures()で署名を取り除いてください") }
             for path in storage.archive.paths where !path.hasSuffix("/") { parts[path] = Data(); unchanged.insert(path) }
             slidePaths = storage.slidePaths
             try installClones()
             try edit(storage)
         } else {
-            guard format == .pptx else { throw SlideError.unsafeEdit("マクロ付き文書の新規作成は未対応です") }
             try installClones()
             try create()
         }
@@ -166,14 +172,15 @@ final class PPTXWriter {
             return try addRelationship(rels,type:"slide",target:"/"+path,strict:strict)
         }
     }
-    func imageID(_ image: Image, rels: MarkupNode, strict: Bool) throws -> String {
-        guard image.vector == nil || image.asset.partPath != nil else { throw SlideError.unsafeEdit("SVG画像の保存は未対応です") }
+    /// 同じbytesの新しい画像は、一つのパーツにまとめる。
+    func assetID(_ asset: Asset, rels: MarkupNode, strict: Bool) throws -> String {
         let path: String
-        if let data = try image.asset.suppliedData() {
-            let types = ["image/png":"png","image/jpeg":"jpg","image/gif":"gif","image/tiff":"tiff","image/bmp":"bmp","image/x-emf":"emf","image/x-wmf":"wmf"]
-            guard let ext = types[image.asset.contentType] else { throw SlideError.invalidModel("新規画像のContent-Typeが未対応です") }
-            path = unique("ppt/media",ext); parts[path] = data; overrides[path] = image.asset.contentType
-        } else if let source = image.asset.partPath {
+        if let data = try asset.suppliedData() {
+            let types = ["image/svg+xml":"svg","image/png":"png","image/jpeg":"jpg","image/gif":"gif","image/tiff":"tiff","image/bmp":"bmp","image/x-emf":"emf","image/x-wmf":"wmf"]
+            guard let ext = types[asset.contentType] else { throw SlideError.invalidModel("新規画像のContent-Typeが未対応です") }
+            if let existing = media[data]?.first(where: { $0.type == asset.contentType }) { path = existing.path }
+            else { path = unique("ppt/media",ext); parts[path] = data; overrides[path] = asset.contentType; media[data,default:[]].append((asset.contentType,path)) }
+        } else if let source = asset.partPath {
             guard parts[source] != nil else { throw SlideError.invalidModel("画像の元パーツがこの文書にありません") }
             path = source
         } else { throw SlideError.unsafeEdit("外部画像への参照の保存は未対応です") }
@@ -184,12 +191,20 @@ final class PPTXWriter {
         guard slide.showsMasterShapes == nil else { throw SlideError.unsafeEdit("マスターの図形の表示指定の新規保存は未対応です") }
         let editor = try PartEditor(self,path:path,root:nil,slideID:slide.id)
         try addRelationship(editor.rels,type:"slideLayout",target:"/"+layout)
-        let elements = try slide.elements.map { try editor.make($0).xml }.joined()
-        let bg = try slide.background.map { try background($0,xml:editor.xml).xml } ?? ""
+        let nodes = try slide.elements.map(editor.make)
+        try editor.resolveConnections(in:slide.elements); warnDetached(slide,original:nil,path:path)
+        let elements = nodes.map(\.xml).joined()
+        let bg = try slide.background.map { try background($0,xml:editor.xml()).xml } ?? ""
         put(path,PPTXXML.envelope("sld","<p:cSld name=\"\(escapeXML(slide.name))\">\(bg)<p:spTree>\(PPTXXML.groupHeader())\(elements)</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>"),type:"application/vnd.openxmlformats-officedocument.presentationml.slide+xml")
         if slide.isHidden { let root = try parse(path); root.set("show","0"); put(path,root.xml) }
         if let notes = slide.notes { let note = try newNotes(notes,slidePath:path); try addRelationship(editor.rels,type:"notesSlide",target:"/"+note) }
         try saveRelationships(path,editor.rels)
+    }
+    /// この保存で接続点から離れた接続線。元から離れていたものは挙げない。
+    func warnDetached(_ slide: Slide, original: Slide?, path: String) {
+        for id in ConnectionMap(slide.elements).detached.subtracting(original.map { ConnectionMap($0.elements).detached } ?? []).sorted() {
+            warnings.add(.connectorDetached,part:path,element:"cxnSp",message:"接続線の端点が接続先の図形から離れています",feature:"GEO-005",slideID:slide.id,elementID:id)
+        }
     }
     func background(_ fill: Fill, xml: PPTXXML) throws -> MarkupNode {
         guard fill != .group else { throw SlideError.invalidModel("背景にグループの塗りは使えません") }
@@ -245,7 +260,45 @@ final class PPTXWriter {
             }) { existing.set("ContentType",type) }
             else { let n = try MarkupNode.parse(Data("<Override xmlns=\"\(NS.types)\" PartName=\"\(escapeXML(OPCPackage.uri(for: "/" + part)))\" ContentType=\"\(escapeXML(type))\"/>".utf8),part:path,limits:.init()); root.content.append(.node(n)) }
         }
+        if !removedParts.isEmpty {
+            root.content.removeAll { item in
+                guard case .node(let node) = item else { return false }
+                if let value = node.attr("PartName") { return (try? OPCPackage.resolve(value, from: "")).map(removedParts.contains) ?? false }
+                return node.attr("ContentType") == "application/vnd.openxmlformats-package.digital-signature-origin"
+            }
+        }
         put(path,root.xml)
+    }
+    /// 取り除くパーツを、そのrelationshipファイルと一緒に消す。
+    func removePart(_ path: String) {
+        for name in [path, OPCPackage.relationshipPart(for: path)] where parts.removeValue(forKey: name) != nil { unchanged.remove(name); overrides[name] = nil; removedParts.insert(name) }
+    }
+    func removeRelationships(_ source: String, _ root: MarkupNode, to targets: Set<String>) {
+        root.content.removeAll { item in
+            guard case .node(let node) = item, node.attr("TargetMode") != "External", let target = node.attr("Target") else { return false }
+            return (try? OPCPackage.resolve(target, from: source)).map(targets.contains) ?? false
+        }
+    }
+    func removeSignatures() throws {
+        let signatures = Set(presentation.signatureParts), root = try relationships("")
+        removeRelationships("", root, to: signatures); try saveRelationships("", root)
+        for path in signatures { removePart(path) }
+    }
+    /// マクロのパーツを、値に合わせて加え、置き換え、取り除く。
+    func updateMacros(main: String, rels: MarkupNode, original: Asset?) throws {
+        guard presentation.macroProject != original else { return }
+        // マクロの署名は、マクロのパーツから参照される。
+        let old = Set(parts.keys.filter(PPTXReader.isMacroProject))
+        for path in old {
+            for node in try relationships(path).children where node.attr("TargetMode") != "External" { if let target = node.attr("Target") { removePart(try OPCPackage.resolve(target, from: path)) } }
+            removePart(path)
+        }
+        removeRelationships(main, rels, to: old)
+        guard let project = presentation.macroProject else { return }
+        guard project.contentType == Self.macroType, let data = try project.suppliedData(), data.starts(with: [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) else { throw SlideError.invalidModel("マクロにはvbaProject.binのbytesとContent-Typeが必要です") }
+        let path = ((main as NSString).deletingLastPathComponent as NSString).appendingPathComponent("vbaProject.bin")
+        parts[path] = data; unchanged.remove(path); removedParts.remove(path); overrides[path] = Self.macroType
+        try addRelationship(rels, type: Self.macroRelationship, target: "/" + path)
     }
     func create() throws {
         let main = "ppt/presentation.xml", layout = "ppt/slideLayouts/slideLayout1.xml", master = "ppt/slideMasters/slideMaster1.xml", theme = "ppt/theme/theme1.xml"
@@ -270,7 +323,8 @@ final class PPTXWriter {
         // PowerPoint discovers notes masters through relationships. The optional ID list is omitted.
         for path in overrides.keys.sorted() where overrides[path] == "application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml" { let rid = try addRelationship(mainRels,type:"notesMaster",target:"/"+path); _ = rid }
         let defaults = (1...9).map { "<a:lvl\($0)pPr><a:defRPr sz=\"1800\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl\($0)pPr>" }.joined()
-        put(main,PPTXXML.envelope("presentation","<p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"\(masterID)\"/></p:sldMasterIdLst><p:sldIdLst>\(list)</p:sldIdLst><p:sldSz cx=\"\(PPTXXML.emu(presentation.size.width))\" cy=\"\(PPTXXML.emu(presentation.size.height))\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle>\(defaults)</p:defaultTextStyle>"),type:"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml")
+        put(main,PPTXXML.envelope("presentation","<p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"\(masterID)\"/></p:sldMasterIdLst><p:sldIdLst>\(list)</p:sldIdLst><p:sldSz cx=\"\(PPTXXML.emu(presentation.size.width))\" cy=\"\(PPTXXML.emu(presentation.size.height))\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle>\(defaults)</p:defaultTextStyle>"),type:Self.mainTypes[format])
+        try updateMacros(main:main,rels:mainRels,original:nil)
         let mainNode = try parse(main); mainNode.set("firstSlideNum",presentation.firstSlideNumber.map(String.init)); try registerClonedMasters(mainNode, rels: mainRels, strict: false); put(main, mainNode.xml)
         try saveRelationships(main,mainRels)
         put("docProps/core.xml",PPTXXML.core(presentation.metadata),type:"application/vnd.openxmlformats-package.core-properties+xml")
@@ -280,6 +334,7 @@ final class PPTXWriter {
     func edit(_ storage: Preservation) throws {
         let main = try parse(storage.mainPart), strict = main.namespace == NS.strictP
         let mainRels = try relationships(storage.mainPart)
+        if presentation.removesSignatures { try removeSignatures() }
         let original = Dictionary(uniqueKeysWithValues:storage.originalSlides.map { ($0.id,$0) })
         let removed = Set(storage.originalSlides.map(\.id)).subtracting(presentation.slides.map(\.id))
         // Refuse removing slides referenced by another retained part. Do not leave dangling navigation.
@@ -322,7 +377,9 @@ final class PPTXWriter {
                 }
                 while usedIDs.contains(String(next)) { next += 1 }; id = String(next); usedIDs.insert(id)
             }
-            let rid = try addRelationship(mainRels,type:"slide",target:"/"+path,strict:strict)
+            // 原本の関連は相対パスのこともあるので、解決した場所で探す。
+            let existing = mainRels.children.first { $0.attr("Type")?.hasSuffix("/slide") == true && $0.attr("TargetMode") != "External" && $0.attr("Target").flatMap { try? OPCPackage.resolve($0,from:storage.mainPart) } == path }
+            let rid = try existing?.attr("Id") ?? addRelationship(mainRels,type:"slide",target:"/"+path,strict:strict)
             list += "<p:sldId id=\"\(id)\" r:id=\"\(rid)\"/>"
         }
         if presentation.slides.map(\.id) != storage.originalSlides.map(\.id) {
@@ -336,9 +393,12 @@ final class PPTXWriter {
         for path in overrides.keys.sorted() where overrides[path] == "application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml" {
             try addRelationship(mainRels,type:"notesMaster",target:"/"+path,strict:strict)
         }
-        if presentation.slides.map(\.id) != storage.originalSlides.map(\.id) || presentation.size != storage.originalSize || !overrides.isEmpty || presentation.firstSlideNumber != storage.originalFirstSlideNumber { put(storage.mainPart,main.xml); try saveRelationships(storage.mainPart,mainRels) }
+        try updateMacros(main:storage.mainPart,rels:mainRels,original:storage.originalMacroProject)
+        if presentation.sourceFormat != format { overrides[storage.mainPart] = Self.mainTypes[format] }
+        try saveRelationships(storage.mainPart,mainRels)
+        if try parse(storage.mainPart).xml != main.xml { put(storage.mainPart,main.xml) }
         if presentation.metadata != storage.originalMetadata { try patchMetadata(storage) }
-        if !overrides.isEmpty { try contentTypes() }
+        if !overrides.isEmpty || !removedParts.isEmpty { try contentTypes() }
     }
     func patchMetadata(_ storage: Preservation) throws {
         let package = try OPCPackage(storage.data,limits:storage.limits)
@@ -360,29 +420,34 @@ final class PPTXWriter {
     func patchSlide(_ slide: Slide, original: Slide, path: String, storage: Preservation?, clone: SlideClone? = nil) throws {
         let root = try parse(path)
         guard let c = root.child("cSld"), let sp = c.child("spTree") else { throw SlideError.corruptedPackage("スライド構造が不正です") }
-        let editor = try PartEditor(self,path:path,root:root,slideID:slide.id), strict = editor.xml.strict
+        let editor = try PartEditor(self,path:path,root:root,slideID:slide.id), strict = editor.strict
         guard slide.showsMasterShapes == original.showsMasterShapes, slide.layoutID == original.layoutID else { throw SlideError.unsafeEdit("既存スライドのレイアウトとマスターの図形の表示の変更は未対応です") }
         guard slide.transition == original.transition, slide.animations == original.animations, slide.comments == original.comments else { throw SlideError.unsafeEdit("画面切り替え・アニメーション・コメントの変更は未対応です") }
         if slide.name != original.name { c.set("name",slide.name.isEmpty ? nil : slide.name) }
         if slide.isHidden != original.isHidden { root.set("show",slide.isHidden ? "0" : nil) }
         if slide.background != original.background {
             if let fill = slide.background {
-                let made = try background(fill,xml:editor.xml)
-                if let properties = c.child("bg")?.child("bgPr") { try editor.xml.patchFill(properties,to:fill,order:PPTXXML.shapeOrder) }
+                if let properties = c.child("bg")?.child("bgPr") { try editor.xml().patchFill(properties,from:original.background,to:fill,order:PPTXXML.shapeOrder) }
                 else {
                     if c.child("bg") != nil { warning(path,"bg","背景の継承参照を新しい塗りへ置換しました",feature:"DOC-007") }
-                    c.replace("bg",with:made,first:true)
+                    c.replace("bg",with:try background(fill,xml:editor.xml()),first:true)
                 }
             } else { c.remove(["bg"]) }
         }
         func elementIDs(_ elements: [Element]) -> Set<String> { Set(elements.flatMap { [$0.id] + Array(elementIDs($0.children)) }) }
         let removed = elementIDs(original.elements).subtracting(elementIDs(slide.elements))
         if !removed.isEmpty {
-            if let clone { try PPTXInventory.validateDeletion(clone.graph, part: path, removed: removed) }
-            else if let storage { try PPTXInventory.validateDeletion(graph(storage), part: path, removed: removed) }
+            // 同じ編集で接続を外した線は、消える要素をもう参照しない。
+            func all(_ elements: [Element]) -> [Element] { elements.flatMap { [$0] + all($0.children) } }
+            let released = Set(all(slide.elements).filter { element in
+                guard case .connector(let connector) = element.content else { return false }
+                return [connector.start, connector.end].allSatisfy { end in switch end { case .point: true; case .edge(_, let id), .site(_, let id): !removed.contains(id) } }
+            }.map(\.id))
+            if let clone { try PPTXInventory.validateDeletion(clone.graph, part: path, removed: removed, released: released) }
+            else if let storage { try PPTXInventory.validateDeletion(graph(storage), part: path, removed: removed, released: released) }
             else { throw SlideError.unsafeEdit("削除参照の原本がありません") }
         }
-        if slide.elements != original.elements { try editor.patch(slide.elements,original:original.elements,parent:sp) }
+        if slide.elements != original.elements { editor.originalIDs = elementIDs(original.elements); try editor.patch(slide.elements,original:original.elements,parent:sp); try editor.resolveConnections(in:slide.elements); warnDetached(slide,original:original,path:path) }
         if slide.notes != original.notes {
             if clone?.notesOmitted ?? storage?.notesOmitted ?? false { throw SlideError.unsafeEdit("ノート省略で読んだ文書のノートを編集できません") }
             if let notePath = clone?.notesPath ?? storage?.notesPaths[slide.id] {

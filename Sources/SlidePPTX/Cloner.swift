@@ -17,17 +17,18 @@ enum PPTXCloner {
         guard duplicate || (source.sourceFormat ?? .pptx) == .pptx && format == .pptx else {
             throw SlideError.unsafeEdit("別文書の取り込みはPPTX同士に限ります")
         }
-        guard destination.storage?.archive.paths.contains(where: { $0.hasPrefix("_xmlsignatures/") }) != true,
-              source.storage?.archive.paths.contains(where: { $0.hasPrefix("_xmlsignatures/") }) != true else {
-            throw SlideError.unsafeEdit("署名付き文書のスライド取り込みは未対応です")
+        guard destination.signatureStatus == .unsigned, source.signatureStatus == .unsigned else {
+            throw SlideError.unsafeEdit("署名付き文書のスライド取り込みは未対応です。removeSignatures()で署名を取り除いてください")
         }
+        // 複製の検査では、まだ保存していないマクロの変更を扱わない。
+        func withoutMacroEdits(_ value: Presentation) -> Presentation { var result = value; result.macroProject = value.storage?.originalMacroProject; return result }
         for (from, to) in options.slideLinks {
             guard source.slides.contains(where: { $0.id == from }), destination.slides.contains(where: { $0.id == to }), from != id else {
                 throw SlideError.invalidModel("スライドリンク対応表の対象が不正です")
             }
         }
         let sourceFormat = source.sourceFormat ?? .pptx
-        let encoded = try PPTXWriter(source, format: sourceFormat, options: .init()).write()
+        let encoded = try PPTXWriter(withoutMacroEdits(source), format: sourceFormat, options: .init()).write()
         let snapshot = try PPTXCodec(macroEnabled: sourceFormat == .pptm).read(encoded.data,
             options: .init(limits: source.storage?.limits ?? .init(), includesNotes: source.storage?.notesOmitted != true)).presentation
         guard let storage = snapshot.storage, let sourcePart = storage.slidePaths[snapshot.slides[sourceIndex].id] else {
@@ -209,7 +210,7 @@ enum PPTXCloner {
         candidate.slides.insert(slide, at: insertion); candidate.masters += masters;
         if candidate.detailSource == nil { candidate.detailSource = .pptx }
         candidate.slideClones[newID] = clone
-        _ = try PPTXWriter(candidate, format: format, options: .init()).write()
+        _ = try PPTXWriter(withoutMacroEdits(candidate), format: format, options: .init()).write()
         try Task.checkCancellation()
         destination = candidate; return newID
     }

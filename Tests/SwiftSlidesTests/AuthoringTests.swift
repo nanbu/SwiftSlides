@@ -2,37 +2,55 @@ import Foundation
 import Testing
 import SwiftSlides
 
-private let editable = ["python-pptx.pptx", "strict.pptx", "advanced-reading.pptx", "advanced-reading-strict.pptx", "reading-models.pptx", "math-3d.pptx"]
+let editable = ["python-pptx.pptx", "strict.pptx", "advanced-reading.pptx", "advanced-reading-strict.pptx", "reading-models.pptx", "math-3d.pptx"]
 private let everyFixture = editable + ["unknown.pptx", "macro.pptm", "stored.pptx", "relocated.pptx", "math-3d-strict.pptx", "reading-models-strict.pptx"]
 
-/// IDと資源の場所を除いた内容。画像は元のbytesの大きさに置き換える。
-private func content(_ p: Presentation) throws -> [Slide] {
+private func plain(_ image: Image, _ p: Presentation) throws -> Image {
+    var result = Image(asset: .init(data: try p.data(for: image.asset), contentType: image.asset.contentType))
+    result.crop = image.crop; result.mask = image.mask; result.adjustments = image.adjustments; return result
+}
+private func fill(_ value: Fill?, _ p: Presentation) throws -> Fill? {
+    guard case .image(var image) = value else { return value }
+    image.image = try plain(image.image, p); return .image(image)
+}
+private func plain(_ text: TextBody, _ p: Presentation) throws -> TextBody {
+    var text = text
+    for i in text.paragraphs.indices { for j in text.paragraphs[i].runs.indices { text.paragraphs[i].runs[j].style.fill = try fill(text.paragraphs[i].runs[j].style.fill, p) } }
+    return text
+}
+/// IDと資源の場所を除いた内容。画像は元のbytesを持つ値に置き換える。
+func content(_ p: Presentation) throws -> [Slide] {
     func elements(_ list: [Element], _ prefix: String) throws -> [Element] {
         try list.enumerated().map { index, e in
             let id = "\(prefix).\(index)"
             var content = e.content
             if case .group(var group) = content { group.children = try elements(group.children, id); content = .group(group) }
-            if case .image(let image) = content { content = .opaque(.init(kind: "image", summary: "\(try p.data(for: image.asset).count)")) }
+            if case .image(let image) = content { content = .image(try plain(image, p)) }
+            if case .shape(var shape) = content { shape.text = try shape.text.map { try plain($0, p) }; content = .shape(shape) }
+            if case .table(var table) = content {
+                for i in table.rows.indices { for j in table.rows[i].indices { table.rows[i][j].fill = try fill(table.rows[i][j].fill, p); table.rows[i][j].text = try plain(table.rows[i][j].text, p) } }
+                content = .table(table)
+            }
             var result = Element(id: id, name: e.name, content: content, frame: e.frame)
             result.rotation = e.rotation; result.isFlippedHorizontally = e.isFlippedHorizontally; result.isFlippedVertically = e.isFlippedVertically
-            result.isHidden = e.isHidden; result.fill = e.fill; result.stroke = e.stroke; result.alternativeText = e.alternativeText
+            result.isHidden = e.isHidden; result.fill = try fill(e.fill, p); result.stroke = e.stroke; result.alternativeText = e.alternativeText
             result.effects = e.effects; result.link = e.link; result.isDecorative = e.isDecorative
             return result
         }
     }
     return try p.slides.enumerated().map { index, slide in
-        var result = Slide(id: "\(index)", name: slide.name, elements: try elements(slide.elements, "\(index)"), notes: slide.notes, background: slide.background)
+        var result = Slide(id: "\(index)", name: slide.name, elements: try elements(slide.elements, "\(index)"), notes: slide.notes, background: try fill(slide.background, p))
         result.isHidden = slide.isHidden; return result
     }
 }
-private func slideRoot(_ data: Data, _ path: String = "ppt/slides/slide1.xml") throws -> MarkupNode {
+func slideRoot(_ data: Data, _ path: String = "ppt/slides/slide1.xml") throws -> MarkupNode {
     try MarkupNode.parse(#require(parts(data)[path]), part: path, limits: .init())
 }
-private func shapeNodes(_ root: MarkupNode) throws -> [MarkupNode] {
+func shapeNodes(_ root: MarkupNode) throws -> [MarkupNode] {
     try #require(root.child("cSld")?.child("spTree")).children.filter { !["nvGrpSpPr", "grpSpPr"].contains($0.name) }
 }
 private func body(_ paragraphs: [Paragraph]) -> Element { .init(content: .shape(.init(text: .init(paragraphs: paragraphs), isTextBox: true)), frame: .init(x: 40, y: 40, width: 500, height: 200)) }
-private func saved(_ p: Presentation) throws -> Presentation { try Presentation(data: p.write().data) }
+func saved(_ p: Presentation) throws -> Presentation { try Presentation(data: p.write().data) }
 
 /// 段階1で保存できる値をすべて使う文書。
 private func richPresentation() throws -> Presentation {
@@ -222,7 +240,7 @@ private func marks(_ data: Data) throws -> [[String]] {
     #expect(widened == original.map { [$0[0], "新規"] + $0[1...] })
     #expect(try edit { for r in $0.rows.indices { $0.rows[r].removeLast() }; $0.columnWidths.removeLast() } == original.map { Array($0.dropLast()) })
 }
-@Test func mergedTableKeepsItsMergesAndRefusesStructuralChanges() throws {
+@Test func mergedTableKeepsItsMergesThroughEdits() throws {
     let data = try changedFixture { parts in
         let path = "ppt/slides/slide1.xml", root = try MarkupNode.parse(parts[path]!, part: path, limits: .init())
         let cells = try #require(root.descendants("tr").first).named("tc")
@@ -235,9 +253,9 @@ private func marks(_ data: Data) throws -> [[String]] {
     let q = try saved(p), table = try #require(q.slides[slide].elements[index].table)
     #expect(table.merges == merges && table[0, 0].text.plainText == "結合したまま変更")
     var r = p; try r.slides[slide].elements[index].editTable { _ = $0.unmerge(merges[0]) }
-    #expect(throws: SlideError.self) { try r.write() }
+    #expect(try saved(r).slides[slide].elements[index].table?.merges == [])
     r = p; try r.slides[slide].elements[index].editTable { $0.rows.removeLast(); $0.rowHeights.removeLast() }
-    #expect(throws: SlideError.self) { try r.write() }
+    #expect(try saved(r).slides[slide].elements[index].table == r.slides[slide].elements[index].table)
 }
 
 // MARK: 損失
@@ -274,18 +292,8 @@ private func marks(_ data: Data) throws -> [[String]] {
     let base = try Presentation(data: fixture()), image = try Image(data: fixture("fixture.png"))
     let shape = try #require(base.slides[0].elements.firstIndex { $0.preset == "roundRect" }), picture = try #require(base.slides[0].elements.firstIndex { $0.image != nil })
     let changes: [(String, Int, (inout Element) throws -> Void)] = [
-        ("gradient", shape, { $0.fill = .gradient(.init(from: .white, to: .black)) }),
-        ("pattern", shape, { $0.fill = .pattern(.init(.percent50, foreground: .white, background: .black)) }),
-        ("image fill", shape, { $0.fill = .image(.init(image)) }),
-        ("gradient line", shape, { $0.stroke = .init(fill: .gradient(.init(from: .white, to: .black))) }),
-        ("shadow", shape, { $0.effects = .init(); $0.effects?.shadow = .init() }),
         ("link", shape, { $0.link = .external("https://example.com") }),
         ("decorative", shape, { $0.isDecorative = true }),
-        ("path", shape, { var path = ShapePath(size: .init(width: 1, height: 1)); path.move(to: .init(x: 0, y: 0)); $0.content = .shape(.init(.init(path))) }),
-        ("text effects", shape, { try $0.editText { $0 = .init("A"); $0.paragraphs[0].runs[0].style.effects = .init() } }),
-        ("crop", picture, { try $0.editImage { $0.crop.left = 0.1 } }),
-        ("mask", picture, { try $0.editImage { $0.mask = .ellipse } }),
-        ("adjustments", picture, { try $0.editImage { $0.adjustments.opacity = 0.5 } }),
         ("kind", picture, { $0.content = .shape(.init()) })
     ]
     for (name, index, change) in changes {
@@ -300,7 +308,7 @@ private func marks(_ data: Data) throws -> [[String]] {
     let slides: [(String, (inout Slide) -> Void)] = [
         ("transition", { $0.transition = .init(.fade) }), ("layout", { $0.layoutID = "ppt/slideLayouts/missing.xml" }),
         ("animation", { $0.animations.append(.init(.entrance(.fade), target: .element($0.elements[0].id))) }), ("comment", { $0.comments.append(.init("確認", author: "架空", created: .init(timeIntervalSince1970: 0))) }),
-        ("background", { $0.background = .gradient(.init(from: .white, to: .black)) }), ("master shapes", { $0.showsMasterShapes = false })
+        ("master shapes", { $0.showsMasterShapes = false })
     ]
     for (name, change) in slides {
         var p = base; change(&p.slides[0])
@@ -337,11 +345,9 @@ private func marks(_ data: Data) throws -> [[String]] {
 @Test func invalidDocumentsAreRefused() throws {
     let source = try Presentation(data: fixture()), picture = try #require(source.slides[0].elements.first { $0.image != nil })
     var script = Theme(); script.bodyFont.supplementalFamilies = ["Japanese": "架空"]
-    let vector = Data("<svg xmlns='http://www.w3.org/2000/svg'/>".utf8), svg = try Image(svg: vector, fallback: fixture("fixture.png"))
     let documents: [(String, Presentation)] = [
         ("size", .init(size: .init(width: 0, height: 540), slides: [Slide()])), ("slide id", .init(slides: [Slide(id: "a"), Slide(id: "a")])), ("script tag", .init(theme: script, slides: [Slide()])),
-        ("background", .init(slides: [Slide(background: .group)])), ("image of another file", .init(slides: [Slide(elements: [picture])])),
-        ("svg", .init(slides: [Slide(elements: [.init(content: .image(svg), frame: .init(x: 0, y: 0, width: 1, height: 1))])]))
+        ("background", .init(slides: [Slide(background: .group)])), ("image of another file", .init(slides: [Slide(elements: [picture])]))
     ]
     for (name, document) in documents { #expect(throws: SlideError.self, "\(name)") { try document.write(options: .init(losses: .report)) } }
     let slides: [(String, (inout Slide) -> Void)] = [
@@ -352,8 +358,6 @@ private func marks(_ data: Data) throws -> [[String]] {
         var slide = Slide(); change(&slide)
         #expect(throws: SlideError.self, "新規スライド: \(name)") { try Presentation(slides: [slide]).write(options: .init(losses: .report)) }
     }
-    #expect(throws: SlideError.self) { try Presentation(slides: [Slide()]).write(as: .pptm) }
-    #expect(throws: SlideError.self) { try source.write(as: .pptm) }
     var strict = try Presentation(data: fixture("strict.pptx")); strict.slides.append(Slide())
     #expect(throws: SlideError.self) { try strict.write() }
     // 本文の置き場所が二つあるノートのマスターでは、どちらに書くか決められない。
@@ -368,10 +372,10 @@ private func marks(_ data: Data) throws -> [[String]] {
 @Test func identityOfExistingElementsCannotChange() throws {
     var line = Slide(); line.addText("A", frame: .init(x: 0, y: 0, width: 10, height: 10)); line.addLine(from: .init(x: 0, y: 0), to: .init(x: 9, y: 9))
     line.addTable(.init(columnWidths: [10], rowHeights: [10], rows: [[.init("B")]]), frame: .init(x: 0, y: 0, width: 10, height: 10))
-    let base = try saved(Presentation(slides: [line])), target = base.slides[0].elements[0].id
+    let base = try saved(Presentation(slides: [line]))
     let changes: [(String, Int, (inout Element) -> Void)] = [
         ("placeholder", 0, { $0.placeholder = .init(.title) }), ("text box", 0, { $0.content = .shape(.init(.rectangle, text: $0.text)) }),
-        ("connection", 1, { $0.content = .connector(.init(start: .edge(.top, of: target), end: .point(.init(x: 9, y: 9)))) }), ("table frame", 2, { $0.frame = nil })
+        ("connection", 1, { $0.content = .connector(.init(start: .edge(.top, of: "missing"), end: .point(.init(x: 9, y: 9)))) }), ("table frame", 2, { $0.frame = nil })
     ]
     for (name, index, change) in changes {
         var p = base; change(&p.slides[0].elements[index])

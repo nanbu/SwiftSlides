@@ -18,7 +18,7 @@
 
 - `python3 scripts/verify-clone-interop.py`:公開APIだけを使う別SwiftPM consumerをコンパイルし、3種類の出力をpython-pptxで独立検査。notes/chart/embedded Workbook/images/layout/master/ID/relationshipを照合。`--libreoffice`指定時は3文書の実アプリ再保存を必須にする。
 
-CIは`fail-fast: false`で、macOS（macos-26）とLinux（ubuntu-24.04）で同じテストを実行します。Swiftは、macOSだけ`swift-actions/setup-swift@v3`で6.4.0を指定し、Linuxはランナーに入っているSwift 6.4.xを使います（ランナーのSwiftが6.4.3になり、6.4.0の指定ではsetup-swiftがSwiftlyを取得して署名確認で失敗するため。[swift-actions/setup-swift#798](https://github.com/swift-actions/setup-swift/issues/798)）。APIリファレンスはSwift 6.4.0を指定したmacOSのDocCで生成します。[setup-swift v2の対応version表](https://github.com/swift-actions/setup-swift/blob/v2/src/swift-versions.ts)に6.4がないため、Swiftlyを使うv3へ移行しました（[v3は提供者がbetaとする版](https://github.com/swift-actions/setup-swift)）。DocCとsymbolgraph extractorは、PATHで選択されたSwiftの`-print-target-info`から同梱ツールを特定します。2026-12-10、この設定でCI（run 48668681921）とAPIリファレンスの両方が成功しました。iOS実行はCIでは未検証です。
+CIは`fail-fast: false`で、mainへの反映・タグ・手動実行ではmacOS（macos-26）とLinux（ubuntu-24.04）で同じテストを実行します。PRではLinuxだけを動かし、macOSの検査は手元で済ませます。Swiftは、macOSだけ`swift-actions/setup-swift@v3`で6.4.0を指定し、Linuxはランナーに入っているSwift 6.4.xを使います（ランナーのSwiftが6.4.3になり、6.4.0の指定ではsetup-swiftがSwiftlyを取得して署名確認で失敗するため。[swift-actions/setup-swift#798](https://github.com/swift-actions/setup-swift/issues/798)）。APIリファレンスはSwift 6.4.0を指定したmacOSのDocCで生成します。[setup-swift v2の対応version表](https://github.com/swift-actions/setup-swift/blob/v2/src/swift-versions.ts)に6.4がないため、Swiftlyを使うv3へ移行しました（[v3は提供者がbetaとする版](https://github.com/swift-actions/setup-swift)）。DocCとsymbolgraph extractorは、PATHで選択されたSwiftの`-print-target-info`から同梱ツールを特定します。2026-12-10、この設定でCI（run 48668681921）とAPIリファレンスの両方が成功しました。iOS実行はCIでは未検証です。
 
 ## Swift 6.4への移行
 
@@ -265,3 +265,20 @@ PowerPoint for Mac 16.118で、新規作成・既存の編集・CLIの作例の3
 元形式の詳細な値を独立したXML parserと照合する4本のスクリプトは、CLIの新しい`details-json`を使うように変えた。この照合で、明示的な「罫線なし」の詳細値が0.1.0と違っていたことが見つかり、0.1.0と同じ値へ直した。
 
 CIでは、macOS（macos-26、Swift 6.4）とLinux（ubuntu-24.04、Swift 6.4.3）の両方で`scripts/check-all.sh`が合格した。Linuxでは、macOS専用の設計書の型検査を除く。iOSとWindows版PowerPointでは、この版をまだ実行していない。
+
+## 0.3.0（作成・編集APIの段階2）の検証記録（2026-12-24）
+
+環境: macOS、Swift 6.4。設計書21節の完了条件ごとに記す。
+
+1. 新規作成・既存の編集・未変更の保存を別々のテストで確認。未変更の保存は全bytesが一致した。`swift test`は243テスト関数（本体238＋部分リンク5）が合格。
+2. 塗り・効果・画像・自由曲線の変更で、架空の未対応属性と加工情報、ほかのパーツのbytesが残ることを確認した。
+3. 塗り・効果・画像の属性・自由曲線・接続線・結合を使う文書を読み直し、IDを除いてモデルが一致した。小数の座標を持つ自由曲線は、仕様どおり拡大後の値になる。
+4. 段階2で加えた検査と判定を33か所、一つずつ外してテストを実行した。29か所で負例が失敗し、2か所は範囲外の参照で異常終了した。残る2か所（既存画像の形の指定なし、署名付き文書からの取り込み）は検出できなかったため、負例を加えた。
+5. python-pptx 1.0.2で、作成・編集・マクロ付き・マクロ除去後の文書を照合した（`scripts/verify-authoring-interop.py`）。LibreOfficeでの再保存と再読も合格し、描画した画像で塗り・影・光彩・接続線・結合の見た目を確かめた。PowerPoint for Mac 16.118.1では、作成・編集・マクロ除去後の3文書が修復を求められずに開き、塗り・効果・切り抜き・SVG・接続線・結合が指定どおりに表示された。ライセンス認証のない読み取り専用の状態で確かめたため、PowerPointでの編集と再保存、マクロ付き文書の表示は確認していない。
+6. fixtureは架空のものだけを使った。能力台帳とREADMEの対応表を同時に更新した。
+
+LibreOfficeで分かったこと: 結合が最終行まで届く表は、位置と一部の文字が失われて表示される。python-pptxだけで作った同じ形の表でも起きる。形で切り抜いた画像は、再保存で「画像で塗った図形」になる。
+
+この検証で、既存スライドの関連を相対パスで持つ文書へスライドや画像を加えると、同じ関連を重複して書いていたことが見つかり、直した。
+
+実際のマクロの動作、実際の署名を持つ文書、iOS、Windows版PowerPointでは確認していない。

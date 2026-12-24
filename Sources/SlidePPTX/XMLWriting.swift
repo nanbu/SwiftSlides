@@ -27,7 +27,11 @@ extension MarkupNode {
 /// 文字列はすべてMarkupNodeのescapeを通り、数値は書く前に検査する。
 struct PPTXXML {
     let strict: Bool
-    init(strict: Bool = false) { self.strict = strict }
+    /// 画像を文書へ加え、このパーツからの関連IDを返す。画像を置けない場所ではnil。
+    let assetID: ((Asset) throws -> String)?
+    /// モデルに現れない内容が一緒に消えるときに呼ぶ。
+    let lose: ((_ element: String, _ message: String, _ feature: FeatureID) -> Void)?
+    init(strict: Bool = false, assetID: ((Asset) throws -> String)? = nil, lose: ((String, String, FeatureID) -> Void)? = nil) { self.strict = strict; self.assetID = assetID; self.lose = lose }
 
     // DrawingML ST_ShapeType names from the public format specification.
     static let validPresets: Set<String> = ["line","lineInv","triangle","rtTriangle","rect","diamond","parallelogram","trapezoid","nonIsoscelesTrapezoid","pentagon","hexagon","heptagon","octagon","decagon","dodecagon","star4","star5","star6","star7","star8","star10","star12","star16","star24","star32","roundRect","round1Rect","round2SameRect","round2DiagRect","snipRoundRect","snip1Rect","snip2SameRect","snip2DiagRect","plaque","ellipse","teardrop","homePlate","chevron","pieWedge","pie","blockArc","donut","noSmoking","rightArrow","leftArrow","upArrow","downArrow","stripedRightArrow","notchedRightArrow","bentUpArrow","leftRightArrow","upDownArrow","leftUpArrow","leftRightUpArrow","quadArrow","leftArrowCallout","rightArrowCallout","upArrowCallout","downArrowCallout","leftRightArrowCallout","upDownArrowCallout","quadArrowCallout","bentArrow","uturnArrow","circularArrow","leftCircularArrow","leftRightCircularArrow","curvedRightArrow","curvedLeftArrow","curvedUpArrow","curvedDownArrow","swooshArrow","cube","can","lightningBolt","heart","sun","moon","smileyFace","irregularSeal1","irregularSeal2","foldedCorner","bevel","frame","halfFrame","corner","diagStripe","chord","arc","leftBracket","rightBracket","leftBrace","rightBrace","bracketPair","bracePair","straightConnector1","bentConnector2","bentConnector3","bentConnector4","bentConnector5","curvedConnector2","curvedConnector3","curvedConnector4","curvedConnector5","callout1","callout2","callout3","accentCallout1","accentCallout2","accentCallout3","borderCallout1","borderCallout2","borderCallout3","accentBorderCallout1","accentBorderCallout2","accentBorderCallout3","wedgeRectCallout","wedgeRoundRectCallout","wedgeEllipseCallout","cloudCallout","cloud","ribbon","ribbon2","ellipseRibbon","ellipseRibbon2","leftRightRibbon","verticalScroll","horizontalScroll","wave","doubleWave","plus","flowChartProcess","flowChartDecision","flowChartInputOutput","flowChartPredefinedProcess","flowChartInternalStorage","flowChartDocument","flowChartMultidocument","flowChartTerminator","flowChartPreparation","flowChartManualInput","flowChartManualOperation","flowChartConnector","flowChartPunchedCard","flowChartPunchedTape","flowChartSummingJunction","flowChartOr","flowChartCollate","flowChartSort","flowChartExtract","flowChartMerge","flowChartOfflineStorage","flowChartOnlineStorage","flowChartMagneticTape","flowChartMagneticDisk","flowChartMagneticDrum","flowChartDisplay","flowChartDelay","flowChartAlternateProcess","flowChartOffpageConnector","actionButtonBlank","actionButtonHome","actionButtonHelp","actionButtonInformation","actionButtonForwardNext","actionButtonBackPrevious","actionButtonEnd","actionButtonBeginning","actionButtonReturn","actionButtonDocument","actionButtonSound","actionButtonMovie","gear6","gear9","funnel","mathPlus","mathMinus","mathMultiply","mathDivide","mathEqual","mathNotEqual","cornerTabs","squareTabs","plaqueTabs","chartX","chartStar","chartPlus"]
@@ -81,26 +85,15 @@ struct PPTXXML {
         }
         return node
     }
-    func fill(_ fill: Fill) throws -> MarkupNode {
-        switch fill {
-        case .none: a("noFill")
-        case .solid(let value): try a("solidFill", [:], [color(value)])
-        case .group: a("grpFill")
-        case .gradient, .pattern, .image: throw SlideError.unsafeEdit("グラデーション・模様・画像の塗りの保存は未対応です")
-        }
-    }
-    func patchFill(_ node: MarkupNode, to value: Fill?, order: [String]) throws {
-        let new = try value.map(fill)
-        node.remove(Self.fills); if let new { node.insert(new, order: order) }
-    }
     /// 知らない属性と、変わっていない属性には触れない。
     func patchStroke(_ node: MarkupNode, from old: Stroke?, to new: Stroke) throws {
         if new.fill == .none {
             node.content = [.node(a("noFill"))]; node.set("w", try new.width.map { try Self.scaled($0, 12_700, Self.lengths, "線の幅") }); return
         }
         guard new.fill != .group else { throw SlideError.invalidModel("線にグループの塗りは使えません") }
+        if case .image = new.fill { throw SlideError.invalidModel("線に画像の塗りは使えません") }
         let old = old.flatMap { $0.fill == .none ? nil : $0 }
-        if old?.fill != new.fill { try patchFill(node, to: new.fill, order: Self.lineOrder) }
+        if old?.fill != new.fill { try patchFill(node, from: old?.fill, to: new.fill, order: Self.lineOrder) }
         if old == nil || old?.width != new.width { node.set("w", try new.width.map { try Self.scaled($0, 12_700, Self.lengths, "線の幅") }) }
         if old?.dash != new.dash { node.remove(["prstDash", "custDash"]); node.insert(a("prstDash", ["val": new.dash.rawValue]), order: Self.lineOrder) }
         if old == nil || old?.cap != new.cap { node.set("cap", new.cap.map { switch $0 { case .flat: "flat"; case .round: "rnd"; case .square: "sq" } }) }
@@ -135,29 +128,20 @@ struct PPTXXML {
         return usesP ? p("xfrm", attributes, children) : a("xfrm", attributes, children)
     }
     func geometry(_ value: ShapeGeometry) throws -> MarkupNode {
-        guard case .preset(let name, let adjustments) = value.kind else { throw SlideError.unsafeEdit("自由曲線の保存は未対応です") }
-        guard Self.validPresets.contains(name) else { throw SlideError.invalidModel(name.isEmpty ? "新しい図形には形の指定が必要です" : "未知の図形プリセット: \(name)") }
-        let list = a("avLst"); try patchAdjustments(list, from: [:], to: adjustments)
-        return a("prstGeom", ["prst": name], [list])
+        switch value.kind {
+        case .path(let path): return try pathGeometry(path)
+        case .preset(let name, let adjustments):
+            guard Self.validPresets.contains(name) else { throw SlideError.invalidModel(name.isEmpty ? "新しい図形には形の指定が必要です" : "未知の図形プリセット: \(name)") }
+            let list = a("avLst"); try patchAdjustments(list, from: [:], to: adjustments)
+            return a("prstGeom", ["prst": name], [list])
+        }
     }
-    private func patchAdjustments(_ list: MarkupNode, from old: [String: Double], to new: [String: Double]) throws {
+    func patchAdjustments(_ list: MarkupNode, from old: [String: Double], to new: [String: Double]) throws {
         list.content.removeAll { if case .node(let node) = $0, let name = node.attr("name") { old[name] != nil && new[name] == nil } else { false } }
         for (name, value) in new.sorted(by: { $0.key < $1.key }) where old[name] != value {
             guard name.wholeMatch(of: /[A-Za-z][A-Za-z0-9]*/) != nil else { throw SlideError.invalidModel("調整値の名前が不正です") }
             let formula = "val " + (try Self.scaled(value, 1, -2_147_483_648...2_147_483_647, "図形の調整値"))
             if let guide = list.named("gd").first(where: { $0.attr("name") == name }) { guide.set("fmla", formula) } else { list.content.append(.node(a("gd", ["name": name, "fmla": formula]))) }
-        }
-    }
-    func patchGeometry(_ properties: MarkupNode, from old: ShapeGeometry, to new: ShapeGeometry) throws {
-        guard old != new else { return }
-        guard case .preset(let before, let oldValues) = old.kind, case .preset(let after, let newValues) = new.kind else { throw SlideError.unsafeEdit("自由曲線の変更は未対応です") }
-        if before == after, let node = properties.child("prstGeom") {
-            let list = node.child("avLst") ?? a("avLst")
-            try patchAdjustments(list, from: oldValues, to: newValues)
-            if node.child("avLst") == nil { node.content.append(.node(list)) }
-        } else {
-            let node = new == .inherited ? nil : try geometry(new)
-            properties.put(node, named: "prstGeom", order: Self.shapeOrder)
         }
     }
 
@@ -166,7 +150,6 @@ struct PPTXXML {
     /// `rPr` / `defRPr` / `endParaRPr`。
     func patchStyle(_ node: MarkupNode, from old: TextStyle, to new: TextStyle) throws {
         guard old != new else { return }
-        guard old.effects == new.effects else { throw SlideError.unsafeEdit("文字の効果の保存は未対応です") }
         if old.font.size != new.font.size { node.set("sz", try new.font.size.map { try Self.scaled($0, 100, 1...4000, "文字の大きさ") }) }
         if old.bold != new.bold { node.set("b", new.bold.map(Self.flag)) }
         if old.italic != new.italic { node.set("i", new.italic.map(Self.flag)) }
@@ -182,7 +165,8 @@ struct PPTXXML {
         if old.kerningThreshold != new.kerningThreshold { node.set("kern", try new.kerningThreshold.map { try Self.scaled($0, 100, 0...4000, "字間を詰める大きさ") }) }
         if old.language != new.language { node.set("lang", new.language) }
         try patchStroke(in: node, named: "ln", from: old.outline, to: new.outline, order: Self.runOrder)
-        if old.fill != new.fill { try patchFill(node, to: new.fill, order: Self.runOrder) }
+        if old.fill != new.fill { try patchFill(node, from: old.fill, to: new.fill, order: Self.runOrder) }
+        try patchEffects(in: node, from: old.effects, to: new.effects, order: Self.runOrder)
         if old.highlight != new.highlight { node.put(try new.highlight.map { try a("highlight", [:], [color($0)]) }, named: "highlight", order: Self.runOrder) }
         for (name, before, after) in [("latin", old.font.family, new.font.family), ("ea", old.font.eastAsianFamily, new.font.eastAsianFamily), ("cs", old.font.complexScriptFamily, new.font.complexScriptFamily)] where before != after {
             // panoseなどは元のフォントの説明なので、一緒に取り替える。

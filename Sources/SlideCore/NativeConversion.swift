@@ -43,7 +43,8 @@ package struct ModelConversion {
             case .outerShadow(let value):
                 var shadow = Shadow(color: value.color ?? .black, blurRadius: value.blurRadius ?? 0, distance: value.distance ?? 0, angle: value.direction ?? 0)
                 shadow.scaleX = value.scaleX ?? 1; shadow.scaleY = value.scaleY ?? 1; shadow.rotatesWithShape = value.rotatesWithShape
-                if value.color == nil || value.skewX != nil || value.skewY != nil || value.alignment != nil || result.shadow != nil { result.hasUnmodeledEffects = true }
+                // 揃え位置は、影の大きさを変えるときだけ見た目に影響する。
+                if value.color == nil || value.skewX != nil || value.skewY != nil || value.alignment != nil && (shadow.scaleX != 1 || shadow.scaleY != 1) || result.shadow != nil { result.hasUnmodeledEffects = true }
                 result.shadow = shadow
             case .drawing(let value):
                 func n(_ key: String, _ fallback: Double = 0) -> Double { value.values[key] ?? fallback }
@@ -54,7 +55,9 @@ package struct ModelConversion {
                 case .blur: result.blurRadius = n("rad"); if value.attributes["grow"] != nil { result.hasUnmodeledEffects = true }
                 case .reflection:
                     result.reflection = .init(opacity: n("stA", 1), length: n("endPos", 1), distance: n("dist"), blurRadius: n("blurRad"))
-                    if !Set(value.attributes.keys).isSubset(of: ["stA", "endPos", "dist", "blurRad"]) { result.hasUnmodeledEffects = true }
+                    // 図形の下に上下を反転して置く、標準の向き。
+                    let standard = ["dir": "5400000", "sy": "-100000", "algn": "bl", "rotWithShape": "0"]
+                    if value.attributes.contains(where: { !["stA", "endPos", "dist", "blurRad"].contains($0.key) && standard[$0.key] != $0.value }) { result.hasUnmodeledEffects = true }
                 default: result.hasUnmodeledEffects = true
                 }
             case .unsupported: result.hasUnmodeledEffects = true

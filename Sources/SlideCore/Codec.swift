@@ -150,7 +150,7 @@ public struct WriteOptions: Sendable, Equatable, Codable {
 }
 /// 機械的に判定できる警告。part/element単位に件数を集約する。
 public struct SlideWarning: Sendable, Equatable, Codable {
-    public enum Code: String, Sendable, Codable { case unsupportedContent, uninterpretedFormatting, unsupportedPart, notesOmitted, macrosPreserved, rewrittenContent, orphanedParts, droppedContent, substitutedContent }
+    public enum Code: String, Sendable, Codable { case unsupportedContent, uninterpretedFormatting, unsupportedPart, notesOmitted, macrosPreserved, rewrittenContent, orphanedParts, droppedContent, substitutedContent, connectorDetached }
     public var code: Code
     public var part: String
     public var element: String

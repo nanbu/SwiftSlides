@@ -549,7 +549,7 @@
           "name": "カスタムgeometry・path・guides",
           "phase": "P3",
           "model": "PathGeometry",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "arc/Bezier/closeと数式、未知命令を保持"
         },
         {
@@ -663,7 +663,7 @@
           "name": "linear/path gradientとstops",
           "phase": "P3",
           "model": "Gradient",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "位置・角度・複数stop・alphaを照合"
         },
         {
@@ -671,7 +671,7 @@
           "name": "pattern/hatch fill",
           "phase": "P3",
           "model": "PatternFill",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "パターン種と前景背景色を保持"
         },
         {
@@ -679,7 +679,7 @@
           "name": "image fill/tile/stretch",
           "phase": "P3",
           "model": "ImageFill",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "asset参照・scale・tile originを保持"
         },
         {
@@ -703,7 +703,7 @@
           "name": "shadow/glow/soft edge",
           "phase": "P5",
           "model": "Effects",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "effect順・blur・方向・距離を照合"
         },
         {
@@ -711,7 +711,7 @@
           "name": "reflectionと透明度",
           "phase": "P5",
           "model": "Reflection",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "fade範囲・scale・offsetを保持"
         },
         {
@@ -957,7 +957,7 @@
           "name": "crop・source rectangle",
           "phase": "P3",
           "model": "ImageCrop",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "負cropと範囲・縦横比を照合"
         },
         {
@@ -965,7 +965,7 @@
           "name": "mask・shape crop・clip",
           "phase": "P3",
           "model": "ImageMask",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "元maskと画像を分離して維持"
         },
         {
@@ -973,7 +973,7 @@
           "name": "brightness/contrast/duotone等",
           "phase": "P5",
           "model": "ImageEffects",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "非破壊パラメータと元画像を保持"
         },
         {
@@ -981,7 +981,7 @@
           "name": "SVGとfallback・EMF/WMF等",
           "phase": "P5",
           "model": "VectorAsset",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "元assetを保持し描画不能を診断"
         },
         {
@@ -1903,7 +1903,7 @@
           "name": "署名除去・再署名",
           "phase": "P7",
           "model": "Signing",
-          "baseline": "refused",
+          "baseline": "partial",
           "acceptance": "明示操作と対象・鍵管理を分離"
         },
         {

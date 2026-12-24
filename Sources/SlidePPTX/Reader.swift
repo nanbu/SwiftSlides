@@ -7,9 +7,9 @@ package struct PPTXCodec: PreservationInspectingCodec, SlideImportingCodec {
     package init(macroEnabled: Bool = false) { format = macroEnabled ? .pptm : .pptx }
     package var capabilities: CodecCapabilities {
         .init(format: format, operations: [
-            .inspect: .partial, .read: .partial, .create: format == .pptx ? .partial : .unsupported,
+            .inspect: .partial, .read: .partial, .create: .partial,
             .edit: .partial, .preserve: .partial, .convert: .unsupported, .render: .unsupported, .play: .unsupported
-        ], notes: "直接指定の基本要素と部分編集。継承外観・再生は未解釈。未知内容は原本保持、危険編集は拒否。新規作成はPPTXのみ。詳細は対応台帳を参照。", features: PPTXFeatureCapabilities.features(for: format))
+        ], notes: "直接指定の基本要素と部分編集。継承外観・再生は未解釈。未知内容は原本保持、危険編集は拒否。詳細は対応台帳を参照。", features: PPTXFeatureCapabilities.features(for: format))
     }
     package func read(_ data: Data, options: ReadOptions = .init()) throws -> ReadResult {
         let reader = try PPTXReader(data, options: options)
@@ -155,20 +155,23 @@ struct PPTXReader {
         for child in root.children where !["sldIdLst","sldSz","notesSz","sldMasterIdLst","notesMasterIdLst","defaultTextStyle"].contains(child.name) { warn(package.mainPart,child) }
         for part in package.parts {
             try Task.checkCancellation()
-            if part.path.hasPrefix("_xmlsignatures/") { warnings.add(.unsupportedPart, part: part.path, element: "signature", message: "署名は検証しません。編集保存は拒否します", feature: "SEC-006") }
-            if part.path.hasSuffix("vbaProject.bin") { warnings.add(.macrosPreserved, part: part.path, element: "VBA", message: "マクロを原本のまま保持します。実行しません", feature: "SEC-005") }
+            if part.path.hasPrefix("_xmlsignatures/") { warnings.add(.unsupportedPart, part: part.path, element: "signature", message: "署名は検証しません。removeSignatures()を呼ぶまで編集保存は拒否します", feature: "SEC-006") }
+            if Self.isMacroProject(part.path) { warnings.add(.macrosPreserved, part: part.path, element: "VBA", message: "マクロを原本のまま保持します。実行しません", feature: "SEC-005") }
             if let type = part.contentType, ["chart","diagram","oleObject","video","audio"].contains(where: { type.localizedCaseInsensitiveContains($0) }) { warnings.add(.unsupportedPart, part: part.path, element: "part", message: "未解釈パーツを保持します") }
         }
         var presentation = Presentation(size: size, slides: slides, metadata: metadata)
         presentation.masters = try masters(root, relationships: try relationships(from: package.mainPart), conversion: &conversion)
         if let raw = root.attr("firstSlideNum"), Int(raw) == nil { throw SlideError.corruptedPackage("最初のスライド番号が不正です") }
         presentation.firstSlideNumber = root.attr("firstSlideNum").flatMap(Int.init)
+        // 別の文書へそのまま代入できるよう、bytesを持つ値にする。
+        if let macros = package.parts.first(where: { Self.isMacroProject($0.path) }) { presentation.macroProject = .init(data: try package.archive.read(macros.path), contentType: PPTXWriter.macroType) }
         var storage = Preservation(data: data, archive: package.archive, mainPart: package.mainPart, limits: options.limits, original: presentation, slidePaths: slidePaths, notesPaths: notesPaths, notesOmitted: !options.includesNotes)
         storage.workbookProvider = options.workbookProvider
         presentation.preserve(storage, format: package.format, warnings: warnings.result, parts: package.parts, details: .pptx)
         try Task.checkCancellation()
         return .init(presentation: presentation)
     }
+    static func isMacroProject(_ path: String) -> Bool { (path as NSString).lastPathComponent.lowercased() == "vbaproject.bin" }
     func readSlide(id: String, path: String) throws -> Slide {
         let node = try tree(path)
         guard node.isP, node.name == "sld", let c = node.child("cSld"), let sp = c.child("spTree") else { throw SlideError.corruptedPackage("スライド本体がありません: \(path)") }

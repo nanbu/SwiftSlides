@@ -38,11 +38,13 @@ private struct ModelSnapshot: Encodable {
     let masters: [SlideMaster]
     let sourceFormat: PresentationFormat?
     let firstSlideNumber: Int?
+    let macroProject: Asset?
+    let removesSignatures: Bool
 }
 
 extension Presentation {
     package func modelFingerprint() throws -> String {
-        try Fingerprint.encode(ModelSnapshot(size: size, slides: slides, metadata: metadata, masters: masters, sourceFormat: sourceFormat, firstSlideNumber: firstSlideNumber))
+        try Fingerprint.encode(ModelSnapshot(size: size, slides: slides, metadata: metadata, masters: masters, sourceFormat: sourceFormat, firstSlideNumber: firstSlideNumber, macroProject: macroProject, removesSignatures: removesSignatures))
     }
     package func sourceFingerprint() throws -> String {
         struct Snapshot: Encodable { let original: String; let clones: [String: SlideClone] }

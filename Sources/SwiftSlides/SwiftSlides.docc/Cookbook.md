@@ -95,6 +95,63 @@ try Layout.distribute(&elements, along: .horizontal, in: bounds)
 
 Layoutは座標計算です。文字計測やページへの自動流し込みは行いません。
 
+## グラデーション・影・切り抜き
+
+```swift
+var slide = Slide(name: "見た目")
+slide.addShape(.roundedRectangle, frame: Rect(x: 40, y: 40, width: 240, height: 120),
+    fill: .gradient(GradientFill(from: .theme(.accent1), to: .theme(.accent2), angle: 45)))
+slide.elements[0].effects = Effects(shadow: Shadow(blurRadius: 6, distance: 3, angle: 45))
+
+var photo = try Image(contentsOf: URL(filePath: "photo.png"))
+photo.crop = Insets(top: 0.1, left: 0, bottom: 0.1, right: 0)
+photo.mask = .ellipse
+slide.addImage(photo, frame: Rect(x: 320, y: 40, width: 120, height: 120), alternativeText: "担当者の写真")
+```
+
+切り抜いても、ファイルには元の画像がそのまま入ります。見せたくない部分がある画像は、先に切り抜いてから渡します。
+
+## 図形どうしを線で結ぶ
+
+```swift
+var slide = Slide(name: "流れ")
+let plan = slide.addShape("flowChartProcess", frame: Rect(x: 40, y: 40, width: 160, height: 60), text: TextBody("計画"))
+let review = slide.addShape("flowChartDecision", frame: Rect(x: 320, y: 160, width: 160, height: 90), text: TextBody("確認"))
+try slide.addConnector(from: .edge(.right, of: plan), to: .edge(.top, of: review),
+    stroke: Stroke(color: .black, width: 1.5, endArrow: .triangle))
+```
+
+接続点の並びを確認していない図形では、`.edge`はthrowします。`.site`で番号を指定してください。図形を動かしても線は自動で動きません。離れた線は、保存結果の警告`connectorDetached`で分かります。
+
+## 表の結合と行・列の増減
+
+```swift
+var table = Table(columnWidths: [120, 80, 80], rowHeights: [30, 30],
+    rows: [[TableCell("地域"), TableCell("売上"), TableCell()], [TableCell("東"), TableCell("120"), TableCell("130")]])
+try table.merge(TableRange(rows: 0..<1, columns: 1..<3))
+try table.insertRows(at: 2, count: 2)
+table[2, 0].text = TextBody("西")
+```
+
+加えた行は直前の行の書式を引き継ぎ、文字は空です。結合の途中に加えると、結合が広がります。
+
+## マクロと署名を扱う
+
+```swift
+var document = try Presentation(contentsOf: URL(filePath: "report.pptm"))
+document.macroProject = nil
+_ = try document.write(to: URL(filePath: "report.pptx"), as: .pptx)
+
+var signed = try Presentation(contentsOf: URL(filePath: "signed.pptx"))
+if signed.signatureStatus != .unsigned {
+    signed.removeSignatures()
+    signed.metadata.title = "改訂版"
+    _ = try signed.write(to: URL(filePath: "revised.pptx"))
+}
+```
+
+マクロと署名の中身は確かめません。署名し直す機能はありません。
+
 ## 読み取りと一部編集
 
 ```swift

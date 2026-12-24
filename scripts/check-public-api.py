@@ -45,6 +45,14 @@ var cell = TableCell("display", borders: CellBorders(right: Stroke.none)); cell.
 precondition(cell.value?.number == 12.5 && cell.borders.right == Stroke.none && cell.borders.left == nil)
 var merged = Table(columnWidths: [10, 10], rowHeights: [10], rows: [[cell, TableCell()]]); try merged.merge(TableRange(rows: 0..<1, columns: 0..<2))
 precondition(merged.merges.count == 1)
+try merged.insertRows(at: 1, count: 2); try merged.deleteRows(at: 1); try merged.insertColumns(at: 0); try merged.deleteColumns(at: 0)
+precondition(merged.rows.count == 2 && merged.merges.count == 1)
+var flow = Slide(); let first = flow.addShape("flowChartProcess", frame: Rect(x: 0, y: 0, width: 40, height: 20)), second = flow.addShape(.diamond, frame: Rect(x: 90, y: 60, width: 40, height: 40))
+let joined = try flow.addConnector(from: .edge(.right, of: first), to: .edge(.top, of: second), stroke: Stroke(color: .black, width: 1.5, endArrow: .triangle))
+precondition(flow.elements.last?.id == joined && flow.elements.last?.frame == Rect(x: 40, y: 10, width: 70, height: 50))
+do { try flow.addConnector(from: .edge(.right, of: first), to: .site(0, of: "missing")); fatalError("missing element") } catch SlideError.elementNotFound(id: "missing") {}
+var secured = Presentation(); secured.macroProject = Asset(data: Data(), contentType: "application/vnd.ms-office.vbaProject"); secured.removeSignatures()
+precondition(secured.signatureStatus == .unsigned && secured.macroProject != nil)
 let policies: [LossPolicy] = [.reject, .report, .allow(["TXT-003"])]
 precondition(WriteOptions().losses == policies[0])
 func nativeValues(_ p: Presentation, slide: String, element: String) throws -> (NativeDetails.Element?, SourceXMLNode?) {

@@ -114,8 +114,9 @@ enum PPTXInventory {
         return .init(parts: package.parts, identities: identities, references: references, unresolvedScopes: scopes, uninspectedParts: uninspected)
     }
 
-    static func validateDeletion(_ graph: PackageGraph, part: String, removed: Set<String>) throws {
+    static func validateDeletion(_ graph: PackageGraph, part: String, removed: Set<String>, released: Set<String> = []) throws {
         for reference in graph.references where reference.targetPart == part && reference.targetElementID.map(removed.contains) == true {
+            if reference.kind == .connector, reference.location.elementID.map(released.contains) == true { continue }
             if reference.location.elementID.map(removed.contains) != true {
                 throw SlideError.unsafeEdit("削除要素を参照しています: \(reference.location.path)")
             }

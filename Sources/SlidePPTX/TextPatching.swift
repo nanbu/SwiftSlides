@@ -137,7 +137,9 @@ struct TextPatcher {
             let origin = run.text.isEmpty || run.text == "\n" ? nil : near.first { !used.contains($0) && old[$0].text.contains(run.text) } ?? near.first { old[$0].text.contains(run.text) }
             let distance = { (i: Int) in abs(i - (previous ?? 0)) }
             let template = origin ?? old.indices.filter { old[$0].equation == nil && old[$0].style == run.style }.min { distance($0) < distance($1) }
-            result.append(try make(run, like: template.map { (nodes[$0].child("rPr"), old[$0]) }))
+            // 残るrunの、型で表せない効果までは写さない。
+            let copiesHiddenEffects = template.map { used.contains($0) && old[$0].style.effects?.hasUnmodeledEffects == true && run.style.effects?.hasUnmodeledEffects != true } ?? false
+            result.append(try make(run, like: (copiesHiddenEffects ? nil : template).map { (nodes[$0].child("rPr"), old[$0]) }))
         }
         var trailing: [Int: [MarkupNode]] = [:]
         for (index, children) in attached.sorted(by: { $0.key < $1.key }) {

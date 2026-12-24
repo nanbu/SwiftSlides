@@ -45,7 +45,7 @@ SwiftSlidesは、編集できるモデルと、元形式だけにある詳細な
 
 `Fill.gradient`は順序付きの色の区切りと色変換・角度（度）、`Fill.pattern`は模様の種類と前景・背景色、`Fill.image`は画像と切り抜き・並べ方を返す。画像の参照がない塗りは、モデルでは`nil`になる。省略された値、所在part、path内の矩形などは`NativeDetails.Element.fill`で読む。`Image.crop`は1が100%で、負値も原本どおり。省略された辺は0とする。
 
-`TableCell.borders`は四辺と対角線を持つ`CellBorders`で、`nil`は表のスタイルからの継承、`Stroke.none`は明示的な「なし」を表す。単色の罫線は作成・変更して保存できる。セルの一部だけを変えたとき、ほかの罫線と未対応の属性は残る。
+`TableCell.borders`は四辺と対角線を持つ`CellBorders`で、`nil`は表のスタイルからの継承、`Stroke.none`は明示的な「なし」を表す。罫線は単色・グラデーション・模様で作成・変更して保存できる。セルの一部だけを変えたとき、ほかの罫線と未対応の属性は残る。
 
 ODPの`TableCell.value`と`formula`は、表示文字とは別に`NativeDetails.Element.table`から読む。number/booleanは解釈できる場合だけ値を返す。日付・時間・式の評価、表示書式の推測はしない。
 
@@ -53,7 +53,7 @@ ODPの`TableCell.value`と`formula`は、表示文字とは別に`NativeDetails.
 
 `Element.media`は音声・動画の参照を返し、内部のbytesは`asset(at:)`で取得する。外部の参照は取得しない。`Slide.comments`は従来形式と新形式のコメントを、作者・本文・返信・日時・位置（pt）とともに一つの型で返す。解釈していない内容は`NativeDetails.NativeFeatureDescriptor`と診断で示す。
 
-グラデーション・模様・画像の塗り、画像の切り抜き、画面切り替え、アニメーション、メディア、コメントは読み取り専用。塗りは単色・なし・継承へ置き換えて保存できる。`scripts/verify-advanced-reading.py`が公開CLIの値をPython標準XML parserで照合する。アプリの再保存で削られた値は復元しない。
+塗り・効果・画像の切り抜きは変更して保存できる。画面切り替え、アニメーション、メディア、コメントは読み取り専用。`scripts/verify-advanced-reading.py`が公開CLIの値をPython標準XML parserで照合する。アプリの再保存で削られた値は復元しない。
 
 ## 追加の読み取り入口
 

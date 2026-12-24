@@ -309,7 +309,7 @@
       "fixture": "reading-models.pptx",
       "fixtureSHA256": "101f63e92c97fcf51aad5922d98483a2c6c7c58d7dae78cdec9533082818f9d4",
       "test": "projectionPreservesSourceAndRefusesUnsupportedEdits",
-      "scope": "自由曲線・効果・チャート・図解の変更を拒否。色変換を持つ塗りの変更は再読で一致。既存位置編集では原本を維持。"
+      "scope": "チャート・図解の変更を拒否。色変換を持つ塗りの変更は再読で一致。既存位置編集では原本を維持。"
     },
     {
       "id": "E32",
@@ -359,7 +359,7 @@
       "fixture": "reading-models-strict.pptx",
       "fixtureSHA256": "10452311bd82b52f83c3106709849673a41e0a2adaeecb0c8676fcec4fc46523",
       "test": "projectionPreservesSourceAndRefusesUnsupportedEdits",
-      "scope": "自由曲線・効果・チャート・図解の変更を拒否。色変換を持つ塗りの変更は再読で一致。既存位置編集では原本を維持。 Strictは合成名前空間変種でありStrict producerの証拠ではない。"
+      "scope": "チャート・図解の変更を拒否。色変換を持つ塗りの変更は再読で一致。既存位置編集では原本を維持。 Strictは合成名前空間変種でありStrict producerの証拠ではない。"
     },
     {
       "id": "E37",
@@ -389,7 +389,7 @@
       "fixture": "advanced-reading.pptx",
       "fixtureSHA256": "68566f641a4c7b145c62d2931b475fa62cbde889bc0e0cd7bd39e2b51fe0707c",
       "test": "advancedProjectionPreservesUnrelatedEditsAndRefusesMutations",
-      "scope": "位置編集で無関係な原本の値を保持。遷移・コメント・crop・再生設定の変更と、グラデーション等への塗りの変更・新規保存を拒否。単色・塗りなし・継承への置換えは再読で一致。"
+      "scope": "位置編集で無関係な原本の値を保持。遷移・コメント・再生設定の変更を拒否。切り抜きと塗りの変更は再読で一致。"
     },
     {
       "id": "E40",
@@ -419,7 +419,7 @@
       "fixture": "advanced-reading-strict.pptx",
       "fixtureSHA256": "93109eabdf600d5fffcf319977e06da6c431b75a90eeb9a2e40c8d0430d0bb45",
       "test": "advancedProjectionPreservesUnrelatedEditsAndRefusesMutations",
-      "scope": "位置編集で無関係な原本の値を保持。遷移・コメント・crop・再生設定の変更と、グラデーション等への塗りの変更・新規保存を拒否。単色・塗りなし・継承への置換えは再読で一致。"
+      "scope": "位置編集で無関係な原本の値を保持。遷移・コメント・再生設定の変更を拒否。切り抜きと塗りの変更は再読で一致。"
     },
     {
       "id": "E43",
@@ -998,8 +998,8 @@
       "operation": "edit",
       "fixture": "python-pptx.pptx",
       "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
-      "test": "mergedTableKeepsItsMergesAndRefusesStructuralChanges",
-      "scope": "結合を加えた表の文字だけを変更して結合を保持。結合の解除と行の削除は保存を拒否。"
+      "test": "mergedTableKeepsItsMergesThroughEdits",
+      "scope": "結合を加えた表の文字の変更・結合の解除・行の削除を保存し、再読で一致。"
     },
     {
       "id": "authoring-losses",
@@ -1030,6 +1030,146 @@
       "test": "uninterpretedElementsStayButCannotBeMovedOrCopied",
       "operation": "edit",
       "scope": "架空のURIを持つgraphicFrameを加え、名前の変更で内容のXMLが残ること、移動と別スライドへのコピーを拒否することを確認。"
+    },
+    {
+      "id": "appearance-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "newAppearancesReadBackAndCanReplaceEachOther",
+      "scope": "塗り・効果・画像の属性・自由曲線を使う新規文書を再読し、IDを除いてモデルが一致。実アプリ検証の証拠ではない。"
+    },
+    {
+      "id": "appearance-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "appearanceEditsOnFixturesReadBackAndKeepOtherParts",
+      "scope": "図形・画像の塗りと効果、背景を変更し、再読でモデルが一致。ほかのパーツのbytesを保持。"
+    },
+    {
+      "id": "structure-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "newStructuresCanBeAddedToTransitionalAndStrictSlides",
+      "scope": "既存スライドへ自由曲線・SVG画像・切り抜き・結合表・接続線を加え、再読で一致。"
+    },
+    {
+      "id": "appearance-edit-strict",
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "operation": "edit",
+      "fixture": "strict.pptx",
+      "fixtureSHA256": "d2faa745a19ec87aa7e906599c6bf07357dd669fc3ca09245acec2156607d941",
+      "test": "appearanceEditsOnFixturesReadBackAndKeepOtherParts",
+      "scope": "図形・画像の塗りと効果、背景を変更し、再読でモデルが一致。ほかのパーツのbytesを保持。 Strictは合成名前空間変種。"
+    },
+    {
+      "id": "structure-edit-strict",
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "operation": "edit",
+      "fixture": "strict.pptx",
+      "fixtureSHA256": "d2faa745a19ec87aa7e906599c6bf07357dd669fc3ca09245acec2156607d941",
+      "test": "newStructuresCanBeAddedToTransitionalAndStrictSlides",
+      "scope": "既存スライドへ自由曲線・SVG画像・切り抜き・結合表・接続線を加え、再読で一致。 Strictは合成名前空間変種。"
+    },
+    {
+      "id": "structure-connector",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "connectorsFollowTheShapesTheyJoin",
+      "scope": "6通りの辺の組合せで、端点の位置・接続先のID・接続点の番号・折れ数を照合。"
+    },
+    {
+      "id": "structure-connector-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "connectionsOfExistingSlidesCanChange",
+      "scope": "保存した文書でつなぎ替え・切り離し・接続先の削除と、離れた線の警告を確認。"
+    },
+    {
+      "id": "structure-merge",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "mergesAreWrittenTheWayPowerPointWritesThem",
+      "scope": "結合の作成と変更で、範囲と続きの印の属性を照合。"
+    },
+    {
+      "id": "structure-table",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "tableRowsAndColumnsGrowShrinkAndMoveMerges",
+      "scope": "結合した表の行・列の挿入と削除を保存し、再読で結合・寸法・内容が一致。"
+    },
+    {
+      "id": "structure-macro-create",
+      "format": "pptm",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "macro.pptm",
+      "fixtureSHA256": "4ad887cd5337aa89f666766bc6bf69c834c2d0ebb153960b92a5c4d56c52846c",
+      "test": "macrosCanBeAddedMovedAndRemoved",
+      "scope": "架空の複合ファイルbytesを持つPPTMを新規作成し、再読でbytesが一致。実マクロの動作は未検証。"
+    },
+    {
+      "id": "structure-macro-edit",
+      "format": "pptm",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "macro.pptm",
+      "fixtureSHA256": "4ad887cd5337aa89f666766bc6bf69c834c2d0ebb153960b92a5c4d56c52846c",
+      "test": "removingMacrosRemovesTheirSignaturesAndInvalidProjectsAreRefused",
+      "scope": "架空マクロの置き換えと除去で、マクロの署名・関連・Content-Typeが残らないことを確認。"
+    },
+    {
+      "id": "structure-signature",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "signaturesAreRemovedOnlyOnRequest",
+      "scope": "架空署名パーツを取り除き、関連とContent-Typeが残らず、ほかのパーツのbytesが一致することを確認。"
+    },
+    {
+      "id": "appearance-create-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "pictureEditsKeepTheOriginalBytesAndProcessingData",
+      "scope": "既存画像の切り抜き・形・補正を変更し、元画像のbytes・未対応の補正・加工情報を保持。画像の差し替えでは加工情報の損失を報告。"
+    },
+    {
+      "id": "appearance-svg",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "vectorImagesKeepTheirFallbackAndEqualImagesShareOnePart",
+      "scope": "SVGと代替画像の組を新規保存し、同じbytesのパーツをまとめることを確認。"
     }
   ],
   "capabilities": [
@@ -1239,11 +1379,12 @@
       "profile": "ooxmlTransitional",
       "feature": "SEC-005",
       "operation": "edit",
-      "status": "preserveOnly",
+      "status": "partial",
       "evidence": [
-        "E12"
+        "E12",
+        "structure-macro-edit"
       ],
-      "notes": "metadata変更時に元VBA bytesを保持。実マクロの解釈・実行・新規生成・除去は提供しない。"
+      "notes": "元のbytesの保持・置き換え・除去。実マクロの解釈と実行はしない。"
     },
     {
       "format": "pptm",
@@ -1265,7 +1406,7 @@
       "evidence": [
         "E13"
       ],
-      "notes": "既存PNG画像の差替えと代替文を確認。crop/effectの変更は含まない。"
+      "notes": "既存PNG画像の差替えと代替文を確認。"
     },
     {
       "format": "pptx",
@@ -1283,11 +1424,12 @@
       "profile": "ooxmlTransitional",
       "feature": "SEC-006",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "partial",
       "evidence": [
-        "E15"
+        "E15",
+        "structure-signature"
       ],
-      "notes": "署名パーツがある資料の編集保存を拒否する。"
+      "notes": "署名がある資料の編集保存は、署名を取り除くまで拒否する。"
     },
     {
       "format": "pptx",
@@ -1323,7 +1465,7 @@
         "authoring-create",
         "E17"
       ],
-      "notes": "PNG等の埋込画像と代替文を新規保存。crop・補正・SVGは未対応。"
+      "notes": "PNG等の埋込画像と代替文を新規保存。"
     },
     {
       "format": "pptx",
@@ -1654,22 +1796,23 @@
       "profile": "ooxmlTransitional",
       "feature": "GEO-004",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "partial",
       "evidence": [
+        "structure-edit",
         "E31"
       ],
-      "notes": "自由曲線の作成・変更は保存を拒否。位置の変更では原本を維持。"
+      "notes": "自由曲線を作成・変更。型で表せない形は保持し、置き換えだけできる。"
     },
     {
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "feature": "PNT-009",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "partial",
       "evidence": [
-        "E31"
+        "appearance-edit"
       ],
-      "notes": "効果の作成・変更は保存を拒否。位置の変更では原本を維持。"
+      "notes": "影・内側の影・光彩・ぼかしを作成・変更。型にない効果は保持し、消える編集は損失として報告。"
     },
     {
       "format": "pptx",
@@ -1842,22 +1985,23 @@
       "profile": "ooxmlStrict",
       "feature": "GEO-004",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "partial",
       "evidence": [
+        "structure-edit-strict",
         "E36"
       ],
-      "notes": "自由曲線の作成・変更は保存を拒否。位置の変更では原本を維持。"
+      "notes": "自由曲線を作成。型で表せない形は保持し、置き換えだけできる。"
     },
     {
       "format": "pptx",
       "profile": "ooxmlStrict",
       "feature": "PNT-009",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "partial",
       "evidence": [
-        "E36"
+        "appearance-edit-strict"
       ],
-      "notes": "効果の作成・変更は保存を拒否。位置の変更では原本を維持。"
+      "notes": "影・内側の影・光彩・ぼかしを作成・変更。型にない効果は保持し、消える編集は損失として報告。"
     },
     {
       "format": "pptx",
@@ -1992,44 +2136,45 @@
       "profile": "ooxmlTransitional",
       "feature": "PNT-004",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "partial",
       "evidence": [
-        "E39"
+        "appearance-edit"
       ],
-      "notes": "この塗りの作成・変更は保存を拒否。単色・なし・継承への置換えはできる。未変更部分は保持。"
+      "notes": "直線・円・四角・図形に沿うグラデーションを作成・変更。型にない反転と範囲は同じ種類の変更で保持。"
     },
     {
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "feature": "PNT-005",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "partial",
       "evidence": [
-        "E39"
+        "appearance-edit"
       ],
-      "notes": "この塗りの作成・変更は保存を拒否。単色・なし・継承への置換えはできる。未変更部分は保持。"
+      "notes": "模様の種類と前景・背景色を作成・変更。"
     },
     {
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "feature": "PNT-006",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "partial",
       "evidence": [
-        "E39"
+        "appearance-edit"
       ],
-      "notes": "この塗りの作成・変更は保存を拒否。単色・なし・継承への置換えはできる。未変更部分は保持。"
+      "notes": "画像の塗りの引き伸ばし・並べ方・切り抜きを作成・変更。線の画像塗りは対象外。"
     },
     {
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "feature": "IMG-003",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "partial",
       "evidence": [
+        "structure-edit",
         "E39"
       ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
+      "notes": "切り抜きの割合を変更。元の画像のbytesは変えない。"
     },
     {
       "format": "pptx",
@@ -2201,44 +2346,45 @@
       "profile": "ooxmlStrict",
       "feature": "PNT-004",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "partial",
       "evidence": [
-        "E42"
+        "appearance-edit-strict"
       ],
-      "notes": "この塗りの作成・変更は保存を拒否。単色・なし・継承への置換えはできる。未変更部分は保持。"
+      "notes": "直線・円・四角・図形に沿うグラデーションを作成・変更。型にない反転と範囲は同じ種類の変更で保持。"
     },
     {
       "format": "pptx",
       "profile": "ooxmlStrict",
       "feature": "PNT-005",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "partial",
       "evidence": [
-        "E42"
+        "appearance-edit-strict"
       ],
-      "notes": "この塗りの作成・変更は保存を拒否。単色・なし・継承への置換えはできる。未変更部分は保持。"
+      "notes": "模様の種類と前景・背景色を作成・変更。"
     },
     {
       "format": "pptx",
       "profile": "ooxmlStrict",
       "feature": "PNT-006",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "partial",
       "evidence": [
-        "E42"
+        "appearance-edit-strict"
       ],
-      "notes": "この塗りの作成・変更は保存を拒否。単色・なし・継承への置換えはできる。未変更部分は保持。"
+      "notes": "画像の塗りの引き伸ばし・並べ方・切り抜きを作成・変更。線の画像塗りは対象外。"
     },
     {
       "format": "pptx",
       "profile": "ooxmlStrict",
       "feature": "IMG-003",
       "operation": "edit",
-      "status": "unsupported",
+      "status": "partial",
       "evidence": [
+        "structure-edit-strict",
         "E42"
       ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
+      "notes": "切り抜きの割合を変更。元の画像のbytesは変えない。"
     },
     {
       "format": "pptx",
@@ -3281,9 +3427,10 @@
       "operation": "create",
       "status": "partial",
       "evidence": [
-        "authoring-create"
+        "authoring-create",
+        "appearance-create"
       ],
-      "notes": "文字の単色塗り・単色の輪郭・蛍光ペンを新規保存。影とグラデーションは未対応。"
+      "notes": "文字の塗り・輪郭・蛍光ペン・効果を新規保存。"
     },
     {
       "format": "pptx",
@@ -3426,7 +3573,7 @@
       "evidence": [
         "authoring-create"
       ],
-      "notes": "単色・塗りなし・継承と背景の単色を新規保存。"
+      "notes": "単色・塗りなし・継承と背景の塗りを新規保存。"
     },
     {
       "format": "pptx",
@@ -3435,9 +3582,10 @@
       "operation": "create",
       "status": "partial",
       "evidence": [
-        "authoring-create"
+        "authoring-create",
+        "appearance-create"
       ],
-      "notes": "線の幅・破線・端・角を新規保存。複合線は未対応。"
+      "notes": "線の幅・破線・端・角・グラデーション・模様を新規保存。複合線は未対応。"
     },
     {
       "format": "pptx",
@@ -3569,7 +3717,7 @@
       "evidence": [
         "authoring-edit"
       ],
-      "notes": "既存要素の位置を変更し、ほかの内容を保持。接続先のある接続線の端点変更は未対応。"
+      "notes": "既存要素の位置を変更し、ほかの内容を保持。"
     },
     {
       "format": "pptx",
@@ -3658,9 +3806,10 @@
       "operation": "edit",
       "status": "partial",
       "evidence": [
-        "authoring-merge"
+        "authoring-merge",
+        "structure-table"
       ],
-      "notes": "結合を保ったまま内容を変更。結合の変更と結合表の行数・列数の変更は未対応。"
+      "notes": "結合の作成・変更・解除を保存。"
     },
     {
       "format": "pptx",
@@ -3669,9 +3818,242 @@
       "operation": "edit",
       "status": "partial",
       "evidence": [
-        "authoring-table"
+        "authoring-table",
+        "structure-table"
       ],
-      "notes": "非結合表の行・列の追加と削除。残るセルの未対応属性を保持。並べ替えのAPIは未提供。"
+      "notes": "行・列の追加と削除。結合は広げ、縮める。残るセルの未対応属性を保持。並べ替えのAPIは未提供。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "PNT-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "appearance-create"
+      ],
+      "notes": "直線・円・四角・図形に沿うグラデーションを新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "PNT-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "appearance-create"
+      ],
+      "notes": "模様の種類と前景・背景色を新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "PNT-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "appearance-create"
+      ],
+      "notes": "画像の塗りの引き伸ばし・並べ方・切り抜きを新規保存。線の画像塗りは対象外。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "PNT-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "appearance-create"
+      ],
+      "notes": "影・内側の影・光彩・ぼかしを新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "PNT-010",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "appearance-create"
+      ],
+      "notes": "標準の向きの反射を新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "PNT-010",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "appearance-edit"
+      ],
+      "notes": "標準の向きの反射を作成・変更。フェードの向きなどは型になく、原本で保持。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "PNT-010",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "appearance-edit-strict"
+      ],
+      "notes": "標準の向きの反射を作成・変更。フェードの向きなどは型になく、原本で保持。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "GEO-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "appearance-create"
+      ],
+      "notes": "一つのパスの線・曲線・円弧・閉じるを新規保存。座標は整数へ丸める。式・複数パスは未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "GEO-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "structure-connector"
+      ],
+      "notes": "接続点の並びを確認した図形の辺、または番号を指定した接続線を新規保存。経路の計算はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "GEO-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "structure-connector-edit",
+        "structure-edit"
+      ],
+      "notes": "つなぎ替えと切り離しを保存。接続先を動かしても線は動かさず、離れたことを警告。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "GEO-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "structure-edit-strict"
+      ],
+      "notes": "既存スライドへ接続線を追加。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "IMG-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "appearance-create"
+      ],
+      "notes": "切り抜きの割合を新規保存。元の画像のbytesは変えない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "IMG-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "appearance-create"
+      ],
+      "notes": "画像を切り抜く形を新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "IMG-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "appearance-create-edit"
+      ],
+      "notes": "画像を切り抜く形を変更。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "IMG-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "appearance-create"
+      ],
+      "notes": "不透明度・明るさ・コントラスト・白黒・2色の補正を新規保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "IMG-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "appearance-create-edit"
+      ],
+      "notes": "不透明度・明るさ・コントラスト・白黒・2色の補正を変更。ほかの補正は保持のみ。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "IMG-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "appearance-svg"
+      ],
+      "notes": "SVGと代替画像の組を新規保存。SVGの中身は検査せず、代替画像も作らない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "IMG-010",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "appearance-svg"
+      ],
+      "notes": "一つの保存で加えた同じbytesの画像をまとめる。原本の画像とは照合しない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TBL-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "structure-merge"
+      ],
+      "notes": "結合した表を新規保存。"
+    },
+    {
+      "format": "pptm",
+      "profile": "ooxmlTransitional",
+      "feature": "SEC-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "structure-macro-create"
+      ],
+      "notes": "渡された`vbaProject.bin`を入れたPPTMを新規作成。解析・実行・VBAからの生成はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "SEC-007",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "structure-signature"
+      ],
+      "notes": "明示した呼出しで署名を取り除く。再署名は提供しない。"
     }
   ]
 }
