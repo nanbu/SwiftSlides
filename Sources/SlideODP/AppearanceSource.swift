@@ -24,7 +24,7 @@ enum ODPAppearance {
                     let n = counts[kind, default: 0]; counts[kind] = n + 1
                     let placeholder = layouts[name]!.placeholder(kind, n)
                     result.placeholders[slide.id, default: [:]][element.id] = .some(placeholder)
-                    if let base = placeholder.flatMap({ p in layouts[name]!.frames.first { $0.placeholder == p } }) { value.unfill(from: base) }
+                    if let base = placeholder.flatMap({ p in layouts[name]!.frames.first { $0.placeholder == p } }) { value.markUnbulleted(); value.unfill(from: base) }
                 }
                 // 図形と画像のほかは、塗りや線を持てない。
                 switch element.content {
@@ -85,7 +85,7 @@ enum ODPAppearance {
             if placeholder.kind != .title { bodies += 1; placeholder.index = bodies }
             var frame = element; frame.placeholder = placeholder
             shape.geometry = .rectangle; shape.isTextBox = false; var text = shape.text ?? .init(); text.paragraphs = [.init()]; shape.text = text
-            frame.content = .shape(shape); frames.append(frame)
+            frame.content = .shape(shape); frame.markUnbulleted(); frames.append(frame)
         }
         let parser = document.parser(slideID: name, options: document.options, part: "styles.xml", resolves: true)
         var background: SlideCore.Fill?
@@ -117,6 +117,13 @@ enum ODPAppearance {
 }
 
 extension SlideCore.Element {
+    /// 本文の枠の、記号を持たない段に「記号なし」と書く。変換先では、マスターの本文の記号を継承するため。
+    fileprivate mutating func markUnbulleted() {
+        guard let kind = placeholder?.kind, kind != .title, case .shape(var shape) = content, var levels = shape.text?.levelStyles, let first = levels.first else { return }
+        if kind != .body { levels += Array(repeating: first, count: max(0, 9 - levels.count)) }
+        for i in levels.indices where levels[i].paragraph.bullet == nil { levels[i].paragraph.bullet = Bullet.none }
+        shape.text?.levelStyles = levels; content = .shape(shape)
+    }
     /// 継承元と同じ値を外す。
     fileprivate mutating func unfill(from base: SlideCore.Element) {
         if fill == base.fill { fill = nil }; if stroke == base.stroke { stroke = nil }; if effects == base.effects { effects = nil }

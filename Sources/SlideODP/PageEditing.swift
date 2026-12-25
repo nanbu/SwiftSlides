@@ -196,6 +196,7 @@ final class ODPPageEditor {
         else {
             let style = try pair({ try context.ownStyle(a) }, { try context.ownStyle(b) }), isPresentation = node.value("presentation:style-name") != nil
             restyle(node, isPresentation ? "presentation:style-name" : "draw:style-name", family: isPresentation ? "presentation" : "graphic", from: style.old, to: style.new)
+            if a.fill != b.fill, let name = node.value("draw:text-style-name") { node.setODF("draw:text-style-name", styles.withoutFill(name)) }
         }
         // 位置と中身
         switch (a.content, b.content) {

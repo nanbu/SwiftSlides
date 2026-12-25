@@ -26,6 +26,18 @@ final class ODPStyleEditor {
         let node = base(name, family: family); Self.apply(from: old, to: new, on: node)
         return register(node, family: family)
     }
+    /// 図形の指す段落書式から、塗りの写しを外す。LibreOfficeは同じ塗りをここにも書き、図形の書式より優先して読む。
+    func withoutFill(_ name: String?) -> String? {
+        guard let node = original(name, family: "paragraph")?.copy else { return name }
+        var hasFill = false
+        for holder in node.children where holder.matches("loext:graphic-properties") {
+            for key in holder.attributeNames.values where key.hasPrefix("draw:fill") || key.hasPrefix("draw:opacity") { holder.setODF(key, nil); hasFill = true }
+            if holder.children.contains(where: { $0.name == "fill-complex-color" }) { holder.remove { $0.name == "fill-complex-color" }; hasFill = true }
+        }
+        guard hasFill else { return name }
+        node.remove { Self.isProperties($0) && $0.attributes.isEmpty && $0.children.isEmpty }
+        return register(node, family: "paragraph")
+    }
     /// 書式を登録して名前を返す。何も持たなければnil。
     func register(_ node: MarkupNode, family: String) -> String? {
         node.setODF("style:name", nil)

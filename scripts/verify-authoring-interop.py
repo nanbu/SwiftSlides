@@ -31,6 +31,7 @@ R = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
 MC = '{http://schemas.openxmlformats.org/markup-compatibility/2006}'
 OUTPUTS = ['created.pptx', 'edited.pptx', 'charts.pptx', 'chart-edited.pptx', 'charts-edited.pptx', 'layouts.pptx', 'template.pptx', 'motion.pptx', 'motion-edited.pptx',
            'objects.pptx', 'review.pptx', 'review-classic.pptx', 'review-edited.pptx']
+ODP_OUTPUTS = ['created.odp', 'charts.odp', 'layouts.odp', 'objects.odp', 'review.odp', 'odp-edited.odp']
 SWIFT = r'''
 import Foundation
 import SwiftSlides
@@ -251,6 +252,20 @@ for (name, p) in [("objects.pptx", try objects(image, model: folder.appending(pa
     // 系列を増やすと埋込ブックを作り直し、書き換えの警告だけが出る。
     precondition(result.warnings.allSatisfy { name == "charts-edited.pptx" && $0.code == .rewrittenContent || name == "template.pptx" && $0.code == .orphanedParts }, "\(result.warnings)")
 }
+// ODPへの書き出しと、LibreOfficeが保存したODPの編集・変換。
+for name in ["created", "charts", "layouts", "objects", "review"] {
+    _ = try Presentation(contentsOf: folder.appending(path: name + ".pptx")).write(to: folder.appending(path: name + ".odp"), as: .odp, options: .init(losses: .report))
+}
+let odpSource = try Data(contentsOf: URL(filePath: CommandLine.arguments[2]).deletingLastPathComponent().appending(path: "libreoffice.odp"))
+var odp = try Presentation(data: odpSource)
+let unchangedODP = try odp.write(); _ = try odp.write(to: folder.appending(path: "odp-converted.pptx"), as: .pptx, options: .init(losses: .report))
+precondition(unchangedODP.data == odpSource)
+if case .shape(var shape) = odp.slides[0].elements[1].content { shape.text!.paragraphs.append(.init("追加した段落")); odp.slides[0].elements[1].content = .shape(shape) }
+odp.slides[0].elements[3].fill = .solid(.rgb("CC0011"))
+if case .table(var table) = odp.slides[0].elements[4].content { table.rows[1][1].text = .init("変更"); try table.insertRows(at: 2); table.rows[2] = table.columnWidths.map { _ in TableCell("追加行") }; odp.slides[0].elements[4].content = .table(table) }
+if case .chart(var chart) = odp.slides[1].elements[0].content, case .values(var values) = chart.series[0].data { values[0] = 77.5; chart.series[0].data = .values(values); odp.slides[1].elements[0].content = .chart(chart) }
+odp.slides[0].notes!.paragraphs = [.init("変更したノート")]; odp.slides.append({ var slide = Slide(name: "追加"); slide.addText("追加したスライド", frame: Rect(x: 60, y: 30, width: 600, height: 40)); return slide }())
+_ = try odp.write(to: folder.appending(path: "odp-edited.odp"))
 var macros = edited; macros.macroProject = .init(data: Data([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) + Data("fictional".utf8), contentType: "application/vnd.ms-office.vbaProject")
 _ = try macros.write(to: folder.appending(path: "macros.pptm"), as: .pptm)
 var plain = try Presentation(contentsOf: folder.appending(path: "macros.pptm")); plain.macroProject = nil
@@ -612,6 +627,67 @@ def check_edited(path, original, resaved=False):
         assert len({(f.size, f.bold, f.name) for f in fonts}) == 1
 
 
+def values_of(chart):
+    """The numbers of every series, in any order: LibreOffice groups the series of a chart by type."""
+    series = chart.part._element.iter(C + 'ser')
+    return sorted([float(v.text) for box in ser if box.tag in (C + 'val', C + 'yVal') for v in box.iter(C + 'v')] for ser in series)
+
+
+def summary(path):
+    """What must survive any format: texts, tables, charts and notes of every slide."""
+    def walk(shapes):
+        for shape in shapes:
+            yield from walk(shape.shapes) if shape.shape_type == MSO_SHAPE_TYPE.GROUP else [shape]
+    result = []
+    for slide in Presentation(path).slides:
+        shapes = list(walk(slide.shapes))
+        texts = sorted(' '.join(s.text_frame.text.split()) for s in shapes if s.has_text_frame and s.text_frame.text.strip())
+        tables = [[[c.text for c in row.cells] for row in s.table.rows] for s in shapes if getattr(s, 'has_table', False) and s.has_table]
+        charts = [values_of(s.chart) for s in shapes if getattr(s, 'has_chart', False) and s.has_chart]
+        notes = ' '.join(slide.notes_slide.notes_text_frame.text.split()) if slide.has_notes_slide and slide.notes_slide.notes_text_frame is not None else ''
+        result.append({'texts': texts, 'tables': tables, 'charts': charts, 'notes': notes})
+    return result
+
+
+def check_odp_package(path):
+    """The package rules of ODF that a reader relies on before it parses any content."""
+    office = '{urn:oasis:names:tc:opendocument:xmlns:office:1.0}'
+    manifest = '{urn:oasis:names:tc:opendocument:xmlns:manifest:1.0}'
+    with zipfile.ZipFile(path) as z:
+        first = z.infolist()[0]
+        assert (first.filename, first.compress_type, first.extra) == ('mimetype', zipfile.ZIP_STORED, b'')
+        assert z.read('mimetype') == b'application/vnd.oasis.opendocument.presentation'
+        listed = {e.get(manifest + 'full-path') for e in etree.fromstring(z.read('META-INF/manifest.xml'))}
+        parts = {n for n in z.namelist() if not n.endswith('/') and n != 'mimetype' and not n.startswith('META-INF/')}
+        assert parts <= listed and {n for n in listed if not n.endswith('/')} <= parts, (path.name, parts ^ listed)
+        for name in parts:
+            if name.endswith('.xml'):
+                root = etree.fromstring(z.read(name))
+                names = [e.get('{urn:oasis:names:tc:opendocument:xmlns:style:1.0}name') for e in root.iterfind(office + 'automatic-styles/')]
+                families = [e.get('{urn:oasis:names:tc:opendocument:xmlns:style:1.0}family') for e in root.iterfind(office + 'automatic-styles/')]
+                assert len(set(zip(names, families))) == len(names), (path.name, name)
+
+
+def check_odp(folder, converted):
+    """`converted` holds what LibreOffice read from every ODP, saved again as PPTX."""
+    for name in ['created', 'charts', 'layouts', 'review']:
+        ours, theirs = summary(folder / (name + '.pptx')), summary(converted / (name + '.pptx'))
+        assert len(ours) == len(theirs), name
+        for i, (a, b) in enumerate(zip(ours, theirs)):
+            # LibreOffice writes a placeholder such as <number> as the cached text of a slide number field.
+            b['texts'] = [re.sub(r'<(番号|number)>', str(i + 1), t) for t in b['texts']]
+            assert a == b, (name, i, a, b)
+    # LibreOffice exports equations and pictures of models differently, so only the slides and plain texts are compared.
+    ours, theirs = summary(folder / 'objects.pptx'), summary(converted / 'objects.pptx')
+    assert len(ours) == len(theirs) and ours[2:] == theirs[2:], (ours[2:], theirs[2:])
+    edited = summary(converted / 'odp-edited.pptx')
+    assert len(edited) == 3 and edited[2]['texts'] == ['追加したスライド'] and '顧客集中 追加した段落' in edited[0]['texts']
+    assert edited[0]['notes'] == '変更したノート' and edited[1]['charts'][0][0][0] == 77.5
+    assert edited[0]['tables'][0][1][1] == '変更' and edited[0]['tables'][0][2] == ['追加行'] * 3
+    fills = [s.fill.fore_color.rgb for s in Presentation(converted / 'odp-edited.pptx').slides[0].shapes if s.has_text_frame and s.text_frame.text == '実行']
+    assert [str(f) for f in fills] == ['CC0011']
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--libreoffice', action='store_true')
@@ -643,12 +719,16 @@ def main():
         check_motion_edited(temp / 'motion-edited.pptx')
         check_objects(temp / 'objects.pptx')
         check_review(temp)
+        for name in ODP_OUTPUTS:
+            check_odp_package(temp / name)
+        source = summary(temp / 'odp-converted.pptx')
+        assert len(source) == 2 and '顧客集中' in source[0]['texts'] and len(source[0]['tables']) == 1 and len(source[1]['charts']) == 1 and source[0]['notes'] == '架空データの提案資料です。'
         if args.schema_dir:
             check_schema([temp / name for name in OUTPUTS], args.schema_dir, original)
-        print('Authoring: python-pptx checks passed for created, edited, chart, layout, template, motion, object, review and macro-enabled decks')
+        print('Authoring: python-pptx and ODF package checks passed for created, edited, chart, layout, template, motion, object, review and macro-enabled decks')
         if args.keep:
             args.keep.mkdir(parents=True, exist_ok=True)
-            for name in OUTPUTS + ['macros.pptm', 'without-macros.pptx']:
+            for name in OUTPUTS + ODP_OUTPUTS + ['macros.pptm', 'without-macros.pptx', 'odp-converted.pptx']:
                 shutil.copyfile(temp / name, args.keep / name)
         if args.libreoffice:
             mac = Path('/Applications/LibreOffice.app/Contents/MacOS/soffice')
@@ -667,7 +747,11 @@ def main():
             check_motion(out / 'motion.pptx', resaved=True)
             check_motion_edited(out / 'motion-edited.pptx', resaved=True)
             check_objects(out / 'objects.pptx', resaved=True)
-            print('Authoring: LibreOffice resave checks passed')
+            opened = temp / 'from-odp'
+            subprocess.run([soffice, '-env:UserInstallation=' + (temp / 'profile').as_uri(), '--headless', '--convert-to',
+                            'pptx:Impress MS PowerPoint 2007 XML', '--outdir', str(opened)] + [str(temp / name) for name in ODP_OUTPUTS], check=True, timeout=120)
+            check_odp(temp, opened)
+            print('Authoring: LibreOffice resave and ODP checks passed')
 
 
 if __name__ == '__main__':

@@ -175,8 +175,6 @@ private func MarkupText(_ xml: String) -> String { xml.replacing(/<([\w:-]+)([^<
     guard case .chart(let value) = result.slides[1].elements[0].content, case .values(let values) = value.series[0].data else { Issue.record("グラフ"); return }
     #expect(values[0] == 77.5 && value.title == "新しい題名")
     try edit(parts: object, ignoring: [": なし →"]) { deck in try chart(&deck) { var series = $0.series[0]; series.name = "追加"; $0.series.append(series) } }
-    var filled = try Presentation(data: try fixture(producer)); filled.slides[1].elements[0].fill = .solid(sharp)
-    #expect(throws: SlideError.self) { try filled.write() }
 }
 
 @Test func odpSlidesEdit() throws {
@@ -227,23 +225,79 @@ private func MarkupText(_ xml: String) -> String { xml.replacing(/<([\w:-]+)([^<
     #expect(output["META-INF/documentsignatures.xml"] == nil)
 }
 
-@Test func odpRejectsEditsItCannotWrite() throws {
-    func rejects(_ name: String = producer, sourceLocation: SourceLocation = #_sourceLocation, _ change: (inout Presentation) throws -> Void) throws {
-        var deck = try Presentation(data: try fixture(name)); try change(&deck)
-        #expect(throws: SlideError.self, sourceLocation: sourceLocation) { try deck.write() }
+/// 理由の文言まで確かめる。別の検査が先に断っても合格にしない。
+private func rejects(_ reason: String, _ data: Data? = nil, options: ReadOptions = .init(), sourceLocation: SourceLocation = #_sourceLocation, _ change: (inout Presentation) throws -> Void) throws {
+    var deck = try Presentation(data: try data ?? fixture(producer), options: options); try change(&deck)
+    do { _ = try deck.write(); Issue.record("保存できてしまいました: \(reason)", sourceLocation: sourceLocation) }
+    catch let error as SlideError { #expect("\(error)".contains(reason), "\(error)", sourceLocation: sourceLocation) }
+}
+/// content.xmlの文字列を置き換えた文書。
+private func rewritten(_ name: String = "styles.odp", part: String = "content.xml", pairs: [(String, String)]) throws -> Data {
+    try changedFixture(name) { parts in
+        var xml = String(decoding: parts[part]!, as: UTF8.self)
+        for (old, new) in pairs { try #require(xml.contains(old)); xml = xml.replacingOccurrences(of: old, with: new) }
+        parts[part] = Data(xml.utf8)
     }
-    try rejects { deck in try shape(&deck, 0) { $0.isTextBox = true } }
-    try rejects { deck in try table(&deck) { $0.rows[0].removeLast() } }
-    try rejects { $0.slides[0].elements[4].fill = .solid(sharp) }
-    try rejects { $0.slides[0].elements[6].stroke = Stroke(color: sharp, width: 1) }
+}
+
+@Test func odpRejectsEditsItCannotWrite() throws {
+    try rejects("文字枠と図形の切り替え") { deck in try shape(&deck, 0) { $0.isTextBox = true } }
+    try rejects("表") { deck in try table(&deck) { $0.rows[0].removeLast() } }
+    try rejects("表の塗りと線はセルに指定") { $0.slides[0].elements[4].fill = .solid(sharp) }
+    try rejects("表のスタイルは変えられません") { deck in try table(&deck) { $0.style = .init(rawValue: "{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}") } }
+    try rejects("グループには") { $0.slides[0].elements[6].stroke = Stroke(color: sharp, width: 1) }
     let other = try Presentation(data: try fixture()).masters
-    try rejects { $0.masters = other }
-    try rejects { $0.slides[0].elements[1].frame?.width = -1 }
-    try rejects { $0.slides[0].elements[1].frame?.x = .nan }
+    try rejects("マスターとテーマは変えられません") { $0.masters = other }
+    try rejects("レイアウトは変えられません") { $0.slides[0].layoutID = "other" }
+    try rejects("VBAのマクロを保存できません") { $0.macroProject = .init(data: Data([1]), contentType: "application/vnd.ms-office.vbaProject") }
+    try rejects("寸法") { $0.slides[0].elements[1].frame?.width = -1 }
+    try rejects("寸法") { $0.slides[0].elements[1].frame?.x = .nan }
+    try rejects("ノートを読まずに開いた", options: .init(includesNotes: false)) { $0.slides[0].notes = .init("変更") }
+    try rejects("接続先の要素があり") { deck in
+        guard case .connector(var line) = deck.slides[0].elements[2].content else { Issue.record("線"); return }
+        line.end = .edge(.left, of: "missing"); deck.slides[0].elements[2].content = .connector(line)
+    }
+    try rejects("チャートの要素の塗り") { $0.slides[1].elements[0].fill = .solid(sharp) }
     // 書けない効果は、損失として断る。許すと、残せる部分だけを書く。
     var deck = try Presentation(data: try fixture(producer)); deck.slides[0].elements[1].effects = .init(); deck.slides[0].elements[1].effects?.reflection = .init()
     #expect(throws: SlideError.self) { try deck.write() }
     #expect(try deck.write(options: .init(losses: .report)).warnings.contains { $0.code == .droppedContent })
+}
+
+@Test func odpRejectsEditsNextToContentItDoesNotUnderstand() throws {
+    // 解釈していない行内要素のある段落は、書式だけを変えられる。
+    let inline = try rewritten(pairs: [("Hello<text:s", "Hello<text:fictional/><text:s")])
+    try rejects("解釈していない内容を含む段落", inline) { deck in try shape(&deck, 0) { $0.text?.paragraphs[0].runs[0].content = .text("変更") } }
+    var styled = try Presentation(data: inline); try shape(&styled, 0) { $0.text?.paragraphs.append(.init("最後")) }
+    #expect(try contentXML(styled).contains("<text:fictional"))
+    // 中身を解釈しない要素は、位置だけを変えられる。
+    let opaque = try rewritten(pairs: [("<draw:g xml:id", "<draw:fictional svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"2cm\" svg:height=\"2cm\"/><draw:g xml:id")])
+    // ノートのページにほかの内容があるとき。
+    let crowded = try rewritten(pairs: [("<presentation:notes>", "<presentation:notes><draw:rect svg:x=\"0pt\" svg:y=\"0pt\" svg:width=\"1pt\" svg:height=\"1pt\"/>")])
+    try rejects("ほかの内容があるため、ノートを消せません", crowded) { $0.slides[0].notes = nil }
+    try rejects("ノートの枠の書式は変えられません") { $0.slides[0].notes?.insets = .init(top: 1, left: 1, bottom: 1, right: 1) }
+    var moved = try Presentation(data: opaque); let index = try #require(moved.slides[0].elements.firstIndex { if case .opaque = $0.content { true } else { false } })
+    moved.slides[0].elements[index].name = "Named"
+    #expect(try contentXML(moved).contains("<draw:fictional"))
+    // 二つの枠が同じグラフを参照している文書。
+    let shared = try changedFixture(producer) { parts in
+        let xml = String(decoding: parts["content.xml"]!, as: UTF8.self), frame = try #require(xml.firstMatch(of: /(?s)<draw:frame (?:(?!<draw:frame ).)*?<draw:object .*?<\/draw:frame>/)).output
+        parts["content.xml"] = Data(xml.replacingOccurrences(of: frame, with: frame + frame).utf8)
+    }
+    try rejects("ほかの要素と共有しているグラフ", shared) { deck in for i in 0..<2 { guard case .chart(var value) = deck.slides[1].elements[i].content else { Issue.record("グラフ"); return }; value.title = "題名 \(i)"; deck.slides[1].elements[i].content = .chart(value) } }
+}
+
+@Test func odpRejectsEditsOfAnimatedContent() throws {
+    let timing = "<anim:par xmlns:anim=\"urn:oasis:names:tc:opendocument:xmlns:animation:1.0\" xmlns:smil=\"urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0\" presentation:node-type=\"timing-root\"><anim:seq presentation:node-type=\"main-sequence\"><anim:par smil:begin=\"next\"><anim:par smil:begin=\"0s\"><anim:par smil:begin=\"0s\" presentation:node-type=\"on-click\" presentation:preset-class=\"entrance\" presentation:preset-id=\"ooo-entrance-appear\"><anim:set smil:begin=\"0s\" smil:dur=\"0.001s\" smil:targetElement=\"rect-one\" smil:attributeName=\"visibility\" smil:to=\"visible\"/></anim:par></anim:par></anim:par></anim:seq></anim:par>"
+    let data = try rewritten(pairs: [("<presentation:notes>", timing + "<presentation:notes>")])
+    let deck = try Presentation(data: data)
+    #expect(!deck.slides[0].animations.isEmpty)
+    try rejects("動きの付いた要素は消せません", data) { $0.slides[0].elements.removeFirst() }
+    try rejects("すべて消すことだけができます", data) { $0.slides[0].animations.append($0.slides[0].animations[0]) }
+    let result = try edit(data: data) { $0.slides[0].elements[0].frame?.x += 5 }
+    #expect(result.slides[0].animations.count == deck.slides[0].animations.count)
+    let cleared = try edit(data: data) { $0.slides[0].animations = []; $0.slides[0].elements.removeFirst() }
+    #expect(cleared.slides[0].animations.isEmpty)
 }
 
 @Test func odpEditPlanListsChangedParts() throws {
@@ -255,4 +309,31 @@ private func MarkupText(_ xml: String) -> String { xml.replacing(/<([\w:-]+)([^<
     // 形式を変えるときは、すべて新しいパーツになる。
     let converted = try deck.planWrite(as: .pptx, options: .init(losses: .report))
     #expect(!converted.actions.isEmpty && converted.actions.allSatisfy { $0.kind == .create })
+}
+
+@Test func odpSubtitleKeepsNoBulletInPPTX() throws {
+    var deck = Presentation()
+    try deck.addSlide(layout: .title) { try $0.setText("題名", in: .title); try $0.setText("副題", in: .subtitle) }
+    let odp = try Presentation(data: try deck.write(as: .odp).data), result = try Presentation(data: try odp.write(as: .pptx).data)
+    let layout = try #require(result.masters.first?.layouts.first { $0.id == result.slides[0].layoutID })
+    let frame = try #require(layout.elements.first { $0.placeholder?.kind == .subtitle })
+    #expect(frame.text?.levelStyles.count == 9 && frame.text?.levelStyles.allSatisfy { $0.paragraph.bullet == Bullet.none } == true)
+}
+
+@Test func odpFillEditClearsTheCopyInTheParagraphStyle() throws {
+    // LibreOfficeは、図形の塗りを段落書式にも書き、そちらを優先して読む。
+    var deck = try Presentation(data: try fixture(producer))
+    let before = try contentXML(deck), index = try #require(deck.slides[0].elements.firstIndex { $0.text?.plainText == "実行" })
+    func paragraphStyle(_ xml: String) throws -> String {
+        let shape = try #require(xml.matches(of: /(?s)<draw:custom-shape.*?<\/draw:custom-shape>/).map { String($0.output) }.first { $0.contains("実行") })
+        let name = String(try #require(shape.firstMatch(of: /draw:text-style-name="([^"]+)"/)).output.1)
+        return try #require(xml.matches(of: /(?s)<style:style .*?<\/style:style>/).map { String($0.output) }.first { $0.contains("style:name=\"\(name)\"") && $0.contains("style:family=\"paragraph\"") })
+    }
+    let original = try paragraphStyle(before); #expect(original.contains("draw:fill=\"gradient\""))
+    deck.slides[0].elements[index].fill = .solid(sharp); let after = try contentXML(deck), edited = try paragraphStyle(after)
+    #expect(!edited.contains("draw:fill") && edited.contains("fo:text-align=\"left\"") && after.contains(original))
+    // 塗り以外の変更では、段落書式に触れない。
+    deck = try Presentation(data: try fixture(producer))
+    deck.slides[0].elements[index].frame?.x += 5
+    #expect(try paragraphStyle(try contentXML(deck)) == original)
 }
