@@ -326,12 +326,12 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 
 | ID | 機能 | API/モデル案 | 工程 | 現行PPTX | 固有の受入条件 |
 |---|---|---|---|---|---|
-| MED-001 | 埋込/linked audio・video | Media | P5 | 原本保持中心 | binary・URI・media type・関係を維持 |
-| MED-002 | poster・thumbnail・preview | MediaPoster | P5 | 原本保持中心 | 表示画像と本体参照を分離 |
-| MED-003 | trim・volume・mute・loop | MediaPlayback | P5 | 原本保持中心 | 時間単位と再生範囲を再読で照合 |
-| MED-004 | start trigger・クリック動作 | MediaCue | P5 | 原本保持中心 | timelineとmediaの参照を一致 |
-| MED-005 | bookmark/cue points | MediaBookmark | P5 | 原本保持中心 | cue削除やtrim時の影響を診断 |
-| MED-006 | soundtrack・複数枚の継続再生 | Soundtrack | P5 | 原本保持中心 | スライドlocal/globalの適用範囲を区別 |
+| MED-001 | 埋込/linked audio・video | Media | P5 | 部分対応 | binary・URI・media type・関係を維持 |
+| MED-002 | poster・thumbnail・preview | MediaPoster | P5 | 部分対応 | 表示画像と本体参照を分離 |
+| MED-003 | trim・volume・mute・loop | MediaPlayback | P5 | 部分対応 | 時間単位と再生範囲を再読で照合 |
+| MED-004 | start trigger・クリック動作 | MediaCue | P5 | 部分対応 | timelineとmediaの参照を一致 |
+| MED-005 | bookmark/cue points | MediaBookmark | P5 | 部分対応 | cue削除やtrim時の影響を診断 |
+| MED-006 | soundtrack・複数枚の継続再生 | Soundtrack | P5 | 部分対応 | スライドlocal/globalの適用範囲を区別 |
 | MED-007 | ナレーション・録画・rehearsal | Recording | P5 | 原本保持中心 | audioとイベント時刻の同期を保持 |
 | MED-008 | live video/online videoのdescriptor | LiveMedia | P6 | 未実装 | ファイル内設定のみ保持しservice再現と区別 |
 | MED-009 | subtitle/captions等の資源 | Captions | P5 | 原本保持中心 | 対応形式と版を確定し元text/URIを保持 |
@@ -351,17 +351,17 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 
 | ID | 機能 | API/モデル案 | 工程 | 現行PPTX | 固有の受入条件 |
 |---|---|---|---|---|---|
-| ANI-001 | slide transitionの種類・方向 | Transition | P5 | 原本保持中心 | 全effect enumと未知拡張を台帳へ |
-| ANI-002 | transition durationとadvance | TransitionTiming | P5 | 原本保持中心 | クリック/自動・delay・soundを保持 |
-| ANI-003 | Morph/Magic Moveのobject対応 | ObjectMatching | P6 | 原本保持中心 | slide跨ぎidentityと文字対応を版別に検証 |
-| ANI-004 | build in/out/emphasis/action | Animation | P5 | 原本保持中心 | 入退場とaction、未知effectを区別 |
-| ANI-005 | sequence/parallelとtrigger graph | Timeline | P5 | 原本保持中心 | click/with/after・条件・参照を維持 |
-| ANI-006 | keyframes・motion path・transform | KeyframeTrack | P5 | 原本保持中心 | 座標系・easing・value型・pathを照合 |
-| ANI-007 | repeat/reverse/acceleration/fill | TimingProperties | P5 | 原本保持中心 | 無限repeatと終了状態を保持 |
-| ANI-008 | paragraph/word/character builds | TextBuild | P5 | 原本保持中心 | target rangeと順序をtext編集時に検査 |
-| ANI-009 | chart/diagram/group builds | ObjectBuild | P5 | 原本保持中心 | series/point/childへの参照を維持 |
-| ANI-010 | interactive triggers・bookmark同期 | EventTrigger | P5 | 原本保持中心 | target削除・media trimの影響を診断 |
-| ANI-011 | effect presetsと固有パラメータ | EffectDescriptor | P5 | 原本保持中心 | 共通化できない指定をopaqueで保持 |
+| ANI-001 | slide transitionの種類・方向 | Transition | P5 | 部分対応 | 全effect enumと未知拡張を台帳へ |
+| ANI-002 | transition durationとadvance | TransitionTiming | P5 | 部分対応 | クリック/自動・delay・soundを保持 |
+| ANI-003 | Morph/Magic Moveのobject対応 | ObjectMatching | P6 | 部分対応 | slide跨ぎidentityと文字対応を版別に検証 |
+| ANI-004 | build in/out/emphasis/action | Animation | P5 | 部分対応 | 入退場とaction、未知effectを区別 |
+| ANI-005 | sequence/parallelとtrigger graph | Timeline | P5 | 部分対応 | click/with/after・条件・参照を維持 |
+| ANI-006 | keyframes・motion path・transform | KeyframeTrack | P5 | 部分対応 | 座標系・easing・value型・pathを照合 |
+| ANI-007 | repeat/reverse/acceleration/fill | TimingProperties | P5 | 部分対応 | 無限repeatと終了状態を保持 |
+| ANI-008 | paragraph/word/character builds | TextBuild | P5 | 部分対応 | target rangeと順序をtext編集時に検査 |
+| ANI-009 | chart/diagram/group builds | ObjectBuild | P5 | 部分対応 | series/point/childへの参照を維持 |
+| ANI-010 | interactive triggers・bookmark同期 | EventTrigger | P5 | 部分対応 | target削除・media trimの影響を診断 |
+| ANI-011 | effect presetsと固有パラメータ | EffectDescriptor | P5 | 部分対応 | 共通化できない指定をopaqueで保持 |
 | ANI-012 | タイムライン評価と再生検証 | TimelineEvaluator | P8 | 未実装 | イベント列・時間・画像を実アプリと比較 |
 
 ## SHW 発表・操作・印刷設定

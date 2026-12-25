@@ -91,11 +91,11 @@
     "test": "everyAuthorableChartRoundTrips"
   },
   {
-    "feature": "アニメーション・遷移・拡張XML",
+    "feature": "画面切り替え・アニメーション",
     "read": "効果・時刻・timing木・拡張XML",
-    "write": "原本を保持・変更を拒否",
-    "boundary": "Slide.transition / animations、元の時間構造はNativeDetails、再生なし",
-    "test": "transitionsTimingMediaAndComments"
+    "write": "作成・変更・並べ替え、解釈しない効果は保持・移動・削除",
+    "boundary": "Slide.transition / animations / addAnimation、元の時間構造はNativeDetails、再生なし",
+    "test": "everyEffectIsReadBackAsWritten"
   },
   {
     "feature": "PPTM・マクロ",
@@ -108,7 +108,7 @@
     "feature": "Strict/ZIP64/変則パーツ名",
     "read": "対応",
     "write": "Strict編集・ZIP32保存",
-    "boundary": "Strict新規slide生成は拒否、原本複製可",
+    "boundary": "Strictの文書へスライドも追加できる。新しい文書はTransitionalだけ",
     "test": "readContainers"
   },
   {
@@ -301,11 +301,11 @@
     "test": "newPresentationReadsBackAsTheSameModel"
   },
   {
-    "feature": "音声・動画参照",
+    "feature": "音声・動画",
     "read": "内部/外部参照・content type",
-    "write": "原本を保持・変更を拒否",
-    "boundary": "Element.media、取得・再生・デコードなし",
-    "test": "modernCommentsAndExternalVideoRetainDescriptors"
+    "write": "埋込の作成・差し替え・再生設定、外部参照は保持だけ",
+    "boundary": "Slide.addMedia / Element.editMedia、再生・変換・表紙の抽出なし",
+    "test": "mediaIsReadBackAsWritten"
   },
   {
     "feature": "コメント",

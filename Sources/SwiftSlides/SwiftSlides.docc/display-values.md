@@ -49,11 +49,11 @@ SwiftSlidesは、編集できるモデルと、元形式だけにある詳細な
 
 ODPの`TableCell.value`と`formula`は、表示文字とは別に`NativeDetails.Element.table`から読む。number/booleanは解釈できる場合だけ値を返す。日付・時間・式の評価、表示書式の推測はしない。
 
-`Slide.transition`は画面切り替えの種類・時間・進み方、`Slide.animations`は再生順の項目を対象・開始条件とともに返す。解釈していない効果は`.unmodeled`になる。元の効果名・属性・時間構造は`nativeDetails(ofSlide:)`の`transition`と`timing`で読む。再生と、効果の評価は提供しない。
+`Slide.transition`は画面切り替えの種類・時間・進み方、`Slide.animations`は再生順の項目を対象・開始条件とともに返す。解釈していない効果は`.unmodeled`になる。元の効果名・属性・時間構造は`nativeDetails(ofSlide:)`の`transition`と`timing`で読む。作れる形と一致した効果は型付きの値になり、変更も保存できる。再生と、効果の評価は提供しない。
 
 `Element.media`は音声・動画の参照を返し、内部のbytesは`asset(at:)`で取得する。外部の参照は取得しない。`Slide.comments`は従来形式と新形式のコメントを、作者・本文・返信・日時・位置（pt）とともに一つの型で返す。解釈していない内容は`NativeDetails.NativeFeatureDescriptor`と診断で示す。
 
-塗り・効果・画像の切り抜きは変更して保存できる。画面切り替え、アニメーション、メディア、コメントは読み取り専用。`scripts/verify-advanced-reading.py`が公開CLIの値をPython標準XML parserで照合する。アプリの再保存で削られた値は復元しない。
+塗り・効果・画像の切り抜きは変更して保存できる。画面切り替え、アニメーション、埋込の音声・動画は0.6.0から作成・変更を保存できる。コメントは読み取り専用。`scripts/verify-advanced-reading.py`が公開CLIの値をPython標準XML parserで照合する。アプリの再保存で削られた値は復元しない。
 
 ## 追加の読み取り入口
 

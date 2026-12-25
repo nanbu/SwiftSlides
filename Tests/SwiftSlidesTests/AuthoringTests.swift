@@ -26,6 +26,10 @@ func content(_ p: Presentation) throws -> [Slide] {
             var content = e.content
             if case .group(var group) = content { group.children = try elements(group.children, id); content = .group(group) }
             if case .image(let image) = content { content = .image(try plain(image, p)) }
+            if case .media(let media) = content {
+                let asset = try Asset(data: p.data(for: media.asset), contentType: media.asset.contentType), poster = try media.poster.map { try plain($0, p) }
+                content = .media(media.kind == .video ? .init(video: asset, poster: poster, playback: media.playback) : .init(audio: asset, icon: poster, playback: media.playback))
+            }
             if case .shape(var shape) = content { shape.text = try shape.text.map { try plain($0, p) }; content = .shape(shape) }
             if case .table(var table) = content {
                 for i in table.rows.indices { for j in table.rows[i].indices { table.rows[i][j].fill = try fill(table.rows[i][j].fill, p); table.rows[i][j].text = try plain(table.rows[i][j].text, p) } }
@@ -40,7 +44,19 @@ func content(_ p: Presentation) throws -> [Slide] {
     }
     return try p.slides.enumerated().map { index, slide in
         var result = Slide(id: "\(index)", name: slide.name, elements: try elements(slide.elements, "\(index)"), notes: slide.notes, background: try fill(slide.background, p))
-        result.isHidden = slide.isHidden; result.showsMasterShapes = slide.showsMasterShapes; return result
+        result.isHidden = slide.isHidden; result.showsMasterShapes = slide.showsMasterShapes; result.transition = slide.transition
+        if let sound = slide.transition?.sound { result.transition?.sound = .init(data: try p.data(for: sound), contentType: sound.contentType) }
+        var places: [String: String] = [:]
+        func visit(_ elements: [Element], _ prefix: String) { for (i, e) in elements.enumerated() { places[e.id] = "\(prefix).\(i)"; visit(e.children, "\(prefix).\(i)") } }
+        visit(slide.elements, "\(index)")
+        result.animations = slide.animations.enumerated().map { number, item in
+            func place(_ id: String) -> String { places[id] ?? "?\(id)" }
+            let target: SlideAnimation.Target = switch item.target { case .element(let id): .element(place(id)); case .paragraphs(let range, let id): .paragraphs(range, of: place(id)); case .chart(let build, let id): .chart(build, of: place(id)) }
+            var start = item.start; if case .onClickOf(let id) = start { start = .onClickOf(place(id)) }
+            var copy = SlideAnimation(id: "\(number)", item.effect, target: target, start: start, duration: item.duration, delay: item.delay)
+            copy.textBuild = item.textBuild; copy.repeats = item.repeats; copy.autoreverses = item.autoreverses; return copy
+        }
+        return result
     }
 }
 func slideRoot(_ data: Data, _ path: String = "ppt/slides/slide1.xml") throws -> MarkupNode {
@@ -306,8 +322,8 @@ private func marks(_ data: Data) throws -> [[String]] {
         #expect(throws: SlideError.self, "新規: \(name)") { try Presentation(slides: [Slide(elements: [element])]).write(options: .init(losses: .report)) }
     }
     let slides: [(String, (inout Slide) -> Void)] = [
-        ("transition", { $0.transition = .init(.fade) }), ("layout", { $0.layoutID = "ppt/slideLayouts/missing.xml" }),
-        ("animation", { $0.animations.append(.init(.entrance(.fade), target: .element($0.elements[0].id))) }), ("comment", { $0.comments.append(.init("確認", author: "架空", created: .init(timeIntervalSince1970: 0))) })
+        ("layout", { $0.layoutID = "ppt/slideLayouts/missing.xml" }),
+        ("comment", { $0.comments.append(.init("確認", author: "架空", created: .init(timeIntervalSince1970: 0))) })
     ]
     for (name, change) in slides {
         var p = base; change(&p.slides[0])
@@ -350,7 +366,6 @@ private func marks(_ data: Data) throws -> [[String]] {
     ]
     for (name, document) in documents { #expect(throws: SlideError.self, "\(name)") { try document.write(options: .init(losses: .report)) } }
     let slides: [(String, (inout Slide) -> Void)] = [
-        ("transition", { $0.transition = .init(.fade) }),
         ("comment", { $0.comments = [.init("確認", author: "架空", created: .init(timeIntervalSince1970: 0))] })
     ]
     for (name, change) in slides {

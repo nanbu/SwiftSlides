@@ -2,8 +2,8 @@ import Foundation
 import SlideCore
 
 enum PPTXCloner {
-    static let cloneRelationships: Set<String> = ["slide", "slideLayout", "slideMaster", "notesSlide", "notesMaster", "theme", "image", "chart", "package", "hyperlink", "audio", "video"]
-    static let shareRelationships: Set<String> = ["slideLayout", "slideMaster", "notesMaster", "theme", "image", "audio", "video"]
+    static let cloneRelationships: Set<String> = ["slide", "slideLayout", "slideMaster", "notesSlide", "notesMaster", "theme", "image", "chart", "package", "hyperlink", "audio", "video", MediaXML.relationship]
+    static let shareRelationships: Set<String> = ["slideLayout", "slideMaster", "notesMaster", "theme", "image", "audio", "video", MediaXML.relationship]
     static func fragment(_ target: String) -> String { target.firstIndex(of: "#").map { String(target[$0...]) } ?? "" }
 
     static func importSlide(id: String, source: Presentation, destination: inout Presentation, index: Int?,
@@ -158,7 +158,7 @@ enum PPTXCloner {
         }
         let reader = try PPTXReader(encoded.data, options: .init(limits: storage.limits, includesNotes: !storage.notesOmitted), package: package, extraParts: readable, extraTypes: readableTypes)
         var conversion = reader.conversion
-        var slide = try conversion.slide(reader.readSlide(id: newID, path: mapping[sourcePart]!))
+        var slide = try reader.modelSlide(id: newID, path: mapping[sourcePart]!, conversion: &conversion)
         func rebase(_ link: Link?) throws -> Link? {
             guard case .slide(let part) = link else { return link }
             guard let originalID = sourceSlides[part], let target = slideTargets[originalID] else { throw SlideError.unsafeEdit("モデルのリンク対応がありません") }

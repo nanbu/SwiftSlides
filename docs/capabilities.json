@@ -389,7 +389,7 @@
       "fixture": "advanced-reading.pptx",
       "fixtureSHA256": "68566f641a4c7b145c62d2931b475fa62cbde889bc0e0cd7bd39e2b51fe0707c",
       "test": "advancedProjectionPreservesUnrelatedEditsAndRefusesMutations",
-      "scope": "位置編集で無関係な原本の値を保持。遷移・コメント・再生設定の変更を拒否。切り抜きと塗りの変更は再読で一致。"
+      "scope": "位置編集で無関係な原本の値を保持。コメントの変更を拒否。再生設定・切り抜き・塗りの変更は再読で一致し、再生設定の変更では解釈しない時間構造を保持。"
     },
     {
       "id": "E40",
@@ -419,7 +419,7 @@
       "fixture": "advanced-reading-strict.pptx",
       "fixtureSHA256": "93109eabdf600d5fffcf319977e06da6c431b75a90eeb9a2e40c8d0430d0bb45",
       "test": "advancedProjectionPreservesUnrelatedEditsAndRefusesMutations",
-      "scope": "位置編集で無関係な原本の値を保持。遷移・コメント・再生設定の変更を拒否。切り抜きと塗りの変更は再読で一致。"
+      "scope": "位置編集で無関係な原本の値を保持。コメントの変更を拒否。再生設定・切り抜き・塗りの変更は再読で一致し、再生設定の変更では解釈しない時間構造を保持。"
     },
     {
       "id": "E43",
@@ -1280,6 +1280,86 @@
       "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
       "test": "sectionsFollowTheSlides",
       "scope": "合成したセクションの一覧が、スライドの追加・削除・並べ替えと食い違わない。セクションのAPIはない。"
+    },
+    {
+      "id": "motion-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "everyEffectIsReadBackAsWritten",
+      "scope": "開始・終了・強調・経路の全効果を一枚ずつ作って再読し、効果・時間・対象が一致。再生の証拠ではない。"
+    },
+    {
+      "id": "motion-order",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "theOrderOfAnimationsIsReadBackAsWritten",
+      "scope": "クリック・同時・後・要素のクリック・段落・単語・文字・系列・分類・繰り返し・逆再生を組み合わせて再読し、一覧が一致。"
+    },
+    {
+      "id": "motion-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "editingOneAnimationKeepsTheOthers",
+      "scope": "作成した時間構造の一項目を変え、ほかの効果のXMLが一致。未解釈の項目の移動と削除を再読で照合。"
+    },
+    {
+      "id": "motion-edit-strict",
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "operation": "edit",
+      "fixture": "strict.pptx",
+      "fixtureSHA256": "d2faa745a19ec87aa7e906599c6bf07357dd669fc3ca09245acec2156607d941",
+      "test": "strictDocumentsKeepTheirNamespacesInMotion",
+      "scope": "名前空間をStrictへそろえた合成資料へ、切り替え・効果・動画を加えて再読。"
+    },
+    {
+      "id": "transition-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "everyTransitionIsReadBackAsWritten",
+      "scope": "作れる全効果に、長さの有無・進み方・音を組み合わせて再読。"
+    },
+    {
+      "id": "transition-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "libreoffice.pptx",
+      "fixtureSHA256": "02a4d069b2bd0baf34aea3939b700112d00b8f476611d742d19cbededc6723c3",
+      "test": "transitionsWrappedByOtherProducersAreRead",
+      "scope": "LibreOfficeが互換用の包みに入れた切り替えを読み、置き換えた。"
+    },
+    {
+      "id": "media-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "mediaIsReadBackAsWritten",
+      "scope": "架空のbytesを動画・音声として埋め込み、参照・表紙・再生設定が一致。再生はできない資料。"
+    },
+    {
+      "id": "media-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "playbackEditsChangeOnlyTheirSettings",
+      "scope": "再生設定・始め方・動画の変更と削除を再読で照合。"
     }
   ],
   "capabilities": [
@@ -2256,50 +2336,6 @@
     {
       "format": "pptx",
       "profile": "ooxmlTransitional",
-      "feature": "ANI-001",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E39"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlTransitional",
-      "feature": "ANI-002",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E39"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlTransitional",
-      "feature": "ANI-005",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E39"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlTransitional",
-      "feature": "MED-001",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E39"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlTransitional",
       "feature": "REV-001",
       "operation": "edit",
       "status": "unsupported",
@@ -2462,50 +2498,6 @@
         "E42"
       ],
       "notes": "切り抜きの割合を変更。元の画像のbytesは変えない。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlStrict",
-      "feature": "ANI-001",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E42"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlStrict",
-      "feature": "ANI-002",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E42"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlStrict",
-      "feature": "ANI-005",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E42"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlStrict",
-      "feature": "MED-001",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E42"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
     },
     {
       "format": "pptx",
@@ -4441,6 +4433,325 @@
         "layout-create"
       ],
       "notes": "フッターとスライド番号の枠に文字を入れる。日付は自動で更新しない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "transition-create"
+      ],
+      "notes": "カット・フェード・ディゾルブ・プッシュ・ワイプ・カバー・アンカバー・モーフ。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "transition-edit"
+      ],
+      "notes": "作れる効果への変更と削除。ほかの効果は長さと進み方だけ。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "ANI-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "motion-edit-strict"
+      ],
+      "notes": "作れる効果への変更。合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "transition-create"
+      ],
+      "notes": "長さ・クリックで進むか・自動で進む時間・WAVの音。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-002",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "transition-edit"
+      ],
+      "notes": "長さ・クリックで進むか・自動で進む時間・WAVの音。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "ANI-002",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "motion-edit-strict"
+      ],
+      "notes": "長さと音。合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "transition-create"
+      ],
+      "notes": "モーフの切り替えと単位の指定。対応する要素の判定はアプリに任せる。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "motion-create"
+      ],
+      "notes": "開始・終了の6種と強調の6種。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "motion-edit"
+      ],
+      "notes": "同じ形に作り直せる効果だけを変更し、ほかは移動と削除。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "motion-order"
+      ],
+      "notes": "クリック・同時・後・要素のクリック。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "motion-edit"
+      ],
+      "notes": "PowerPointと同じ骨組みの時間構造だけ。違う形は保存を拒否。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "ANI-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "motion-edit-strict"
+      ],
+      "notes": "効果の追加。合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "motion-create"
+      ],
+      "notes": "直線と曲線の経路、回転、拡大縮小。円弧とkeyframeの直接指定は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "motion-order"
+      ],
+      "notes": "回数・次のクリックまで・スライドの終わりまでの繰り返しと逆再生。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-008",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "motion-order"
+      ],
+      "notes": "段落・単語・文字ごとと、段落の範囲。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "motion-order"
+      ],
+      "notes": "チャートの系列ごと・分類ごと。図解とグループの中身は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-010",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "motion-order"
+      ],
+      "notes": "要素のクリック。しおりをきっかけにする指定は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "media-create"
+      ],
+      "notes": "埋込の音声・動画。外部参照は作れない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "media-edit"
+      ],
+      "notes": "差し替えと再生設定。外部参照の変更は拒否。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "MED-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "motion-edit-strict"
+      ],
+      "notes": "動画の追加。合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "media-create"
+      ],
+      "notes": "表紙の画像。省くと無地の画像を付けて警告する。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "media-create"
+      ],
+      "notes": "トリミング・音量・消音・繰り返し・フェード。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-003",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "media-edit"
+      ],
+      "notes": "トリミング・音量・消音・繰り返し・フェード。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "media-create"
+      ],
+      "notes": "クリック・自動・直前の動作の後。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "media-edit"
+      ],
+      "notes": "クリック・自動・直前の動作の後。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "media-create"
+      ],
+      "notes": "名前と時刻の一覧。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "media-edit"
+      ],
+      "notes": "名前と時刻の一覧。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "media-create"
+      ],
+      "notes": "音声を続けるスライドの数。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-006",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "media-edit"
+      ],
+      "notes": "音声を続けるスライドの数。"
     }
   ]
 }

@@ -378,7 +378,12 @@ package struct ModelConversion {
         return result
     }
     private func transition(_ native: NativeDetails.SlideTransition) -> SlideTransition {
-        .init(.init(name: native.effect ?? "none", options: native.effectAttributes ?? [:]), duration: native.durationMilliseconds.map { .milliseconds(Int64($0)) }, advancesOnClick: native.advancesOnClick ?? true,
+        // 省略した指定は、書式の既定値で補う。
+        var options = native.effectAttributes ?? [:]
+        if ["0", "false"].contains(options["thruBlk"]) { options["thruBlk"] = nil }
+        if ["push", "wipe", "cover", "pull"].contains(native.effect), options["dir"] == nil { options["dir"] = "l" }
+        if native.effect == "morph", options["option"] == nil { options["option"] = "byObject" }
+        return .init(.init(name: native.effect ?? "none", options: options), duration: native.durationMilliseconds.map { .milliseconds(Int64($0)) }, advancesOnClick: native.advancesOnClick ?? true,
               advancesAfter: native.advanceAfterMilliseconds.map { .milliseconds(Int64($0)) }, sound: native.sound.flatMap { asset(path: $0.path, external: $0.externalTarget) })
     }
     /// 効果を一項目ずつ、元の順で返す。意味は解釈しない。

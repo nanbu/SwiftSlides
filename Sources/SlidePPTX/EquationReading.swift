@@ -3,7 +3,7 @@ import SlideCore
 
 private let ommlNamespaces: Set<String> = ["http://schemas.openxmlformats.org/officeDocument/2006/math", "http://purl.oclc.org/ooxml/officeDocument/math"]
 private let mathDrawingNamespace = "http://schemas.microsoft.com/office/drawing/2010/main"
-private let markupCompatibilityNamespace = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+let markupCompatibilityNamespace = "http://schemas.openxmlformats.org/markup-compatibility/2006"
 
 extension PPTXReader {
     /// 読み取りで数式のrunになるノードのルート。対応外の分岐だけを持つ内容はnil。

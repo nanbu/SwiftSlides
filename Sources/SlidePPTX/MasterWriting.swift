@@ -92,7 +92,7 @@ extension PPTXWriter {
     // MARK: 編集
 
     /// スライド・レイアウト・マスターに共通の、名前・背景・要素。
-    func patchCommon(_ root: MarkupNode, editor: PartEditor, name: (String, String), background: (Fill?, Fill?), elements: ([Element], [Element]), clone: SlideClone? = nil) throws {
+    func patchCommon(_ root: MarkupNode, editor: PartEditor, name: (String, String), background: (Fill?, Fill?), elements: ([Element], [Element]), clone: SlideClone? = nil, rewritesTiming: Bool = false) throws {
         guard let common = root.child("cSld"), let tree = common.child("spTree") else { throw SlideError.corruptedPackage("スライド構造が不正です") }
         let path = editor.path
         if name.0 != name.1 { common.set("name", name.1.isEmpty ? nil : name.1) }
@@ -117,8 +117,8 @@ extension PPTXWriter {
                 return [connector.start, connector.end].allSatisfy { end in switch end { case .point: true; case .edge(_, let id), .site(_, let id): !removed.contains(id) } }
             }.map(\.id))
             let source = clone ?? presentation.slideClones.values.first { $0.parts[path] != nil }
-            if let source { try PPTXInventory.validateDeletion(source.graph, part: path, removed: removed, released: released) }
-            else if let storage = presentation.storage { try PPTXInventory.validateDeletion(graph(storage), part: path, removed: removed, released: released) }
+            if let source { try PPTXInventory.validateDeletion(source.graph, part: path, removed: removed, released: released, rewritesTiming: rewritesTiming) }
+            else if let storage = presentation.storage { try PPTXInventory.validateDeletion(graph(storage), part: path, removed: removed, released: released, rewritesTiming: rewritesTiming) }
             else { throw SlideError.unsafeEdit("削除参照の原本がありません") }
         }
         editor.originalIDs = ids(old)

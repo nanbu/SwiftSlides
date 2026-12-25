@@ -101,7 +101,8 @@ final class PartEditor {
             let reference = xml.c("chart"); reference.setRel("id", try ChartEditor.create(chart, for: self, elementID: e.id), strict: strict)
             let data = xml.a("graphicData", ["uri": reference.namespace], [reference])
             return xml.p("graphicFrame", [:], [xml.p("nvGraphicFramePr", [:], [common, xml.p("cNvGraphicFramePr", [:], locks("graphicFrameLocks")), holder]), xml.transform(e, p: true), xml.a("graphic", [:], [data])])
-        case .diagram, .media, .model3D: throw SlideError.unsafeEdit("\(e.content.name)の作成は未対応です")
+        case .media(let media): return try makeMedia(media, e, common: common, holder: holder, xml: xml, properties: properties)
+        case .diagram, .model3D: throw SlideError.unsafeEdit("\(e.content.name)の作成は未対応です")
         }
     }
     /// 型はあるが、まだ保存できない属性。元の値のままなら通す。
@@ -131,6 +132,8 @@ final class PartEditor {
 
     // MARK: 接続
 
+    /// 書いた図形の番号。
+    func shapeID(of element: String) -> String? { written[element] ?? (UInt32(element) == nil ? nil : element) }
     private func connect(_ node: MarkupNode, _ name: String, _ end: Connector.End) {
         if case .point = end { node.remove([name]) } else { connections.append((node, name, end)) }
     }
@@ -144,7 +147,7 @@ final class PartEditor {
             switch end { case .point: continue; case .edge(_, let target), .site(_, let target): id = target }
             guard let target = targets[id], let index = try target.siteIndex(end) else { throw SlideError.invalidModel("接続先の要素がスライドにありません") }
             if case .connector = target.content { throw SlideError.invalidModel("接続線には接続できません") }
-            guard let number = written[id] ?? (UInt32(id) == nil ? nil : id) else { throw SlideError.unsafeEdit("接続先の要素に図形のIDがありません") }
+            guard let number = shapeID(of: id) else { throw SlideError.unsafeEdit("接続先の要素に図形のIDがありません") }
             node.put(xml.a(name, ["id": number, "idx": String(index)]), named: name, order: ["cxnSpLocks", "stCxn", "endCxn", "extLst"])
         }
         connections = []
@@ -162,7 +165,7 @@ final class PartEditor {
             try Task.checkCancellation()
             guard let (before, node) = old[e.id] else { result.append(try make(e)); continue }
             // 枠の中身を入れ替えるときは、番号を保って作り直す。
-            if e.content.name != before.content.name, e.placeholder != nil, before.placeholder != nil {
+            if e.content.name != before.content.name, before.placeholder != nil {
                 switch before.content { case .shape, .image, .table: break; default: throw SlideError.unsafeEdit("\(before.content.name)の入ったプレースホルダーの内容の種類は変更できません") }
                 for body in node.descendants("txBody") { text(elementID: e.id).reportRemoval(body) }
                 result.append(try make(e)); continue
@@ -235,6 +238,7 @@ final class PartEditor {
             guard new != old else { break }
             guard let id = node.child("graphic")?.child("graphicData")?.children.first(where: { chartNamespaces.contains($0.namespace) && $0.name == "chart" })?.rel("id") else { throw SlideError.unsafeEdit("チャートの原本構造がありません") }
             try ChartEditor.patch(relationship: id, from: old, to: new, for: self, elementID: e.id)
+        case (.media(let new), .media(let old)): if new != old { try patchMedia(new, from: old, e, node: node) }
         case (.group(let new), .group(let old)): if new.children != old.children { try patch(new.children, original: old.children, parent: node) }
         default: guard e.content == o.content else { throw SlideError.unsafeEdit("\(e.content.name)の内容の変更は未対応です") }
         }

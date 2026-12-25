@@ -137,6 +137,7 @@ struct PPTXReader {
         func text(_ name: String) -> String? { root.children.first { $0.namespace == NS.dc && $0.name == name }?.text }
         return .init(title: text("title"), subject: text("subject"), creator: text("creator"), description: text("description"), keywords: root.children.first { $0.namespace == NS.core && $0.name == "keywords" }?.text)
     }
+    func slideSize() throws -> Size { try header().1 }
     func inspect() throws -> PresentationSummary {
         let (_,size,slides,_) = try header()
         return .init(format: package.format, size: size, slideCount: slides.count, metadata: try metadata(), parts: package.parts)
@@ -148,7 +149,7 @@ struct PPTXReader {
         var slides: [SlideCore.Slide] = [], slidePaths: [String:String] = [:], notesPaths: [String:String] = [:]
         for (id,path) in list {
             try Task.checkCancellation()
-            let slide = try conversion.slide(readSlide(id:id,path:path))
+            let slide = try modelSlide(id:id,path:path,conversion:&conversion)
             if let notes = try relationships(from:path).values.first(where: { $0.type == "notesSlide" })?.path { notesPaths[id] = notes }
             slidePaths[id] = path; slides.append(slide)
         }
@@ -172,8 +173,8 @@ struct PPTXReader {
         return .init(presentation: presentation)
     }
     static func isMacroProject(_ path: String) -> Bool { (path as NSString).lastPathComponent.lowercased() == "vbaproject.bin" }
-    func readSlide(id: String, path: String) throws -> Slide {
-        let node = try tree(path)
+    func readSlide(id: String, path: String, root: MarkupNode? = nil) throws -> Slide {
+        let node = try root ?? tree(path)
         guard node.isP, node.name == "sld", let c = node.child("cSld"), let sp = c.child("spTree") else { throw SlideError.corruptedPackage("スライド本体がありません: \(path)") }
         let rels = try relationships(from: path)
         var ids: Set<String> = []
@@ -200,10 +201,11 @@ struct PPTXReader {
         slide.comments = commentResult.comments.isEmpty ? nil : commentResult.comments
         let threads = try commentThreads(rels: rels, slideID: id)
         slide.commentThreads = threads.isEmpty ? nil : threads
-        slide.media = try media(in: node.child("transition"), rels: rels, part: path)
+        slide.media = try media(in: TransitionXML.current(in: node), rels: rels, part: path)
         var native = commentResult.native
         for child in node.children where !(child.isP && ["cSld","clrMapOvr"].contains(child.name)) {
-            if child.isP, child.name == "transition" { slide.transition = try transition(child,rels:rels,part:path,slideID:id) }
+            if TransitionXML.isContainer(child) { slide.transition = try transition(TransitionXML.current(in:node),rels:rels,part:path,slideID:id) }
+            else if child.isP, child.name == "transition" { slide.transition = try transition(child,rels:rels,part:path,slideID:id) }
             else if child.isP, child.name == "timing" { slide.timing = try timing(child,part:path,slideID:id) }
             else { warn(path,child,slideID:id); native.append(try nativeFeature(child,rels:rels,part:path)) }
         }
@@ -502,7 +504,7 @@ private struct PPTXSlideSource: PresentationSlideSource {
         guard list.indices.contains(index) else { throw SlideError.invalidModel("reader index範囲外") }
         let reader = try PPTXReader(data,options:options,package:package)
         var conversion = reader.conversion
-        let slide = try conversion.slide(reader.readSlide(id:list[index].0,path:list[index].1))
+        let slide = try reader.modelSlide(id:list[index].0,path:list[index].1,conversion:&conversion)
         return .init(slide:slide,warnings:reader.warnings.result)
     }
     func nativeDetails(at index: Int) throws -> NativeDetails.Slide? {

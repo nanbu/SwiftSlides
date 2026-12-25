@@ -61,6 +61,11 @@ var planned = Presentation(); let coverID = try planned.addSlide(layout: .title)
 try planned.addSlide(layout: .titleAndContent) { try $0.setContent(.chart(figures), in: .content) }; try planned.changeLayout(ofSlide: coverID, to: .titleOnly)
 try planned.editLayout(.blank) { $0.addPlaceholder(Placeholder(.picture, index: 20), frame: Rect(x: 0, y: 0, width: 10, height: 10), prompt: "Photo") }; planned.masters[0].bodyStyles[0].text.bold = true
 precondition(planned.slides.count == 2 && planned.masters[0].layouts.count == 6 && TextBody().levelStyles.isEmpty)
+var moving = Slide(); let heading = moving.addText("Plan", frame: Rect(x: 0, y: 0, width: 100, height: 40)); moving.transition = SlideTransition(.push(from: .right), duration: .milliseconds(600))
+moving.addAnimation(.entrance(.fade), to: heading, start: .afterPrevious); moving.addAnimation(SlideAnimation(.emphasis(.pulse), target: .element(heading)))
+var playback = Media.Playback(start: .automatically, volume: 0.6); playback.trimStart = .seconds(2)
+let clip = moving.addMedia(Media(video: Asset(data: Data([0]), contentType: "video/mp4"), playback: playback), frame: Rect(x: 0, y: 50, width: 160, height: 90)); moving.addAnimation(.exit(.fade), to: clip)
+try moving.removeElement(id: clip); precondition(moving.animations.count == 2 && moving.transition?.effect.isAuthorable == true)
 let policies: [LossPolicy] = [.reject, .report, .allow(["TXT-003"])]
 precondition(WriteOptions().losses == policies[0])
 func nativeValues(_ p: Presentation, slide: String, element: String) throws -> (NativeDetails.Element?, SourceXMLNode?) {

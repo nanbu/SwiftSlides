@@ -145,6 +145,33 @@ try deck.editSlide(id: slide.id) { slide in
 
 値のない点は`nil`で、0とは区別します。円と散布図のように一緒に描けない組合せは、保存のときにthrowします。保存の前に確かめるときは`validate()`と`Chart.Kind.isAuthorable`を使います。既存の資料で系列や分類の数を変えると、埋込ブックを作り直します。ブックにチャートが使わないセルや式があると、消える内容として`lossyWrite`で知らせます。
 
+## 動きと画面切り替えを付ける
+
+```swift
+var slide = Slide()
+let title = slide.addText("架空の計画", frame: .init(x: 60, y: 60, width: 600, height: 60))
+let list = slide.addText("一つめ\n二つめ", frame: .init(x: 60, y: 160, width: 600, height: 160))
+slide.transition = .init(.push(from: .right), duration: .milliseconds(600))
+slide.addAnimation(.entrance(.fade), to: title, start: .afterPrevious)
+slide.addAnimation(.entrance(.wipe(from: .left)), to: list, textBuild: .byParagraph)
+```
+
+`Slide.animations`は再生順の一覧です。並べ替え、時間の変更、削除はこの配列を編集します。作れない効果は読むと`.unmodeled`になり、移動と削除だけができます。
+
+要素を消すときは`slide.removeElement(id:)`を使います。その要素を指すアニメーション・コメント・接続も一緒に外れます。
+
+## 音声と動画を埋め込む
+
+```swift
+let video = Asset(data: try Data(contentsOf: URL(filePath: "demo.mp4")), contentType: "video/mp4")
+var playback = Media.Playback(start: .automatically, volume: 0.6)
+playback.trimStart = .seconds(2)
+slide.addMedia(.init(video: video, poster: try Image(contentsOf: URL(filePath: "poster.png")), playback: playback),
+               frame: .init(x: 60, y: 120, width: 640, height: 360), alternativeText: "操作の実演")
+```
+
+表紙は渡したものを使います。動画からは取り出しません。省くと無地の画像を付け、警告`posterSubstituted`で知らせます。
+
 ## 表の結合と行・列の増減
 
 ```swift

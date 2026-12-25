@@ -174,27 +174,31 @@ final class PPTXWriter {
             return try addRelationship(rels,type:"slide",target:"/"+path,strict:strict)
         }
     }
-    /// 同じbytesの新しい画像は、一つのパーツにまとめる。
     func assetID(_ asset: Asset, rels: MarkupNode, strict: Bool) throws -> String {
-        let path: String
+        let types = ["image/svg+xml":"svg","image/png":"png","image/jpeg":"jpg","image/gif":"gif","image/tiff":"tiff","image/bmp":"bmp","image/x-emf":"emf","image/x-wmf":"wmf"]
+        if asset.partPath == nil, case .external = asset.location { throw SlideError.unsafeEdit("外部画像への参照の保存は未対応です") }
+        guard let ext = asset.partPath == nil ? types[asset.contentType] : "" else { throw SlideError.invalidModel("新規画像のContent-Typeが未対応です") }
+        return try addRelationship(rels,type:"image",target:"/"+assetPart(asset,extension:ext),strict:strict)
+    }
+    /// 資源のパーツ。同じbytesの新しい資源は、一つにまとめる。
+    func assetPart(_ asset: Asset, extension ext: String) throws -> String {
         if let data = try asset.suppliedData() {
-            let types = ["image/svg+xml":"svg","image/png":"png","image/jpeg":"jpg","image/gif":"gif","image/tiff":"tiff","image/bmp":"bmp","image/x-emf":"emf","image/x-wmf":"wmf"]
-            guard let ext = types[asset.contentType] else { throw SlideError.invalidModel("新規画像のContent-Typeが未対応です") }
-            if let existing = media[data]?.first(where: { $0.type == asset.contentType }) { path = existing.path }
-            else { path = unique("ppt/media",ext); parts[path] = data; overrides[path] = asset.contentType; media[data,default:[]].append((asset.contentType,path)) }
-        } else if let source = asset.partPath {
-            guard parts[source] != nil else { throw SlideError.invalidModel("画像の元パーツがこの文書にありません") }
-            path = source
-        } else { throw SlideError.unsafeEdit("外部画像への参照の保存は未対応です") }
-        return try addRelationship(rels,type:"image",target:"/"+path,strict:strict)
+            if let existing = media[data]?.first(where: { $0.type == asset.contentType }) { return existing.path }
+            let path = unique("ppt/media",ext); parts[path] = data; overrides[path] = asset.contentType; media[data,default:[]].append((asset.contentType,path)); return path
+        }
+        guard let source = asset.partPath else { throw SlideError.unsafeEdit("外部の資源への参照の保存は未対応です") }
+        guard parts[source] != nil else { throw SlideError.invalidModel("資源の元パーツがこの文書にありません") }
+        return source
     }
     func slideXML(_ slide: Slide, path: String, strict: Bool = false) throws {
-        guard slide.transition == nil, slide.animations.isEmpty, slide.comments.isEmpty else { throw SlideError.unsafeEdit("画面切り替え・アニメーション・コメントの新規保存は未対応です") }
+        guard slide.comments.isEmpty else { throw SlideError.unsafeEdit("コメントの新規保存は未対応です") }
         put(path, PPTXXML.envelope("sld", "<p:cSld><p:spTree>\(PPTXXML.groupHeader())</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>", strict: strict), type: "application/vnd.openxmlformats-officedocument.presentationml.slide+xml")
         let root = try parse(path), editor = try PartEditor(self, path: path, root: root, slideID: slide.id)
         try addRelationship(editor.rels, type: "slideLayout", target: "/" + layoutPath(of: slide), strict: strict)
         editor.inheritance = presentation.inheritance(of: slide)
         try patchCommon(root, editor: editor, name: ("", slide.name), background: (nil, slide.background), elements: ([], slide.elements)); warnDetached(slide, original: nil, path: path)
+        try patchTransition(root, from: nil, to: slide.transition, editor: editor)
+        try TimingEditor(editor, old: nil, new: slide, slideSize: presentation.size).update(root)
         if slide.isHidden { root.set("show", "0") }
         root.set("showMasterSp", slide.showsMasterShapes.map(PPTXXML.flag))
         put(path, root.xml)
@@ -444,7 +448,7 @@ final class PPTXWriter {
     }
     func patchSlide(_ slide: Slide, original: Slide, path: String, storage: Preservation?, clone: SlideClone? = nil) throws {
         let root = try parse(path), editor = try PartEditor(self,path:path,root:root,slideID:slide.id), strict = editor.strict
-        guard slide.transition == original.transition, slide.animations == original.animations, slide.comments == original.comments else { throw SlideError.unsafeEdit("画面切り替え・アニメーション・コメントの変更は未対応です") }
+        guard slide.comments == original.comments else { throw SlideError.unsafeEdit("コメントの変更は未対応です") }
         if slide.layoutID != original.layoutID {
             guard let relation = editor.rels.children.first(where: { $0.attr("Type")?.hasSuffix("/slideLayout") == true }) else { throw SlideError.unsafeEdit("スライドのレイアウトの参照がありません") }
             relation.set("Target",OPCPackage.uri(for:"/" + (try layoutPath(of:slide))))
@@ -452,7 +456,9 @@ final class PPTXWriter {
         if slide.isHidden != original.isHidden { root.set("show",slide.isHidden ? "0" : nil) }
         if slide.showsMasterShapes != original.showsMasterShapes { root.set("showMasterSp",slide.showsMasterShapes.map(PPTXXML.flag)) }
         editor.inheritance = presentation.inheritance(of:slide)
-        try patchCommon(root,editor:editor,name:(original.name,slide.name),background:(original.background,slide.background),elements:(original.elements,slide.elements),clone:clone)
+        try patchCommon(root,editor:editor,name:(original.name,slide.name),background:(original.background,slide.background),elements:(original.elements,slide.elements),clone:clone,rewritesTiming:TimingEditor.isAffected(old:original,new:slide))
+        try patchTransition(root,from:original.transition,to:slide.transition,editor:editor)
+        try TimingEditor(editor,old:original,new:slide,slideSize:presentation.size).update(root)
         if slide.elements != original.elements { warnDetached(slide,original:original,path:path) }
         if slide.notes != original.notes {
             if clone?.notesOmitted ?? storage?.notesOmitted ?? false { throw SlideError.unsafeEdit("ノート省略で読んだ文書のノートを編集できません") }

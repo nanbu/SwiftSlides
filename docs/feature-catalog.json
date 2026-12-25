@@ -1385,7 +1385,7 @@
           "name": "埋込/linked audio・video",
           "phase": "P5",
           "model": "Media",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "binary・URI・media type・関係を維持"
         },
         {
@@ -1393,7 +1393,7 @@
           "name": "poster・thumbnail・preview",
           "phase": "P5",
           "model": "MediaPoster",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "表示画像と本体参照を分離"
         },
         {
@@ -1401,7 +1401,7 @@
           "name": "trim・volume・mute・loop",
           "phase": "P5",
           "model": "MediaPlayback",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "時間単位と再生範囲を再読で照合"
         },
         {
@@ -1409,7 +1409,7 @@
           "name": "start trigger・クリック動作",
           "phase": "P5",
           "model": "MediaCue",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "timelineとmediaの参照を一致"
         },
         {
@@ -1417,7 +1417,7 @@
           "name": "bookmark/cue points",
           "phase": "P5",
           "model": "MediaBookmark",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "cue削除やtrim時の影響を診断"
         },
         {
@@ -1425,7 +1425,7 @@
           "name": "soundtrack・複数枚の継続再生",
           "phase": "P5",
           "model": "Soundtrack",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "スライドlocal/globalの適用範囲を区別"
         },
         {
@@ -1484,7 +1484,7 @@
           "name": "slide transitionの種類・方向",
           "phase": "P5",
           "model": "Transition",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "全effect enumと未知拡張を台帳へ"
         },
         {
@@ -1492,7 +1492,7 @@
           "name": "transition durationとadvance",
           "phase": "P5",
           "model": "TransitionTiming",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "クリック/自動・delay・soundを保持"
         },
         {
@@ -1500,7 +1500,7 @@
           "name": "Morph/Magic Moveのobject対応",
           "phase": "P6",
           "model": "ObjectMatching",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "slide跨ぎidentityと文字対応を版別に検証"
         },
         {
@@ -1508,7 +1508,7 @@
           "name": "build in/out/emphasis/action",
           "phase": "P5",
           "model": "Animation",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "入退場とaction、未知effectを区別"
         },
         {
@@ -1516,7 +1516,7 @@
           "name": "sequence/parallelとtrigger graph",
           "phase": "P5",
           "model": "Timeline",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "click/with/after・条件・参照を維持"
         },
         {
@@ -1524,7 +1524,7 @@
           "name": "keyframes・motion path・transform",
           "phase": "P5",
           "model": "KeyframeTrack",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "座標系・easing・value型・pathを照合"
         },
         {
@@ -1532,7 +1532,7 @@
           "name": "repeat/reverse/acceleration/fill",
           "phase": "P5",
           "model": "TimingProperties",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "無限repeatと終了状態を保持"
         },
         {
@@ -1540,7 +1540,7 @@
           "name": "paragraph/word/character builds",
           "phase": "P5",
           "model": "TextBuild",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "target rangeと順序をtext編集時に検査"
         },
         {
@@ -1548,7 +1548,7 @@
           "name": "chart/diagram/group builds",
           "phase": "P5",
           "model": "ObjectBuild",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "series/point/childへの参照を維持"
         },
         {
@@ -1556,7 +1556,7 @@
           "name": "interactive triggers・bookmark同期",
           "phase": "P5",
           "model": "EventTrigger",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "target削除・media trimの影響を診断"
         },
         {
@@ -1564,7 +1564,7 @@
           "name": "effect presetsと固有パラメータ",
           "phase": "P5",
           "model": "EffectDescriptor",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "共通化できない指定をopaqueで保持"
         },
         {

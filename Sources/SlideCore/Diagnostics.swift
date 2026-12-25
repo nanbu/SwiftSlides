@@ -60,7 +60,7 @@ extension SlideWarning {
         case .rewrittenContent: action = .rewritten
         case .orphanedParts: action = .retainedUnreferenced
         case .droppedContent: action = .dropped
-        case .substitutedContent: action = .substituted
+        case .substitutedContent, .posterSubstituted: action = .substituted
         }
         return .init(code: .init(rawValue: code.rawValue), feature: feature, stage: stage, action: action,
                      location: .init(part: part, sourceElement: element, slideID: slideID, elementID: elementID),

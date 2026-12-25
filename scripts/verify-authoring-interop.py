@@ -20,13 +20,14 @@ from pptx import Presentation
 from pptx.enum.chart import XL_CHART_TYPE
 from pptx.enum.dml import MSO_FILL_TYPE
 from pptx.enum.shapes import MSO_SHAPE, MSO_SHAPE_TYPE, PP_PLACEHOLDER
+from pptx.util import Inches
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / 'Tests/SwiftSlidesTests/Fixtures'
 A = '{http://schemas.openxmlformats.org/drawingml/2006/main}'
 C = '{http://schemas.openxmlformats.org/drawingml/2006/chart}'
 MC = '{http://schemas.openxmlformats.org/markup-compatibility/2006}'
-OUTPUTS = ['created.pptx', 'edited.pptx', 'charts.pptx', 'chart-edited.pptx', 'charts-edited.pptx', 'layouts.pptx', 'template.pptx']
+OUTPUTS = ['created.pptx', 'edited.pptx', 'charts.pptx', 'chart-edited.pptx', 'charts-edited.pptx', 'layouts.pptx', 'template.pptx', 'motion.pptx', 'motion-edited.pptx']
 SWIFT = r'''
 import Foundation
 import SwiftSlides
@@ -167,10 +168,40 @@ func template(_ source: URL) throws -> Presentation {
     try p.addSlide(layout: .titleAndContent) { try $0.setText("要点", in: .title); try $0.setText("一つめ\n二つめ", in: .content) }
     return p
 }
+/// 一枚に一つの効果、組み合わせた順番、切り替え、動画と音声。中身は架空のbytesで、再生はできない。
+func motion(_ image: URL) throws -> Presentation {
+    var p = Presentation(metadata: .init(title: "動きの検証")); let picture = try Image(contentsOf: image), box = Rect(x: 360, y: 220, width: 240, height: 100)
+    var path = ShapePath(size: .widescreen); path.move(to: .init(x: 0, y: 0)); path.addLine(to: .init(x: 240, y: 60)); path.addCurve(to: .init(x: -120, y: 0), control1: .init(x: 200, y: 160), control2: .init(x: 0, y: 160))
+    let entrances: [SlideAnimation.Preset] = [.appear, .fade, .zoom, .flyIn(from: .bottom), .wipe(from: .left), .float(from: .bottom)]
+    let effects: [SlideAnimation.Effect] = entrances.flatMap { [.entrance($0), .exit($0)] } + [.emphasis(.pulse), .emphasis(.spin(degrees: 360)), .emphasis(.scale(1.5)), .emphasis(.fillColor(.theme(.accent2))), .emphasis(.textColor(.rgb("C00000"))), .emphasis(.opacity(0.5)), .motion(path)]
+    let transitions: [SlideTransition.Effect] = [.cut, .fade, .dissolve, .push(from: .right), .wipe(from: .top), .cover(from: .left), .uncover(from: .bottom), .morph(), .morph(by: .word)]
+    for (index, effect) in effects.enumerated() {
+        var slide = Slide(name: "効果\(index)"); let id = slide.addShape(frame: box, fill: .solid(.theme(.accent1)), text: .init("効果\(index)"))
+        slide.addAnimation(effect, to: id); slide.transition = .init(transitions[index % transitions.count], duration: index % 2 == 0 ? .milliseconds(800) : nil, advancesAfter: index == 3 ? .seconds(2) : nil); p.slides.append(slide)
+    }
+    var order = Slide(name: "順番"); let a = order.addShape(frame: .init(x: 40, y: 40, width: 200, height: 80), fill: .solid(.theme(.accent1)), text: .init("押すと右が出る")), b = order.addShape(frame: .init(x: 280, y: 40, width: 200, height: 80), fill: .solid(.theme(.accent2)), text: .init("右"))
+    let list = order.addText("一つめ\n二つめ\n三つめ", frame: .init(x: 40, y: 160, width: 400, height: 160))
+    var chart = Chart(.column, categories: ["1Q", "2Q"]); chart.addSeries(values: [3, 5], name: "売上"); chart.addSeries(values: [2, 4], name: "費用"); let graph = order.addChart(chart, frame: .init(x: 480, y: 160, width: 420, height: 300))
+    order.addAnimation(.entrance(.fade), to: a, start: .afterPrevious); order.addAnimation(.emphasis(.pulse), to: a, start: .afterPrevious); order.addAnimation(.entrance(.wipe(from: .left)), to: list, textBuild: .byParagraph)
+    order.addAnimation(.init(.entrance(.fade), target: .chart(.bySeries, of: graph))); order.addAnimation(.entrance(.fade), to: b, start: .onClickOf(a)); p.slides.append(order)
+    var media = Slide(name: "動画と音声"), video = Media.Playback(start: .automatically, loops: true, volume: 0.5); video.trimStart = .seconds(1); video.fadeIn = .milliseconds(500); video.bookmarks = [.init("見どころ", at: .seconds(2))]
+    media.addMedia(.init(video: .init(data: Data("fictional video".utf8), contentType: "video/mp4"), poster: picture, playback: video), frame: .init(x: 40, y: 60, width: 480, height: 270), alternativeText: "操作の実演")
+    media.addMedia(.init(audio: .init(data: Data("fictional audio".utf8), contentType: "audio/mpeg"), icon: picture, playback: .init(start: .afterPrevious)), frame: .init(x: 560, y: 60, width: 40, height: 40)); p.slides.append(media)
+    return p
+}
+/// python-pptxが作った動画の設定を変え、写真と動きを足し、複製する。
+func editMotion(_ source: URL) throws -> Presentation {
+    var p = try Presentation(contentsOf: source); let index = p.slides[0].elements.firstIndex { $0.media != nil }!
+    try p.slides[0].elements[index].editMedia { $0.playback.volume = 0.25; $0.playback.start = .automatically }
+    let id = p.slides[0].addText("動く文字", frame: .init(x: 40, y: 400, width: 300, height: 40)); p.slides[0].addAnimation(.entrance(.fade), to: id, start: .withPrevious)
+    p.slides[0].transition = .init(.fade, duration: .milliseconds(700)); let copy = try p.duplicateSlide(id: p.slides[0].id)
+    try p.editSlide(id: copy) { slide in try slide.removeElement(id: slide.elements.first { $0.media != nil }!.id) }
+    return p
+}
 let folder = URL(filePath: CommandLine.arguments[1]), image = URL(filePath: CommandLine.arguments[3])
 let created = try create(image), edited = try edit(URL(filePath: CommandLine.arguments[2]), image)
 let (foreignChart, ownChart) = try editCharts(URL(filePath: CommandLine.arguments[2]))
-for (name, p) in [("created.pptx", created), ("edited.pptx", edited), ("charts.pptx", try charts()), ("chart-edited.pptx", foreignChart), ("charts-edited.pptx", ownChart), ("layouts.pptx", try layouts(image)), ("template.pptx", try template(URL(filePath: CommandLine.arguments[2])))] {
+for (name, p) in [("created.pptx", created), ("edited.pptx", edited), ("charts.pptx", try charts()), ("chart-edited.pptx", foreignChart), ("charts-edited.pptx", ownChart), ("layouts.pptx", try layouts(image)), ("template.pptx", try template(URL(filePath: CommandLine.arguments[2]))), ("motion.pptx", try motion(image)), ("motion-edited.pptx", try editMotion(folder.appending(path: "movie.pptx")))] {
     let result = try p.write(to: folder.appending(path: name))
     // 系列を増やすと埋込ブックを作り直し、書き換えの警告だけが出る。
     precondition(result.warnings.allSatisfy { name == "charts-edited.pptx" && $0.code == .rewrittenContent || name == "template.pptx" && $0.code == .orphanedParts }, "\(result.warnings)")
@@ -352,6 +383,49 @@ def check_template(path, original, resaved=False):
                     assert after.read(name) == before.read(name), name
 
 
+P = '{http://schemas.openxmlformats.org/presentationml/2006/main}'
+
+
+def make_movie(path, poster):
+    deck = Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[6])
+    slide.shapes.add_movie(io.BytesIO(b'another fictional video'), Inches(1), Inches(1), Inches(4), Inches(3), poster_frame_image=str(poster), mime_type='video/mp4')
+    deck.save(path)
+
+
+def effects_of(slide):
+    return [n for n in slide._element.iter(P + 'cTn') if n.get('presetClass')]
+
+
+def check_motion(path, resaved=False):
+    slides = list(Presentation(path).slides)
+    assert len(slides) == 21
+    singles = [[(e.get('presetClass'), int(e.get('presetID') or 0)) for e in effects_of(s)] for s in slides[:19]]
+    presets = [1, 10, 53, 2, 22, 42]
+    expected = [(kind, n) for n in presets for kind in ('entr', 'exit')] + [('emph', n) for n in (26, 8, 6, 1, 3, 9)]
+    # LibreOfficeは脈動・上昇などを別の番号で保存し直すので、種類と数だけを比べる。
+    if resaved:
+        assert [s[0][0] for s in singles[:18]] == [k for k, _ in expected] and all(len(s) == 1 for s in singles)
+    else:
+        assert [s[0] for s in singles[:18]] == expected and singles[18][0][0] == 'path', singles
+    assert len(effects_of(slides[19])) == 2 + 3 + 3 + 1
+    video, audio = [s for s in slides[20].shapes]
+    assert video.shape_type == MSO_SHAPE_TYPE.MEDIA and audio is not None
+    if not resaved:
+        assert video.media_type is not None and [n.get('delay') for n in slides[19]._element.iter(P + 'cond') if n.getparent().getparent().get('nodeType') == 'interactiveSeq' and n.get('evt') == 'onClick']
+    for slide in slides:
+        shapes = {str(s.shape_id) for s in slide.shapes}
+        assert all(n.get('spid') in shapes for n in slide._element.iter(P + 'spTgt'))
+
+
+def check_motion_edited(path, resaved=False):
+    slides = list(Presentation(path).slides)
+    movies = [[s for s in slide.shapes if s.shape_type == MSO_SHAPE_TYPE.MEDIA] for slide in slides]
+    assert len(slides) == 2 and [len(m) for m in movies] == [1, 0] and all(len(effects_of(s)) >= 1 for s in slides)
+    if not resaved:
+        assert [n.get('vol') for n in slides[0]._element.iter(P + 'cMediaNode')] == ['25000'] and not list(slides[1]._element.iter(P + 'video'))
+
+
 def check_schema(paths, directory, original):
     schemas, count = {}, 0
     for name in ('pml.xsd', 'dml-main.xsd', 'dml-chart.xsd', 'dml-diagram.xsd', 'sml.xsd'):
@@ -436,6 +510,7 @@ def main():
             'let package = Package(name: "Authoring", platforms: [.macOS(.v14)], dependencies: [.package(name: "SwiftSlides", path: %s)],\n'
             '    targets: [.executableTarget(name: "Authoring", dependencies: [.product(name: "SwiftSlides", package: "SwiftSlides")])],\n'
             '    swiftLanguageModes: [.v6])\n' % json.dumps(str(ROOT)))
+        make_movie(temp / 'movie.pptx', FIXTURES / 'fixture.png')
         subprocess.run(['swift', 'run', '--package-path', str(temp), '--scratch-path', str(ROOT / '.build/authoring-interop'),
                         'Authoring', str(temp), str(original), str(FIXTURES / 'fixture.png')], check=True)
         check_created(temp / 'created.pptx')
@@ -446,9 +521,11 @@ def main():
         check_edited_charts(temp, original)
         check_layouts(temp / 'layouts.pptx')
         check_template(temp / 'template.pptx', original)
+        check_motion(temp / 'motion.pptx')
+        check_motion_edited(temp / 'motion-edited.pptx')
         if args.schema_dir:
             check_schema([temp / name for name in OUTPUTS], args.schema_dir, original)
-        print('Authoring: python-pptx checks passed for created, edited, chart, layout, template and macro-enabled decks')
+        print('Authoring: python-pptx checks passed for created, edited, chart, layout, template, motion and macro-enabled decks')
         if args.keep:
             args.keep.mkdir(parents=True, exist_ok=True)
             for name in OUTPUTS + ['macros.pptm', 'without-macros.pptx']:
@@ -467,6 +544,8 @@ def main():
             check_charts(out / 'charts.pptx', resaved=True)
             check_layouts(out / 'layouts.pptx', resaved=True)
             check_template(out / 'template.pptx', original, resaved=True)
+            check_motion(out / 'motion.pptx', resaved=True)
+            check_motion_edited(out / 'motion-edited.pptx', resaved=True)
             print('Authoring: LibreOffice resave checks passed')
 
 

@@ -3,12 +3,12 @@
 提案書・分析資料をSwiftで作成し、PowerPointファイルを読み書きするMITライブラリ。
 テキスト、図形、線、フォント、レイアウトを同じ価値モデルで扱います。
 
-**0.5.0** — 開発中。 API互換性は未保証。PowerPointの全仕様への完全対応を意味しません。
+**0.6.0** — 開発中。 API互換性は未保証。PowerPointの全仕様への完全対応を意味しません。
 Swift 6.4+（Swift 6言語モード）、macOS 14+、iOS 17+。Foundation/FoundationXMLとシステムzlib、外部Swift依存なし。
 
 [APIリファレンス](https://nanbu.github.io/SwiftSlides/) · [復号APIのガイド](Sources/SlideDecrypt/SlideDecrypt.docc/SlideDecrypt.md) · [作例](docs/cookbook.md) · [仕様](docs/implementation-spec.md) · [形式設計](docs/format-design.md) · [検証](docs/verification.md)
 
-設計資料: [形式調査](docs/format-research.md) · [機能台帳](docs/feature-catalog.md) · [API将来設計](docs/api-design.md) · [作成・編集APIの設計（段階4まで実装）](docs/authoring-api.md) · [0.1.0からの移行](docs/api-migration.md) · [実装計画](docs/implementation-roadmap.md) · [APIの共通規約とSwiftSheets比較](docs/api-consistency.md)。原本の参照inventory、保存計画、スライドの明示的な複製・取り込みを提供します。選択readerとODP・Keynoteの読取専用codec、独立製品SlideDecryptの復号入口を提供します。機能別の現行能力とfixtureの証拠は[詳細能力台帳](docs/capabilities.json)に記録しています。Keynoteの実アプリ確認は検証時点の最新版だけを対象にします。
+設計資料: [形式調査](docs/format-research.md) · [機能台帳](docs/feature-catalog.md) · [API将来設計](docs/api-design.md) · [作成・編集APIの設計（段階5まで実装）](docs/authoring-api.md) · [0.1.0からの移行](docs/api-migration.md) · [実装計画](docs/implementation-roadmap.md) · [APIの共通規約とSwiftSheets比較](docs/api-consistency.md)。原本の参照inventory、保存計画、スライドの明示的な複製・取り込みを提供します。選択readerとODP・Keynoteの読取専用codec、独立製品SlideDecryptの復号入口を提供します。機能別の現行能力とfixtureの証拠は[詳細能力台帳](docs/capabilities.json)に記録しています。Keynoteの実アプリ確認は検証時点の最新版だけを対象にします。
 
 ```swift
 import Foundation
@@ -37,7 +37,7 @@ print(result.warnings)
 タグ公開前はmainを参照し、再現性のためPackage.resolvedのrevisionを固定します。
 
 ```swift
-.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "0.5.0")
+.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "0.6.0")
 // target dependency:
 .product(name: "SwiftSlides", package: "SwiftSlides")
 ```
@@ -108,9 +108,9 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | マスター・レイアウト・プレースホルダー | 直接要素・表・参照鎖・文字既定 | 標準の6レイアウト、レイアウトの追加・変更・削除・切り替え、枠への文字・画像・表・チャート | addSlide / setText / setContent / editLayout / changeLayout、マスターそのものの増減なし |
 | SmartArt/OLE | 保存済みdiagram、OLEはopaque | 原本を保持・内容の変更を拒否 | Element.diagram、描画・自動配置なし |
 | チャート | 系列・分類・軸・書式・埋込ブックの値 | 作成・変更（10種と組合せ）、キャッシュと埋込ブックを一緒に更新 | Slide.addChart / Element.editChart、立体は種類を変えない編集だけ、描画・再計算なし |
-| アニメーション・遷移・拡張XML | 効果・時刻・timing木・拡張XML | 原本を保持・変更を拒否 | Slide.transition / animations、元の時間構造はNativeDetails、再生なし |
+| 画面切り替え・アニメーション | 効果・時刻・timing木・拡張XML | 作成・変更・並べ替え、解釈しない効果は保持・移動・削除 | Slide.transition / animations / addAnimation、元の時間構造はNativeDetails、再生なし |
 | PPTM・マクロ | 保持/警告 | 追加・別文書からの移動・除去、PPTX⇔PPTM | Presentation.macroProject、実行・解析・VBAの生成なし |
-| Strict/ZIP64/変則パーツ名 | 対応 | Strict編集・ZIP32保存 | Strict新規slide生成は拒否、原本複製可 |
+| Strict/ZIP64/変則パーツ名 | 対応 | Strict編集・ZIP32保存 | Strictの文書へスライドも追加できる。新しい文書はTransitionalだけ |
 | 署名付きパッケージ | 未検証として警告 | 未変更保存、署名を取り除けば編集可 | signatureStatus / removeSignatures、検証・再署名なし |
 | ODP読取専用 | ODF 1.2/1.3/1.4・Flat ODPの基本値・原本保持 | 新規・編集・変換を拒否 | SlideODP、未知要素は診断、実アプリ確認範囲は検証記録参照 |
 | async/await・協調キャンセル | 対応 | atomic確定直前まで確認 | @concurrent / CancellationError |
@@ -138,7 +138,7 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | gradient/pattern/image fill | 直接値・参照・原本XML | 作成・変更（線の画像塗りを除く） | Fill、継承・描画の自動適用なし |
 | 画像crop | 上下左右の倍率・負値 | 作成・変更、元画像のbytesは不変 | Image.crop |
 | セルの個別辺・対角罫線 | 各辺と明示noFill | 単色・グラデーション・模様と明示的ななし | TableCell.borders: CellBorders |
-| 音声・動画参照 | 内部/外部参照・content type | 原本を保持・変更を拒否 | Element.media、取得・再生・デコードなし |
+| 音声・動画 | 内部/外部参照・content type | 埋込の作成・差し替え・再生設定、外部参照は保持だけ | Slide.addMedia / Element.editMedia、再生・変換・表紙の抽出なし |
 | コメント | 従来コメント・新thread/reply・作者・位置 | 原本を保持・変更を拒否 | Slide.comments、元の構造はNativeDetails |
 | ODPセルの型付き値・式 | 型・字句キャッシュ・通貨・原本式 | 未提供 | TableCell.value / formula、再計算なし |
 | PPTX表の展開予算 | 文書/選択slideのmaxTableCells | 対象外 | source master/layoutは読取呼出ごとの予算 |
