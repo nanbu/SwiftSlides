@@ -11,7 +11,7 @@
 - `write(as: .keyx)`・`write(to:as:)`・`convert(_:to:as:)`で、[Keynote Interchange Format](https://developer.apple.com/documentation/keynoteinterchangeformat) 1.0のパッケージを書く。新しい文書と、読める全形式からの変換に対応する。
 - 読み取りと要約はできず、`unsupportedContainer`を投げる。`.key`への保存は作らない。
 - 書き出しは決定的で、同じ文書からは同じbytesを作る。
-- Keynote 16で開く確認はしていない。公開のJSONスキーマへの適合と、参照や識別子の決まりを`scripts/verify-keyx.py`で確かめる。
+- Keynote 16で開く確認はしていない。公開のJSONスキーマへの適合と、参照や識別子の決まりを`scripts/verify-keyx.py`で確かめる。Appleのライブラリ`creator-studio-doc-format` 0.1.0の検証にも合格した。
 
 ### 書き方
 
