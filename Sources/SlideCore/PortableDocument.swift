@@ -54,6 +54,8 @@ private struct PortableBuilder {
     var slideIDs: [String: String] = [:]
 
     init(presentation: Presentation, format: PresentationFormat, source: SourceAppearance) { self.presentation = presentation; self.format = format; self.source = source }
+    /// レイアウトを読める形式か。Keynoteと旧形式では、文字の枠の形や位置を読めないことがある。
+    private var hasLayouts: Bool { presentation.sourceFormat.map { [.pptx, .pptm, .odp].contains($0) } ?? true }
     private func lose(_ feature: FeatureID, _ message: String, element: String = "", substituted: Bool = false) {
         warnings.add(substituted ? .substitutedContent : .droppedContent, part: "", element: element, message: message, feature: feature, slideID: slideID, elementID: element.isEmpty ? nil : element)
     }
@@ -68,7 +70,7 @@ private struct PortableBuilder {
         let retained = Set(presentation.slides.map(\.id))
         for slide in presentation.slides { if let path = presentation.storage?.slidePaths[slide.id] { slideIDs[path] = slide.id } }
         for warning in source.losses where warning.slideID.map(retained.contains) ?? true {
-            warnings.add(.droppedContent, part: warning.part, element: warning.element, message: "元の文書の内容が変換先に含まれません: \(warning.message)", feature: warning.feature, slideID: warning.slideID, elementID: warning.elementID)
+            warnings.add(.droppedContent, part: warning.part, element: warning.element, message: "元の文書の内容が変換先に含まれません: \(warning.message)", feature: warning.feature ?? "OBJ-011", slideID: warning.slideID, elementID: warning.elementID)
         }
         var masters = source.masters ?? presentation.masters
         for m in masters.indices {
@@ -83,7 +85,7 @@ private struct PortableBuilder {
             }
         }
         if !masters.isEmpty { result.masters = masters }
-        let layouts = Set(result.masters.flatMap(\.layouts).map(\.id))
+        let layouts = Set(result.masters.flatMap(\.layouts).map(\.id)), titleOnly = result.masters.flatMap(\.layouts).first { $0.kind == .titleOnly }?.id
         for original in presentation.slides {
             try Task.checkCancellation()
             var slide = original
@@ -92,6 +94,16 @@ private struct PortableBuilder {
             slide.background = try fill(slide.background ?? source.backgrounds[slide.id])
             slide.elements = try elements(slide.elements + (source.additions[slide.id] ?? []))
             slide.notes = try slide.notes.map { try text($0, element: "") }
+            if !hasLayouts {
+                placeUnpositioned(&slide.elements)
+                // 題名の枠は一つだけ使い、題名だけのレイアウトに結び付ける。
+                let titles = slide.elements.indices.filter { slide.elements[$0].placeholder != nil }
+                for i in titles where i != titles[0] || titleOnly == nil {
+                    slide.elements[i].placeholder = nil
+                    if case .shape(var shape) = slide.elements[i].content, shape.geometry == .inherited { shape.geometry = .rectangle; slide.elements[i].content = .shape(shape) }
+                }
+                if !titles.isEmpty { slide.layoutID = titleOnly }
+            }
             if var transition = slide.transition {
                 if transition.effect.isAuthorable { transition.sound = try transition.sound.map { try asset($0) }; slide.transition = transition }
                 else if transition.effect.name == "none" { transition.effect = .cut; slide.transition = transition }
@@ -118,6 +130,19 @@ private struct PortableBuilder {
         return .init(presentation: result, warnings: warnings.result, palettes: palettes)
     }
 
+    /// 位置を読めない旧形式の要素を、読んだ順に上から並べる。
+    private func placeUnpositioned(_ elements: inout [Element]) {
+        let indices = elements.indices.filter { elements[$0].frame == nil && elements[$0].placeholder == nil }
+        guard !indices.isEmpty else { return }
+        let size = presentation.size, margin = size.width * 0.05, width = size.width - margin * 2
+        // 文字の幅は測らず、18ポイントの全角文字として行数を見積もる。
+        let lines = indices.map { i in (elements[i].text?.paragraphs ?? [.init()]).reduce(0.0) { $0 + max(1, (Double($1.plainText.count) * 18 / width).rounded(.up)) } }
+        let line = min(28, (size.height - margin * 2) / lines.reduce(0, +)); var y = margin
+        for (i, count) in zip(indices, lines) {
+            elements[i].frame = Rect(x: margin, y: y, width: width, height: count * line); y += count * line
+        }
+        lose("GEO-001", "元の形式で位置を読めないため、\(indices.count)個の要素を上から並べます", substituted: true)
+    }
     /// 変換先に残らない要素を指す参照を外す。
     private func detach(_ slide: inout Slide) {
         guard !dropped.isEmpty else { return }
@@ -239,6 +264,9 @@ private struct PortableBuilder {
             // 枠でなくなった図形は、形を自分で持つ。
             if placeholder == nil, case .shape(var shape) = element.content, shape.geometry == .inherited { shape.geometry = .rectangle; shape.isTextBox = true; element.content = .shape(shape) }
         }
+        // Keynoteの枠の種類は番号で読む。題名だけを枠にし、残りは普通の図形にする。
+        if let kind = element.placeholder?.kind.rawValue, Int(kind) != nil { element.placeholder = kind == "2" ? .init(.title) : nil }
+        if element.placeholder == nil, case .shape(var shape) = element.content, shape.geometry == .inherited, !hasLayouts { shape.geometry = .rectangle; element.content = .shape(shape) }
         // 読み取りでは、塗りのない線を文字の色で返す。
         if let fill = source.strokeFills[container]?[original.id], element.stroke?.fill == .solid(.theme(.text1)) { element.stroke!.fill = fill }
         let id = element.id
@@ -279,6 +307,10 @@ private struct PortableBuilder {
             if let style = table.style, !style.rawValue.hasPrefix("{") { table.style = nil }
             element.content = .table(table)
         case .chart(var chart):
+            if let (kind, grouping, isFlattened) = chart.kind.keynoteEquivalent {
+                chart.kind = kind; chart.grouping = grouping; if grouping != .clustered, [.column, .bar].contains(kind) { chart.columnOverlap = 1 }
+                if isFlattened { lose("CHT-003", "立体のチャートを平面のチャートにします", element: id, substituted: true) }
+            }
             guard chart.kind.isAuthorable, chart.series.allSatisfy({ $0.kind?.isAuthorable ?? true }) else { lose("CHT-003", "この種類のチャートは変換できません: \(chart.kind.rawValue)", element: id); return nil }
             if chart.isLinkedToExternalWorkbook {
                 do { try chart.embedData() } catch { lose("CHT-005", "外部ブックを参照する、値のないチャートは変換できません", element: id); return nil }
@@ -324,6 +356,26 @@ private struct PortableBuilder {
     }
 }
 
+extension Chart.Kind {
+    /// Keynoteのグラフの番号（TSCH.ChartType）に当たる種類。系列ごとの種類や点の組が要るものはnil。
+    fileprivate var keynoteEquivalent: (kind: Self, grouping: Chart.Grouping, isFlattened: Bool)? {
+        guard rawValue.hasPrefix("keynote:"), let number = Int(rawValue.dropFirst(8)) else { return nil }
+        let isFlattened = (12...19).contains(number) || number == 26
+        switch isFlattened ? (number == 26 ? 25 : number - 11) : number {
+        case 1: return (.column, .clustered, isFlattened)
+        case 2: return (.bar, .clustered, isFlattened)
+        case 3: return (.line, .clustered, isFlattened)
+        case 4: return (.area, .clustered, isFlattened)
+        case 5: return (.pie, .clustered, isFlattened)
+        case 6: return (.column, .stacked, isFlattened)
+        case 7: return (.bar, .stacked, isFlattened)
+        case 8: return (.area, .stacked, isFlattened)
+        case 25: return (.doughnut, .clustered, isFlattened)
+        case 27: return (.radar, .clustered, isFlattened)
+        default: return nil
+        }
+    }
+}
 extension NativeDetails.Element {
     /// 式を含む図形を、数値だけのパスへ評価する。塗りや線を分けた複数のパスは一つにまとめられないためnil。
     package var evaluatedPath: ShapePath? {
