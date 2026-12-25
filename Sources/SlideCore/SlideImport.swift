@@ -53,9 +53,11 @@ package struct SlideClone: Sendable, Codable {
     package let links: [CloneSlideLink]
     package let graph: PackageGraph
     package let origins: [String: String]
+    /// 取り込み元の新形式のコメントの作者。番号から属性を引く。
+    package let commentAuthors: [String: [String: String]]?
     package init(baseline: Slide, masters: [SlideMaster], slidePath: String, notesPath: String?, notesOmitted: Bool, parts: [String: Data],
-                 contentTypes: [String: String], links: [CloneSlideLink], graph: PackageGraph, origins: [String: String]) {
+                 contentTypes: [String: String], links: [CloneSlideLink], graph: PackageGraph, origins: [String: String], commentAuthors: [String: [String: String]]? = nil) {
         self.baseline = baseline; self.masters = masters; self.slidePath = slidePath; self.notesPath = notesPath; self.notesOmitted = notesOmitted
-        self.parts = parts; self.contentTypes = contentTypes; self.links = links; self.graph = graph; self.origins = origins
+        self.parts = parts; self.contentTypes = contentTypes; self.links = links; self.graph = graph; self.origins = origins; self.commentAuthors = commentAuthors
     }
 }

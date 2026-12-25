@@ -1,14 +1,12 @@
 import Foundation
 import SlideCore
 
-private let modernCommentNS = "http://schemas.microsoft.com/office/powerpoint/2018/8/main"
-private let modernCommentRel = "http://schemas.microsoft.com/office/2018/10/relationships/"
+private let modernCommentNS = CommentXML.threaded
 extension PPTXReader {
-    func commentThreads(rels: [String: Relationship], slideID: String) throws -> [CommentThread] {
-        let commentParts = rels.values.filter { $0.type == modernCommentRel + "comments" }.sorted { $0.id < $1.id }
-        guard !commentParts.isEmpty else { return [] }
+    /// 新形式の作者の属性を、番号から引く。
+    func threadAuthors() throws -> [String: [String: String]] {
         var authors: [String: [String: String]] = [:]
-        for rel in try relationships(from: package.mainPart).values.filter({ $0.type == modernCommentRel + "authors" }).sorted(by: { $0.id < $1.id }) {
+        for rel in try relationships(from: package.mainPart).values.filter({ $0.type == CommentXML.authorsRelationship }).sorted(by: { $0.id < $1.id }) {
             guard let path = rel.path else { throw SlideError.invalidRelationship(part: package.mainPart, detail: "外部コメント作者") }
             let root = try tree(path)
             guard root.namespace == modernCommentNS, root.name == "authorLst" else { throw SlideError.corruptedPackage("新コメント作者rootが不正") }
@@ -17,6 +15,12 @@ extension PPTXReader {
                 authors[id] = n.attributes
             }
         }
+        return authors
+    }
+    func commentThreads(rels: [String: Relationship], slideID: String) throws -> [CommentThread] {
+        let commentParts = rels.values.filter { $0.type == CommentXML.threadedRelationship }.sorted { $0.id < $1.id }
+        guard !commentParts.isEmpty else { return [] }
+        let authors = try threadAuthors()
         var result: [CommentThread] = [], ids = Set<String>()
         for rel in commentParts {
             guard let path = rel.path else { throw SlideError.invalidRelationship(part: package.mainPart, detail: "外部コメント") }

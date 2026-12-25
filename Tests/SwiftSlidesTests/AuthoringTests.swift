@@ -56,6 +56,12 @@ func content(_ p: Presentation) throws -> [Slide] {
             var copy = SlideAnimation(id: "\(number)", item.effect, target: target, start: start, duration: item.duration, delay: item.delay)
             copy.textBuild = item.textBuild; copy.repeats = item.repeats; copy.autoreverses = item.autoreverses; return copy
         }
+        result.comments = slide.comments.enumerated().map { number, item in
+            let anchor: SlideComment.Anchor = switch item.anchor { case .slide: .slide; case .element(let id): .element(places[id] ?? "?\(id)"); case .text(let range, let id): .text(range, of: places[id] ?? "?\(id)") }
+            // 新しいRunの書式の既定値は、アニメーション以外の比較と同じく、そのまま比べる。
+            return .init(id: "\(number)", text: item.text, author: item.author, created: item.created, anchor: anchor, position: item.position, isResolved: item.isResolved,
+                replies: item.replies.enumerated().map { .init(id: "\($0)", text: $1.text, author: $1.author, created: $1.created) })
+        }
         return result
     }
 }
@@ -323,7 +329,7 @@ private func marks(_ data: Data) throws -> [[String]] {
     }
     let slides: [(String, (inout Slide) -> Void)] = [
         ("layout", { $0.layoutID = "ppt/slideLayouts/missing.xml" }),
-        ("comment", { $0.comments.append(.init("確認", author: "架空", created: .init(timeIntervalSince1970: 0))) })
+        ("comment", { $0.comments.append(.init("確認", author: "架空", created: .init(timeIntervalSince1970: 0), anchor: .element("missing"))) })
     ]
     for (name, change) in slides {
         var p = base; change(&p.slides[0])
@@ -366,7 +372,7 @@ private func marks(_ data: Data) throws -> [[String]] {
     ]
     for (name, document) in documents { #expect(throws: SlideError.self, "\(name)") { try document.write(options: .init(losses: .report)) } }
     let slides: [(String, (inout Slide) -> Void)] = [
-        ("comment", { $0.comments = [.init("確認", author: "架空", created: .init(timeIntervalSince1970: 0))] })
+        ("comment", { $0.comments = [.init("確認", author: "", created: .init(timeIntervalSince1970: 0))] })
     ]
     for (name, change) in slides {
         var slide = Slide(); change(&slide)

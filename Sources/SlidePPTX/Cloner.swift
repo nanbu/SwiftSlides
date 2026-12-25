@@ -2,7 +2,7 @@ import Foundation
 import SlideCore
 
 enum PPTXCloner {
-    static let cloneRelationships: Set<String> = ["slide", "slideLayout", "slideMaster", "notesSlide", "notesMaster", "theme", "image", "chart", "package", "hyperlink", "audio", "video", MediaXML.relationship]
+    static let cloneRelationships: Set<String> = ["slide", "slideLayout", "slideMaster", "notesSlide", "notesMaster", "theme", "image", "chart", "package", "hyperlink", "audio", "video", MediaXML.relationship, "comments", CommentXML.threadedRelationship]
     static let shareRelationships: Set<String> = ["slideLayout", "slideMaster", "notesMaster", "theme", "image", "audio", "video", MediaXML.relationship]
     static func fragment(_ target: String) -> String { target.firstIndex(of: "#").map { String(target[$0...]) } ?? "" }
 
@@ -124,6 +124,7 @@ enum PPTXCloner {
                 func renewMetadata(_ node: MarkupNode) {
                     if PPTXInventory.metadataID(node) { node.set("val", String(UInt32.random(in: 0...UInt32.max))); changed = true }
                     if node.isA && node.name == "fld", node.attr("id") != nil { node.set("id","{" + UUID().uuidString + "}"); changed = true }
+                    if node.namespace == CommentXML.threaded, ["cm", "reply"].contains(node.name) { node.set("id", "{" + UUID().uuidString + "}"); changed = true }
                     for child in node.children { renewMetadata(child) }
                 }
                 renewMetadata(tree)
@@ -205,7 +206,7 @@ enum PPTXCloner {
         }, unresolvedScopes: graph.unresolvedScopes.filter { copied.contains($0.part) }.map(location))
         let clone = SlideClone(baseline: slide, masters: masters, slidePath: mapping[sourcePart]!,
             notesPath: storage.notesPaths[snapshot.slides[sourceIndex].id].flatMap { mapping[$0] }, notesOmitted: storage.notesOmitted,
-            parts: data, contentTypes: types, links: links, graph: cloneGraph, origins: origins)
+            parts: data, contentTypes: types, links: links, graph: cloneGraph, origins: origins, commentAuthors: slide.comments.isEmpty ? nil : try reader.threadAuthors())
         var candidate = destination
         candidate.slides.insert(slide, at: insertion); candidate.masters += masters;
         if candidate.detailSource == nil { candidate.detailSource = .pptx }

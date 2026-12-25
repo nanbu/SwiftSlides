@@ -4,7 +4,7 @@ import SlideCore
 enum PPTXInventory {
     static let knownRelationships: Set<String> = ["officeDocument", "core-properties", "extended-properties", "custom-properties",
         "slide", "slideLayout", "slideMaster", "notesSlide", "notesMaster", "theme", "image", "hyperlink", "chart", "package",
-        "audio", "video", "media", MediaXML.relationship, "tableStyles", "presProps", "viewProps", "vbaProject", "handoutMaster"]
+        "audio", "video", "media", MediaXML.relationship, "tableStyles", "presProps", "viewProps", "vbaProject", "handoutMaster", "comments", "commentAuthors", CommentXML.threadedRelationship, CommentXML.authorsRelationship]
     static let chartNamespaces: Set<String> = ["http://schemas.openxmlformats.org/drawingml/2006/chart", "http://purl.oclc.org/ooxml/drawingml/chart"]
     static func relationshipSource(_ path: String) -> String? {
         if path == "_rels/.rels" { return "" }
@@ -119,7 +119,7 @@ enum PPTXInventory {
                 // Bind by the reader's node correspondence, including synthetic opaque IDs.
                 // Structural spTree headers and notes IDs are not model element identities.
                 let elementID = owners[ObjectIdentifier(node)] ?? owner
-                let unknown = !knownNamespace(node.namespace) && !metadataID(node) && !imageSetting(node) && !drawingID(node) && !motionSetting(node, in: parent)
+                let unknown = !knownNamespace(node.namespace) && !metadataID(node) && !imageSetting(node) && !drawingID(node) && !motionSetting(node, in: parent) && !CommentXML.isKnown(node)
                 let location = ReferenceLocation(part: part.path, path: path, slideID: slideID, elementID: elementID)
                 if unknown { scopes.append(location) }
                 for (key, value) in node.attributes.sorted(by: { $0.key < $1.key }) {
@@ -130,7 +130,7 @@ enum PPTXInventory {
                         guard let rel = rels[value] else { throw SlideError.invalidRelationship(part: part.path, detail: "XML属性の参照がありません: \(value)") }
                         let recognized = node.isP && ["sldId", "sldMasterId", "notesMasterId", "sldLayoutId", "handoutMasterId", "snd"].contains(node.name)
                             || node.isA && ["blip", "hlinkClick", "hlinkHover", "audioFile", "videoFile"].contains(node.name)
-                            || node.namespace == MediaXML.namespace && node.name == "media"
+                            || node.namespace == MediaXML.namespace && node.name == "media" || node.namespace == CommentXML.threaded && node.name == "commentRel"
                             || chartNamespaces.contains(node.namespace) && ["chart", "externalData"].contains(node.name)
                         references.append(.init(kind: .relationshipAttribute, knowledge: !recognized || !knownRelationships.contains(rel.type) ? .unknown : .known,
                             location: attrLocation, value: value, relationshipType: rel.type, targetPart: rel.path, isExternal: rel.isExternal))
@@ -138,6 +138,8 @@ enum PPTXInventory {
                         references.append(.init(kind: .timing, knowledge: .known, location: attrLocation, value: value, targetPart: part.path, targetElementID: value))
                     } else if node.isA && ["stCxn", "endCxn"].contains(node.name) && key == "id" {
                         references.append(.init(kind: .connector, knowledge: .known, location: attrLocation, value: value, targetPart: part.path, targetElementID: value))
+                    // コメントの固定先は、モデルの値で調べる。
+                    } else if CommentXML.isKnown(node), !key.contains("|") { continue
                     } else if key == "\(MediaXML.namespace)|dur", node.isP, node.name == "transition" { continue
                     } else if unknown || key.contains("|") && !knownNamespace(String(key.split(separator: "|")[0])) && !key.hasPrefix("http://www.w3.org/XML/1998/namespace|") || key == "spid"
                         || (key == "target" || key == "id" || key.hasSuffix("Id") || key.hasSuffix("ID") || key == "ref" || key.hasSuffix("Ref") || key.hasSuffix("Reference"))

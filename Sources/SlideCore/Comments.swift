@@ -35,6 +35,16 @@ public struct SlideComment: Sendable, Equatable, Codable, Identifiable {
         self.id = id; self.text = text; self.author = author; self.created = created; self.anchor = anchor; self.position = position; self.isResolved = isResolved; self.replies = replies
     }
 }
+extension Slide {
+    /// 日時は呼出側が渡す。要素か文字の範囲に固定できる。
+    @discardableResult public mutating func addComment(_ text: String, author: SlideComment.Author, created: Date, on anchor: SlideComment.Anchor = .slide) -> String {
+        let comment = SlideComment(text, author: author, created: created, anchor: anchor); comments.append(comment); return comment.id
+    }
+    @discardableResult public mutating func editComment<R>(id: String, _ body: (inout SlideComment) throws -> R) throws -> R {
+        guard let index = comments.firstIndex(where: { $0.id == id }) else { throw SlideError.invalidModel("コメントがありません: \(id)") }
+        var comment = comments[index]; let result = try body(&comment); comments[index] = comment; return result
+    }
+}
 public enum CommentStyle: String, Sendable, Codable {
     /// 返信・解決・要素への固定ができる。PowerPoint 2019以前では読めない。
     case threaded

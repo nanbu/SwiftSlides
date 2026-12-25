@@ -17,7 +17,7 @@ final class PartEditor {
     var inheritance: SlideInheritance?
     var isLayout = false
     /// モデルのIDから、書いた図形のIDを引く。
-    private var written: [String: String] = [:]
+    private(set) var written: [String: String] = [:]
     /// 接続先のIDは、全要素を書いた後に決まる。
     private var connections: [(node: MarkupNode, name: String, end: Connector.End)] = []
 

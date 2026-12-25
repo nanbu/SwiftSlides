@@ -374,7 +374,7 @@ package struct ModelConversion {
         result.isHidden = native.isHidden; result.showsMasterShapes = native.showsMasterShapes; result.layoutID = native.layoutPath
         result.transition = native.transition.map(transition)
         result.animations = native.timing.map(animations) ?? []
-        result.comments = comments(native)
+        result.comments = comments(native, elements: result.elements)
         return result
     }
     private func transition(_ native: NativeDetails.SlideTransition) -> SlideTransition {
@@ -427,21 +427,27 @@ package struct ModelConversion {
         visit(timing.root, trigger: nil, depth: 0)
         return result
     }
-    private func comments(_ native: NativeDetails.Slide) -> [SlideComment] {
+    private func comments(_ native: NativeDetails.Slide, elements: [Element]) -> [SlideComment] {
         func point(_ x: Double?, _ y: Double?) -> Point? { x.flatMap { x in y.map { .init(x: x, y: $0) } } }
         func author(_ name: String?, _ initials: String?, _ id: String?) -> SlideComment.Author { .init(name ?? id ?? "", initials: initials) }
         var result: [SlideComment] = []
         for (index, comment) in (native.comments ?? []).enumerated() {
             let id = [comment.authorID, comment.id].compactMap(\.self).joined(separator: "-")
-            result.append(.init(id: id.isEmpty ? "comment-\(index)" : id, text: .init(comment.text), author: author(comment.authorName, comment.authorInitials, comment.authorID), created: Self.date(comment.dateTime), anchor: .slide, position: point(comment.x, comment.y)))
+            result.append(.init(id: id.isEmpty ? "comment-\(index)" : id, text: .init(comment.text), author: author(comment.authorName, comment.authorInitials, comment.authorID), created: Self.date(comment.dateTime), anchor: .slide, position: comment.x == 0 && comment.y == 0 ? nil : point(comment.x, comment.y)))
         }
         for thread in native.commentThreads ?? [] {
-            func shape(_ node: SourceXMLNode) -> String? {
-                if ["spMk", "graphicFrameMk", "picMk", "cxnSpMk", "grpSpMk"].contains(node.name), let id = node.attributes["id"] { return id }
-                return node.children.lazy.compactMap(shape).first
+            func all(_ node: SourceXMLNode) -> [SourceXMLNode] { [node] + node.children.flatMap(all) }
+            func find(_ id: String, _ list: [Element]) -> Element? { list.lazy.compactMap { $0.id == id ? $0 : find(id, $0.children) }.first }
+            /// スライドにない図形を指すコメントは、スライドのコメントとして読む。
+            func anchor() -> SlideComment.Anchor {
+                let nodes = thread.anchors.first.map(all) ?? []
+                guard let id = nodes.last(where: { ["spMk", "graphicFrameMk", "picMk", "cxnSpMk", "grpSpMk"].contains($0.name) })?.attributes["id"], let element = find(id, elements) else { return .slide }
+                if let mark = nodes.first(where: { $0.name == "txMk" }), let start = mark.attributes["cp"].flatMap(Int.init), let length = mark.attributes["len"].flatMap(Int.init), start >= 0, (1..<Int(Int32.max)).contains(length),
+                   let range = element.text?.textRange(utf16: start..<start + length) { return .text(range, of: id) }
+                return .element(id)
             }
-            result.append(.init(id: thread.id, text: text(thread.text), author: author(thread.authorName, thread.authorInitials, thread.authorID), created: Self.date(thread.created), anchor: thread.anchors.lazy.compactMap(shape).first.map { .element($0) } ?? .slide,
-                position: point(thread.x, thread.y), isResolved: thread.status == "resolved", replies: thread.replies.map { .init(id: $0.id, text: text($0.text), author: author($0.authorName, $0.authorInitials, $0.authorID), created: Self.date($0.created)) }))
+            result.append(.init(id: thread.id, text: text(thread.text), author: author(thread.authorName, thread.authorInitials, thread.authorID), created: Self.date(thread.created), anchor: anchor(),
+                position: point(thread.x, thread.y), isResolved: ["resolved", "closed"].contains(thread.status), replies: thread.replies.map { .init(id: $0.id, text: text($0.text), author: author($0.authorName, $0.authorInitials, $0.authorID), created: Self.date($0.created)) }))
         }
         return result
     }

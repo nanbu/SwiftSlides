@@ -265,7 +265,7 @@ import SwiftSlides
     #expect(try p.write().data == data)
     #expect(p.slides[0].comments.first?.replies.count == 1)
     var edited=p;edited.slides[0].comments=[]
-    #expect(throws:SlideError.self) { try edited.write().data }
+    #expect(try Presentation(data:edited.write().data).slides[0].comments.isEmpty)
     var duplicateParts=try parts(data)
     duplicateParts["ppt/comments/fictional.xml"]=Data(String(decoding:duplicateParts["ppt/comments/fictional.xml"]!,as:UTF8.self).replacingOccurrences(of:"id=\"r1\"",with:"id=\"c1\"").utf8)
     #expect(throws:SlideError.self) { try Presentation(data:ZIPWriter.write(duplicateParts,compress:false)) }

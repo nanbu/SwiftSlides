@@ -71,6 +71,9 @@ enum ModelValidation {
             guard !slide.id.isEmpty, slideIDs.insert(slide.id).inserted else { throw SlideError.invalidModel("スライドIDが重複しています") }
             try string(slide.name); try text(slide.notes)
             var ids: Set<String> = []; for e in slide.elements { try element(e, ids: &ids, depth: 0) }
+            for comment in slide.comments {
+                for (author, body) in [(comment.author, comment.text)] + comment.replies.map({ ($0.author, $0.text) }) { try string(author.name); try string(author.initials); try text(body) }
+            }
         }
     }
 }

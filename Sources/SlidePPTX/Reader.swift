@@ -207,7 +207,7 @@ struct PPTXReader {
             if TransitionXML.isContainer(child) { slide.transition = try transition(TransitionXML.current(in:node),rels:rels,part:path,slideID:id) }
             else if child.isP, child.name == "transition" { slide.transition = try transition(child,rels:rels,part:path,slideID:id) }
             else if child.isP, child.name == "timing" { slide.timing = try timing(child,part:path,slideID:id) }
-            else { warn(path,child,slideID:id); native.append(try nativeFeature(child,rels:rels,part:path)) }
+            else { if !CommentXML.isReferenceList(child) { warn(path,child,slideID:id) }; native.append(try nativeFeature(child,rels:rels,part:path)) }
         }
         slide.nativeFeatures = native.isEmpty ? nil : native
         if let bgRef = c.child("bg")?.child("bgRef") { warn(path,bgRef,.uninterpretedFormatting,"テーマ背景参照を保持します。実効色は未解決です") }

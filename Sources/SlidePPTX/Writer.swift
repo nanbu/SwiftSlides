@@ -20,6 +20,9 @@ final class PPTXWriter {
     /// レイアウトのIDから、書くパーツを引く。
     var layoutPaths: [String: String] = [:]
     var usedMasterIDs: Set<UInt32>?
+    /// スライドごとに、新しい要素のIDから書いた図形の番号を引く。
+    var shapeNumbers: [String: [String: String]] = [:]
+    var commentAuthorLists: [CommentStyle: CommentAuthors] = [:]
     private var media: [Data: [(type: String, path: String)]] = [:]
     static let mainTypes: [PresentationFormat: String] = [.pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml", .pptm: "application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml"]
     static let macroType = "application/vnd.ms-office.vbaProject"
@@ -191,12 +194,12 @@ final class PPTXWriter {
         return source
     }
     func slideXML(_ slide: Slide, path: String, strict: Bool = false) throws {
-        guard slide.comments.isEmpty else { throw SlideError.unsafeEdit("コメントの新規保存は未対応です") }
         put(path, PPTXXML.envelope("sld", "<p:cSld><p:spTree>\(PPTXXML.groupHeader())</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>", strict: strict), type: "application/vnd.openxmlformats-officedocument.presentationml.slide+xml")
         let root = try parse(path), editor = try PartEditor(self, path: path, root: root, slideID: slide.id)
         try addRelationship(editor.rels, type: "slideLayout", target: "/" + layoutPath(of: slide), strict: strict)
         editor.inheritance = presentation.inheritance(of: slide)
         try patchCommon(root, editor: editor, name: ("", slide.name), background: (nil, slide.background), elements: ([], slide.elements)); warnDetached(slide, original: nil, path: path)
+        shapeNumbers[slide.id] = editor.written
         try patchTransition(root, from: nil, to: slide.transition, editor: editor)
         try TimingEditor(editor, old: nil, new: slide, slideSize: presentation.size).update(root)
         if slide.isHidden { root.set("show", "0") }
@@ -321,12 +324,14 @@ final class PPTXWriter {
             if let clone = presentation.slideClones[slide.id] {
                 if slide != clone.baseline { try patchSlide(slide, original: clone.baseline, path: path, storage: nil, clone: clone) }
             } else { try slideXML(slide,path:path) }
+            try writeComments(slide,original:nil,number:String(256+i),strict:false)
             let rid = try addRelationship(mainRels,type:"slide",target:"/"+path); list += "<p:sldId id=\"\(256+i)\" r:id=\"\(rid)\"/>"
         }
         // PowerPoint discovers notes masters through relationships. The optional ID list is omitted.
         for path in overrides.keys.sorted() where overrides[path] == "application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml" { let rid = try addRelationship(mainRels,type:"notesMaster",target:"/"+path); _ = rid }
         let defaults = (1...9).map { "<a:lvl\($0)pPr><a:defRPr sz=\"1800\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl\($0)pPr>" }.joined()
         put(main,PPTXXML.envelope("presentation","<p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"\(masterID)\"/></p:sldMasterIdLst><p:sldIdLst>\(list)</p:sldIdLst><p:sldSz cx=\"\(PPTXXML.emu(presentation.size.width))\" cy=\"\(PPTXXML.emu(presentation.size.height))\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle>\(defaults)</p:defaultTextStyle>"),type:Self.mainTypes[format])
+        try saveCommentAuthors(mainRels,strict:false)
         try updateMacros(main:main,rels:mainRels,original:nil)
         let mainNode = try parse(main); mainNode.set("firstSlideNum",presentation.firstSlideNumber.map(String.init)); try registerClonedMasters(mainNode, rels: mainRels, strict: false); put(main, mainNode.xml)
         try saveRelationships(main,mainRels)
@@ -380,6 +385,7 @@ final class PPTXWriter {
                 }
                 while usedIDs.contains(String(next)) { next += 1 }; id = String(next); usedIDs.insert(id)
             }
+            try writeComments(slide,original:original[slide.id],number:id,strict:strict)
             // 原本の関連は相対パスのこともあるので、解決した場所で探す。
             let existing = mainRels.children.first { $0.attr("Type")?.hasSuffix("/slide") == true && $0.attr("TargetMode") != "External" && $0.attr("Target").flatMap { try? OPCPackage.resolve($0,from:storage.mainPart) } == path }
             let rid = try existing?.attr("Id") ?? addRelationship(mainRels,type:"slide",target:"/"+path,strict:strict)
@@ -398,6 +404,7 @@ final class PPTXWriter {
         for path in overrides.keys.sorted() where overrides[path] == "application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml" {
             try addRelationship(mainRels,type:"notesMaster",target:"/"+path,strict:strict)
         }
+        try saveCommentAuthors(mainRels,strict:strict)
         try updateMacros(main:storage.mainPart,rels:mainRels,original:storage.originalMacroProject)
         if presentation.sourceFormat != format { overrides[storage.mainPart] = Self.mainTypes[format] }
         try saveRelationships(storage.mainPart,mainRels)
@@ -448,7 +455,6 @@ final class PPTXWriter {
     }
     func patchSlide(_ slide: Slide, original: Slide, path: String, storage: Preservation?, clone: SlideClone? = nil) throws {
         let root = try parse(path), editor = try PartEditor(self,path:path,root:root,slideID:slide.id), strict = editor.strict
-        guard slide.comments == original.comments else { throw SlideError.unsafeEdit("コメントの変更は未対応です") }
         if slide.layoutID != original.layoutID {
             guard let relation = editor.rels.children.first(where: { $0.attr("Type")?.hasSuffix("/slideLayout") == true }) else { throw SlideError.unsafeEdit("スライドのレイアウトの参照がありません") }
             relation.set("Target",OPCPackage.uri(for:"/" + (try layoutPath(of:slide))))
@@ -457,6 +463,7 @@ final class PPTXWriter {
         if slide.showsMasterShapes != original.showsMasterShapes { root.set("showMasterSp",slide.showsMasterShapes.map(PPTXXML.flag)) }
         editor.inheritance = presentation.inheritance(of:slide)
         try patchCommon(root,editor:editor,name:(original.name,slide.name),background:(original.background,slide.background),elements:(original.elements,slide.elements),clone:clone,rewritesTiming:TimingEditor.isAffected(old:original,new:slide))
+        shapeNumbers[slide.id] = editor.written
         try patchTransition(root,from:original.transition,to:slide.transition,editor:editor)
         try TimingEditor(editor,old:original,new:slide,slideSize:presentation.size).update(root)
         if slide.elements != original.elements { warnDetached(slide,original:original,path:path) }
