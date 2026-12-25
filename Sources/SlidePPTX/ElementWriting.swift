@@ -42,7 +42,7 @@ final class PartEditor {
         .init(strict: strict, assetID: { try self.writer.assetID($0, rels: self.rels, strict: self.strict) }) { self.lose($0, $1, feature: $2, elementID: elementID) }
     }
     func text(elementID: String? = nil) -> TextPatcher {
-        .init(xml: xml(elementID: elementID), link: { try self.writer.linkID($0, rels: self.rels, strict: self.strict) }, fieldID: fieldID) { element in
+        .init(xml: xml(elementID: elementID), link: { try self.writer.linkID($0, from: self.path, rels: self.rels, strict: self.strict) }, fieldID: fieldID) { element in
             self.lose(element, "未対応の行内要素が、段落と一緒に出力から消えます", feature: "TXT-002", elementID: elementID)
         }
     }

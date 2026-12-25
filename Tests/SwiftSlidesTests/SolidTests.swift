@@ -52,6 +52,8 @@ private func scene(_ change: (inout Scene3D) -> Void = { _ in }) -> Scene3D { va
     text = text.replacingOccurrences(of: "<a:hlinkClick ", with: "<a:hlinkClick tooltip=\"架空\" "); files["ppt/slides/slide1.xml"] = Data(text.utf8)
     var p = try Presentation(data: ZIPWriter.write(files, compress: true)); p.slides[0].elements[0].link = .slide(p.slides[1].id)
     let data = try p.write().data, click = try #require(slideRoot(data).descendants("hlinkClick").first)
+    // 絶対パスでは、LibreOfficeが外部のURLとして読む。
+    #expect(String(decoding: try #require(parts(data)["ppt/slides/_rels/slide1.xml.rels"]), as: UTF8.self).contains("Target=\"slide2.xml\""))
     #expect(click.attr("tooltip") == "架空" && click.attr("action") == "ppaction://hlinksldjump"); #expect(try Presentation(data: data).slides[0].elements[0].link == .slide("ppt/slides/slide2.xml"))
     p = try Presentation(data: data); p.slides[0].elements[0].link = .external("https://example.com/b")
     #expect(try slideRoot(p.write().data).descendants("hlinkClick").first?.attr("action") == nil); #expect(try saved(p).slides[0].elements[0].link == .external("https://example.com/b"))

@@ -27,7 +27,8 @@ FIXTURES = ROOT / 'Tests/SwiftSlidesTests/Fixtures'
 A = '{http://schemas.openxmlformats.org/drawingml/2006/main}'
 C = '{http://schemas.openxmlformats.org/drawingml/2006/chart}'
 MC = '{http://schemas.openxmlformats.org/markup-compatibility/2006}'
-OUTPUTS = ['created.pptx', 'edited.pptx', 'charts.pptx', 'chart-edited.pptx', 'charts-edited.pptx', 'layouts.pptx', 'template.pptx', 'motion.pptx', 'motion-edited.pptx']
+OUTPUTS = ['created.pptx', 'edited.pptx', 'charts.pptx', 'chart-edited.pptx', 'charts-edited.pptx', 'layouts.pptx', 'template.pptx', 'motion.pptx', 'motion-edited.pptx',
+           'objects.pptx', 'review.pptx', 'review-classic.pptx', 'review-edited.pptx']
 SWIFT = r'''
 import Foundation
 import SwiftSlides
@@ -198,10 +199,45 @@ func editMotion(_ source: URL) throws -> Presentation {
     try p.editSlide(id: copy) { slide in try slide.removeElement(id: slide.elements.first { $0.media != nil }!.id) }
     return p
 }
+func objects(_ image: URL) throws -> Presentation {
+    let title = Rect(x: 60, y: 20, width: 840, height: 50), frame = Rect(x: 60, y: 100, width: 840, height: 380); var p = Presentation()
+    var solid = Slide(); solid.addText("立体・リンク・装飾", frame: title)
+    for (i, camera) in [Scene3D.Camera.front, .perspectiveFront, .isometricTopUp].enumerated() {
+        let id = solid.addShape(.roundedRectangle, frame: Rect(x: 80 + Double(i) * 290, y: 160, width: 220, height: 160), fill: .solid(.theme(.accent1)), text: .init("立体\(i + 1)"), name: "立体\(i + 1)")
+        try solid.editElement(id: id) { $0.shape3D = Shape3D(topBevel: .init(.softRound, width: 12, height: 8), depth: 24, material: .metal); $0.shape3D?.depthColor = .theme(.accent2); if i > 0 { $0.scene3D = .init(camera: camera, rotation: i == 1 ? .init(x: 10, y: 320, z: 0) : nil, lightRig: .soft) } }
+    }
+    let link = solid.addShape(frame: Rect(x: 80, y: 400, width: 220, height: 60), text: .init("リンク"), name: "リンク"), jump = solid.addShape(frame: Rect(x: 370, y: 400, width: 220, height: 60), text: .init("二枚目へ"), name: "移動")
+    let picture = solid.addImage(try Image(contentsOf: image), frame: Rect(x: 660, y: 400, width: 60, height: 60))
+    var math = Slide(); math.addText("数式", frame: title)
+    try solid.editElement(id: link) { $0.link = .external("https://example.com/?a=1&b=2") }; try solid.editElement(id: jump) { $0.link = .slide(math.id) }; try solid.editElement(id: picture) { $0.isDecorative = true; $0.name = "飾り" }
+    for (i, latex) in [#"x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}"#, #"\sum_{k=1}^{n} k = \frac{n(n+1)}{2}"#, #"\lim_{x \to 0} \frac{\sin x}{x} = 1"#, #"A = \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}"#].enumerated() {
+        math.addEquation(try Equation(latex: latex), frame: Rect(x: 60, y: 90 + Double(i) * 95, width: 840, height: 85), style: .init(font: .init(size: 28), color: i == 1 ? .theme(.accent2) : nil))
+    }
+    let sentence = math.addText("面積は", frame: Rect(x: 60, y: 480, width: 840, height: 40), name: "文中"); try math.editElement(id: sentence) { try $0.editText { $0.paragraphs[0].runs += [.init(equation: try Equation(latex: #"\pi r^2"#, display: .inline)), .init("です")] } }
+    p.slides = [solid, math]
+    let tree = ShapeDiagram.Node("本部", children: [.init("営業", children: [.init("東"), .init("西")]), .init("開発")])
+    for diagram in [ShapeDiagram(.process, nodes: [.init("受付", children: [.init("確認")]), .init("審査"), .init("契約")]), .init(.cycle, nodes: ["計画", "実行", "評価", "改善", "共有"].map { .init($0) }), .init(.hierarchy, nodes: [tree], spacing: 40), .init(.list, nodes: [.init("目的", children: [.init("成長")]), .init("手段")])] {
+        var slide = Slide(); slide.addText(diagram.kind.rawValue, frame: title); let id = try slide.addShapeDiagram(diagram, frame: frame); try slide.editElement(id: id) { $0.name = "図解" }; p.slides.append(slide)
+    }
+    return p
+}
+func review() -> Presentation {
+    let day = Date(timeIntervalSince1970: 1_790_000_000), author = SlideComment.Author("架空 花子", initials: "花"); var slide = Slide()
+    let id = slide.addText("確かめる文字", frame: Rect(x: 60, y: 60, width: 600, height: 60)); slide.addComment("スライドへの指摘", author: author, created: day)
+    let comment = slide.addComment("図形への指摘\n二行目", author: author, created: day, on: .element(id)); try! slide.editComment(id: comment) { $0.replies.append(.init("直しました", author: "架空 太郎", created: day.addingTimeInterval(60))); $0.isResolved = true }
+    var second = Slide(); second.addText("二枚目", frame: Rect(x: 60, y: 60, width: 600, height: 60)); return Presentation(slides: [slide, second])
+}
+/// 既存の図解の文字と、保存済みのコメントを直す。
+func reviewEdited(_ diagram: URL) throws -> Presentation {
+    var p = try Presentation(contentsOf: diagram); let index = p.slides[0].elements.firstIndex { $0.diagram != nil }!
+    try p.slides[0].elements[index].editDiagram { $0.nodes[0].text = .init("申込の受付"); $0.nodes[1].children[1].text = .init("上限額"); $0.nodes[3].text = .init("納品") }
+    p.slides[0].addComment("図解の文字を直した", author: "架空 花子", created: Date(timeIntervalSince1970: 1_790_000_000), on: .element(p.slides[0].elements[index].id)); return p
+}
 let folder = URL(filePath: CommandLine.arguments[1]), image = URL(filePath: CommandLine.arguments[3])
 let created = try create(image), edited = try edit(URL(filePath: CommandLine.arguments[2]), image)
 let (foreignChart, ownChart) = try editCharts(URL(filePath: CommandLine.arguments[2]))
-for (name, p) in [("created.pptx", created), ("edited.pptx", edited), ("charts.pptx", try charts()), ("chart-edited.pptx", foreignChart), ("charts-edited.pptx", ownChart), ("layouts.pptx", try layouts(image)), ("template.pptx", try template(URL(filePath: CommandLine.arguments[2]))), ("motion.pptx", try motion(image)), ("motion-edited.pptx", try editMotion(folder.appending(path: "movie.pptx")))] {
+_ = try review().write(to: folder.appending(path: "review-classic.pptx"), options: .init(losses: .report, commentStyle: .classic))
+for (name, p) in [("objects.pptx", try objects(image)), ("review.pptx", review()), ("review-edited.pptx", try reviewEdited(URL(filePath: CommandLine.arguments[2]).deletingLastPathComponent().appending(path: "smartart.pptx"))), ("created.pptx", created), ("edited.pptx", edited), ("charts.pptx", try charts()), ("chart-edited.pptx", foreignChart), ("charts-edited.pptx", ownChart), ("layouts.pptx", try layouts(image)), ("template.pptx", try template(URL(filePath: CommandLine.arguments[2]))), ("motion.pptx", try motion(image)), ("motion-edited.pptx", try editMotion(folder.appending(path: "movie.pptx")))] {
     let result = try p.write(to: folder.appending(path: name))
     // 系列を増やすと埋込ブックを作り直し、書き換えの警告だけが出る。
     precondition(result.warnings.allSatisfy { name == "charts-edited.pptx" && $0.code == .rewrittenContent || name == "template.pptx" && $0.code == .orphanedParts }, "\(result.warnings)")
@@ -426,6 +462,49 @@ def check_motion_edited(path, resaved=False):
         assert [n.get('vol') for n in slides[0]._element.iter(P + 'cMediaNode')] == ['25000'] and not list(slides[1]._element.iter(P + 'video'))
 
 
+M = '{http://schemas.openxmlformats.org/officeDocument/2006/math}'
+
+
+def check_objects(path, resaved=False):
+    slides = Presentation(path).slides
+    shapes = {s.name: s for s in slides[0].shapes}
+    assert shapes['リンク'].click_action.hyperlink.address == 'https://example.com/?a=1&b=2'
+    assert shapes['移動'].click_action.target_slide.slide_id == slides[1].slide_id
+    for number in (1, 2, 3):
+        assert next(shapes['立体%d' % number]._element.iter(A + 'sp3d')) is not None and next(shapes['立体%d' % number]._element.iter(A + 'scene3d')) is not None
+    groups = [next(s for s in slide.shapes if s.shape_type == MSO_SHAPE_TYPE.GROUP) for slide in list(slides)[2:]]
+    texts = [[s.text_frame.text for s in g.shapes if s.has_text_frame and s.text_frame.text] for g in groups]
+    assert texts == [['受付\n確認', '審査', '契約'], ['計画', '実行', '評価', '改善', '共有'], ['本部', '営業', '東', '西', '開発'], ['目的\n成長', '手段']], texts
+    assert [sum(s._element.tag.endswith('}cxnSp') for s in g.shapes) for g in groups] == [2, 5, 4, 0]
+    if resaved:
+        return
+    for slide in slides:
+        check_order(slide._element)
+    formulas = list(slides[1]._element.iter(M + 'oMath'))
+    assert len(formulas) == 5 and [sum(1 for _ in f.iter(M + tag)) for f, tag in zip(formulas, ('rad', 'nary', 'limLow', 'm'))] == [1, 1, 1, 1]
+    assert len(list(slides[1]._element.iter(MC + 'AlternateContent'))) == 5
+    decorative = [n for n in shapes['飾り']._element.iter('{*}decorative')]
+    assert len(decorative) == 1 and decorative[0].get('val') == '1' and not list(shapes['リンク']._element.iter('{*}decorative'))
+
+
+def check_review(folder):
+    def parts(name):
+        with zipfile.ZipFile(folder / name) as file:
+            return {n: file.read(n) for n in file.namelist()}
+    text = lambda files, kind: [''.join(etree.fromstring(v).itertext()) for n, v in sorted(files.items()) if re.search(kind, n)]
+    new, classic, edited = parts('review.pptx'), parts('review-classic.pptx'), parts('review-edited.pptx')
+    kinds = lambda files: set(re.findall(r'application/vnd\.[\w.-]*(?:comments|authors|commentAuthors)\+xml', files['[Content_Types].xml'].decode()))
+    assert kinds(new) == {'application/vnd.ms-powerpoint.comments+xml', 'application/vnd.ms-powerpoint.authors+xml'}, kinds(new)
+    assert kinds(classic) == {'application/vnd.openxmlformats-officedocument.presentationml.' + k + '+xml' for k in ('comments', 'commentAuthors')}, kinds(classic)
+    threaded = text(new, r'(?i)comments?/?[^/]*\.xml$')
+    assert len(threaded) == 1 and all(t in threaded[0] for t in ('スライドへの指摘', '図形への指摘', '二行目', '直しました'))
+    assert any('図形への指摘' in t for t in text(classic, r'(?i)comments?/?[^/]*\.xml$'))
+    # 図解は、データと表示用の図形を同じ文字に直す。
+    for kind in ('data', 'drawing'):
+        found = text(edited, r'^ppt/diagrams/%s\d' % kind)[0]
+        assert all(t in found for t in ('申込の受付', '上限額', '納品', '契約')) and '[テキスト]' not in found, (kind, found)
+
+
 def check_schema(paths, directory, original):
     schemas, count = {}, 0
     for name in ('pml.xsd', 'dml-main.xsd', 'dml-chart.xsd', 'dml-diagram.xsd', 'sml.xsd'):
@@ -523,9 +602,11 @@ def main():
         check_template(temp / 'template.pptx', original)
         check_motion(temp / 'motion.pptx')
         check_motion_edited(temp / 'motion-edited.pptx')
+        check_objects(temp / 'objects.pptx')
+        check_review(temp)
         if args.schema_dir:
             check_schema([temp / name for name in OUTPUTS], args.schema_dir, original)
-        print('Authoring: python-pptx checks passed for created, edited, chart, layout, template, motion and macro-enabled decks')
+        print('Authoring: python-pptx checks passed for created, edited, chart, layout, template, motion, object, review and macro-enabled decks')
         if args.keep:
             args.keep.mkdir(parents=True, exist_ok=True)
             for name in OUTPUTS + ['macros.pptm', 'without-macros.pptx']:
@@ -546,6 +627,7 @@ def main():
             check_template(out / 'template.pptx', original, resaved=True)
             check_motion(out / 'motion.pptx', resaved=True)
             check_motion_edited(out / 'motion-edited.pptx', resaved=True)
+            check_objects(out / 'objects.pptx', resaved=True)
             print('Authoring: LibreOffice resave checks passed')
 
 

@@ -168,13 +168,15 @@ final class PPTXWriter {
         guard try relationships(source).xml != xml else { return }
         put(OPCPackage.relationshipPart(for: source), xml)
     }
-    func linkID(_ link: Link, rels: MarkupNode, strict: Bool) throws -> String {
+    func linkID(_ link: Link, from source: String, rels: MarkupNode, strict: Bool) throws -> String {
         switch link {
         case .external(let url): return try addRelationship(rels,type:"hyperlink",target:url,external:true,strict:strict)
         case .slide(let target):
             let path = slidePaths[target] ?? target
             guard parts[path] != nil || slidePaths.values.contains(path) else { throw SlideError.invalidModel("リンク先スライドがありません") }
-            return try addRelationship(rels,type:"slide",target:"/"+path,strict:strict)
+            // 同じ場所のスライドは名前だけで指す。LibreOfficeは絶対パスを外部のURLとして読む。
+            let folder = source.split(separator: "/").dropLast().joined(separator: "/") + "/"
+            return try addRelationship(rels,type:"slide",target:path.hasPrefix(folder) && !path.dropFirst(folder.count).contains("/") ? String(path.dropFirst(folder.count)) : "/"+path,strict:strict)
         }
     }
     func assetID(_ asset: Asset, rels: MarkupNode, strict: Bool) throws -> String {

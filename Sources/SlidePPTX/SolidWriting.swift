@@ -64,7 +64,7 @@ extension PartEditor {
             if case .media = e.content { throw SlideError.unsafeEdit("音声・動画にはリンクを付けられません") }
             if let link = e.link {
                 let click = common.child("hlinkClick") ?? xml().a("hlinkClick")
-                click.setRel("id", try writer.linkID(link, rels: rels, strict: strict), strict: strict)
+                click.setRel("id", try writer.linkID(link, from: self.path, rels: rels, strict: strict), strict: strict)
                 if case .slide = link { click.set("action", "ppaction://hlinksldjump") } else { click.set("action", nil) }
                 if common.child("hlinkClick") == nil { common.insert(click, order: Self.order) }
             } else { common.remove(["hlinkClick"]) }
