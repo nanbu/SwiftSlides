@@ -360,4 +360,4 @@ LibreOffice 25.2で分かったこと: 新しい形式のコメントは読ま�
 
 LibreOffice 25.2で分かったこと: 段落の書式に写された塗りは、図形の書式より優先される。塗りを変えるときは写しも外す必要がある。文字の色を外して不透明度だけを残すと、文字が見えなくなる。
 
-確かめていないこと: 書いたODPのODF 1.3スキーマへの適合、PowerPoint・Keynote・Googleスライドで書いたODPを開くこと、変換した文書の見た目の一致、LibreOffice以外が作ったODPの編集、iOS。
+確かめていないこと: ほかの形式から変換したPPTXをPowerPointで開くこと、書いたODPのODF 1.3スキーマへの適合、PowerPoint・Keynote・Googleスライドで書いたODPを開くこと、変換した文書の見た目の一致、LibreOffice以外が作ったODPの編集、iOS。

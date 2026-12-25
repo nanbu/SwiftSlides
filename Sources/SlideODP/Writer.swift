@@ -11,6 +11,8 @@ struct ODPWriter {
         if presentation.sourceFormat == .odp, let storage = presentation.storage { return try ODPEditor(presentation, storage: storage, options: options).write() }
         try ModelValidation.presentation(presentation)
         let source = try presentation.portable(for: .odp), context = ODPWritingContext(source.presentation)
+        // 変換で足した要素も確かめる。
+        try ModelValidation.presentation(source.presentation)
         for warning in source.warnings { context.warnings.add(warning) }
         try create(source, context)
         try options.checkLosses(context.warnings.result)
