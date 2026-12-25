@@ -346,7 +346,7 @@ private func sectioned(_ extra: String = "") throws -> Data {
         let path = "ppt/presentation.xml", root = try MarkupNode.parse(parts[path]!, part: path, limits: .init()), ids = root.descendants("sldId").compactMap { $0.attr("id") }
         let p14 = "http://schemas.microsoft.com/office/powerpoint/2010/main", p15 = "http://schemas.microsoft.com/office/powerpoint/2012/main"
         let sections = ids.enumerated().map { "<p14:section name=\"節\($0)\" id=\"{00000000-0000-4000-8000-00000000000\($0)}\"><p14:sldIdLst><p14:sldId id=\"\($1)\"/></p14:sldIdLst></p14:section>" }.joined()
-        root.content.append(.node(try MarkupNode.fragment("<p:extLst><p:ext uri=\"{521415D9-36F7-43E2-AB2F-B90AF26B5E84}\"><p14:sectionLst xmlns:p14=\"\(p14)\">\(sections)</p14:sectionLst></p:ext><p:ext uri=\"{EFAFB233-063F-42B5-8137-9DF3F51BA10A}\"><p15:sldGuideLst xmlns:p15=\"\(p15)\"><p15:guide id=\"1\" orient=\"horz\" pos=\"2160\"/></p15:sldGuideLst></p:ext>\(extra)</p:extLst>")))
+        root.content.append(.node(try MarkupNode.fragment("<p:extLst><p:ext uri=\"{521415D9-36F7-43E2-AB2F-B90AF26B5E84}\"><p14:sectionLst xmlns:p14=\"\(p14)\">\(sections)</p14:sectionLst></p:ext><p:ext uri=\"{EFAFB233-063F-42B5-8137-9DF3F51BA10A}\"><p15:sldGuideLst xmlns:p15=\"\(p15)\"><p15:guide id=\"1\" orient=\"horz\" pos=\"2160\"/></p15:sldGuideLst></p:ext><p:ext uri=\"{2D200454-40CA-4A62-9FC3-DE9A4176ACB9}\"><p15:notesGuideLst xmlns:p15=\"\(p15)\"/></p:ext>\(extra)</p:extLst>")))
         parts[path] = Data(root.xml.utf8)
         let layout = "ppt/slideLayouts/slideLayout1.xml", design = try MarkupNode.parse(parts[layout]!, part: layout, limits: .init())
         design.descendants("cNvPr").last?.content.append(.node(try MarkupNode.fragment("<a:extLst><a:ext uri=\"{FF2B5EF4-FFF2-40B4-BE49-F238E27FC236}\"><a16:creationId xmlns:a16=\"http://schemas.microsoft.com/office/drawing/2014/main\" id=\"{11111111-2222-4333-8444-555555555555}\"/></a:ext></a:extLst>")))
@@ -371,6 +371,21 @@ private func sections(_ data: Data) throws -> [[String]] {
     p = try Presentation(data: data); p.slides.removeAll(); try p.addSlide(); q = try saved(p); #expect(try sections(p.write().data).flatMap(\.self) == q.slides.map(\.id))
     // 知らない拡張がスライドの番号を持つかもしれないときは、削除しない。
     p = try Presentation(data: sectioned("<p:ext uri=\"{X}\"><x:list xmlns:x=\"urn:example:unknown\" id=\"256\"/></p:ext>")); p.slides.removeAll(); #expect(throws: SlideError.self) { try p.write() }
+}
+@Test func labelsAndThemeVariantsDoNotBlockSlideRemoval() throws {
+    func attach(_ path: String, _ type: String, _ xml: String) throws -> Data {
+        try changedFixture { parts in
+            parts[path] = Data(xml.utf8)
+            for (part, node) in [("[Content_Types].xml", "<Override xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\" PartName=\"/\(path)\" ContentType=\"\(type)\"/>"), ("_rels/.rels", "<Relationship xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\" Id=\"extra\" Type=\"urn:example:extra\" Target=\"\(path)\"/>")] {
+                let root = try MarkupNode.parse(parts[part]!, part: part, limits: .init()); root.content.append(.node(try MarkupNode.parse(Data(node.utf8), part: part, limits: .init()))); parts[part] = Data(root.xml.utf8)
+            }
+        }
+    }
+    let label = "<l:labelList xmlns:l=\"http://schemas.microsoft.com/office/2020/mipLabelMetadata\"><l:label id=\"{0}\"/></l:labelList>", variants = "<t:themeVariantManager xmlns:t=\"http://schemas.microsoft.com/office/thememl/2012/main\"><t:themeVariantLst/></t:themeVariantManager>"
+    for (data, allowed) in [(try attach("docMetadata/LabelInfo.xml", "application/vnd.ms-office.classificationlabels+xml", label), true), (try attach("themeVariants/themeVariantManager.xml", "application/vnd.ms-office.themeVariantManager+xml", variants), true), (try attach("ppt/media/extra.svg", "image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"), true), (try attach("custom/unknown.xml", "application/xml", "<x:map xmlns:x=\"urn:example:unknown\" slide=\"256\"/>"), false)] {
+        var p = try Presentation(data: data); p.slides.removeAll(); try p.addSlide()
+        if allowed { #expect(throws: Never.self) { try p.write() } } else { #expect(throws: SlideError.self) { try p.write() } }
+    }
 }
 @Test func layoutElementsWithCreationIDsCanBeRemoved() throws {
     let data = try sectioned(); var p = try Presentation(data: data); let id = "ppt/slideLayouts/slideLayout1.xml"

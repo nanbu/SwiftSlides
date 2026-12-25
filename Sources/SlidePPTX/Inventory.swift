@@ -39,7 +39,7 @@ enum PPTXInventory {
     /// 書式の定めにより、スライドや、ほかのパーツの図形を指すことのないパーツ。relationshipは別に調べる。
     private static let independentTypes: Set<String> = Set(["slideLayout", "slideMaster", "notesMaster", "handoutMaster", "presProps", "viewProps", "tableStyles", "commentAuthors"].map { "application/vnd.openxmlformats-officedocument.presentationml.\($0)+xml" }
         + ["theme+xml", "themeOverride+xml", "drawingml.diagramData+xml", "drawingml.diagramLayout+xml", "drawingml.diagramStyle+xml", "drawingml.diagramColors+xml", "drawingml.chart+xml", "extended-properties+xml", "custom-properties+xml"].map { "application/vnd.openxmlformats-officedocument.\($0)" }
-        + ["application/vnd.ms-office.drawingml.diagramDrawing+xml", "application/vnd.ms-office.chartstyle+xml", "application/vnd.ms-office.chartcolorstyle+xml", "application/vnd.ms-powerpoint.authors+xml"])
+        + ["application/vnd.ms-office.drawingml.diagramDrawing+xml", "application/vnd.ms-office.chartstyle+xml", "application/vnd.ms-office.chartcolorstyle+xml", "application/vnd.ms-powerpoint.authors+xml", "application/vnd.ms-office.classificationlabels+xml", "image/svg+xml"])
     /// rootsからだけ参照されるパーツ。rootsを含む。
     static func owned(by roots: Set<String>, in graph: PackageGraph) -> Set<String> {
         var sources: [String: Set<String>] = [:], result = roots
@@ -57,8 +57,10 @@ enum PPTXInventory {
         let types = Dictionary(graph.parts.map { ($0.path, $0.contentType ?? "") }, uniquingKeysWith: { first, _ in first })
         return graph.unresolvedScopes.filter { scope in
             if scope.part != part, independentTypes.contains(types[scope.part] ?? "") || scope.slideID == nil && owned.contains(scope.part) { return false }
+            // 配色の別案の一覧は、別案の文書だけを指す。
+            if scope.path.hasPrefix("{http://schemas.microsoft.com/office/thememl/2012/main}themeVariantManager[") { return false }
             // 案内線は位置だけを持つ。セクションは、スライドの並びに合わせて書き直す。
-            return !["{http://schemas.microsoft.com/office/powerpoint/2012/main}sldGuideLst", "{http://schemas.microsoft.com/office/powerpoint/2010/main}sectionLst"].contains { scope.path.contains("/" + $0 + "[") }
+            return !["{http://schemas.microsoft.com/office/powerpoint/2012/main}sldGuideLst", "{http://schemas.microsoft.com/office/powerpoint/2012/main}notesGuideLst", "{http://schemas.microsoft.com/office/powerpoint/2010/main}sectionLst"].contains { scope.path.contains("/" + $0 + "[") }
         }
     }
     static func build(_ storage: Preservation) throws -> PackageGraph {
