@@ -11,7 +11,6 @@ private let chime = Asset(data: Data("RIFF架空WAVE".utf8), contentType: "audio
 private func text(_ lines: [String], levels: [Int?] = []) -> TextBody {
     .init(paragraphs: lines.enumerated().map { index, line in var p = Paragraph(line); if index < levels.count { p.style.level = levels[index] }; return p })
 }
-private func rewritten(_ data: Data, _ edit: (inout [String: Data]) throws -> Void) throws -> Data { var p = try parts(data); try edit(&p); return try ZIPWriter.write(p, compress: true) }
 private func replaced(_ data: Data, _ pairs: [(String, String)]) throws -> Data {
     try rewritten(data) { parts in
         let path = "ppt/slides/slide1.xml"; var xml = String(decoding: try #require(parts[path]), as: UTF8.self)

@@ -5,7 +5,7 @@ import SwiftSlides
 private let frame = Rect(x: 60, y: 60, width: 200, height: 80)
 private let noon = Date(timeIntervalSince1970: 1_767_268_800.25)
 private let threadNS = "http://schemas.microsoft.com/office/powerpoint/2018/8/main"
-private func rewritten(_ data: Data, _ edit: (inout [String: Data]) throws -> Void) throws -> Data { var p = try parts(data); try edit(&p); return try ZIPWriter.write(p, compress: true) }
+func rewritten(_ data: Data, _ edit: (inout [String: Data]) throws -> Void) throws -> Data { var p = try parts(data); try edit(&p); return try ZIPWriter.write(p, compress: true) }
 private func commentParts(_ data: Data) throws -> [String] { try parts(data).keys.filter { $0.hasPrefix("ppt/comments/") }.sorted() }
 private func xml(_ data: Data, _ path: String) throws -> String { String(decoding: try #require(parts(data)[path]), as: UTF8.self) }
 private func at(_ paragraph: Int, _ offset: Int) -> TextPosition { .init(paragraph: paragraph, offset: offset) }

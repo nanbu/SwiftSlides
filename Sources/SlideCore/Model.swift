@@ -206,6 +206,11 @@ public struct Slide: Sendable, Equatable, Codable, Identifiable {
     @discardableResult public mutating func addText(_ text: String, frame: Rect, style: TextStyle = .init(), alignment: TextAlignment? = nil, name: String = "") -> String {
         add(.init(name: name, content: .shape(.init(text: .init(text, style: style, alignment: alignment), isTextBox: true)), frame: frame))
     }
+    /// 数式だけを入れたテキストボックスを末尾へ追加し、そのIDを返す。大きさと色は`style`で指定する。
+    @discardableResult public mutating func addEquation(_ equation: Equation, frame: Rect, style: TextStyle = .init()) -> String {
+        var run = TextRun(equation: equation); run.style = style
+        return add(.init(content: .shape(.init(text: .init(paragraphs: [.init(runs: [run])]), isTextBox: true)), frame: frame))
+    }
     @discardableResult public mutating func addShape(_ geometry: ShapeGeometry = .rectangle, frame: Rect, fill: Fill? = nil, stroke: Stroke? = nil, text: TextBody? = nil, name: String = "") -> String {
         var element = Element(name: name, content: .shape(.init(geometry, text: text)), frame: frame)
         element.fill = fill; element.stroke = stroke; return add(element)

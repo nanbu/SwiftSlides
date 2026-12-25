@@ -400,6 +400,8 @@ struct PPTXReader {
                 try Task.checkCancellation()
                 if let equation = try equation(child, part: part) {
                     var run = TextRun(equation.lexicalText)
+                    // 全部の文字がそろっているときだけ、数式の書式として読む。
+                    if equation.root.hasUniformRuns, let properties = try EquationXML.runProperties(in: child).first { run.style = EquationXML.style(textStyle(properties, part: part)) }
                     run.equation = equation; runs.append(run); continue
                 }
                 switch child.isA ? child.name : "" {

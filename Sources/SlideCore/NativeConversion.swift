@@ -99,7 +99,7 @@ package struct ModelConversion {
         var result = TextBody(paragraphs: native.paragraphs.map { source in
             var paragraph = Paragraph(runs: source.runs.map { source in
                 var run = TextRun(source.text, style: style(source.style), link: source.link)
-                if let equation = source.equation { run.content = .equation(self.equation(equation)) }
+                if let equation = source.equation { run.content = .equation(Equation(equation)) }
                 else if let field = source.field { run.content = .field(.init(.init(rawValue: field.type), cachedText: field.cachedText)) }
                 return run
             }, style: source.style)
@@ -109,9 +109,6 @@ package struct ModelConversion {
         result.insets = native.insets; result.verticalAlignment = native.verticalAlignment; result.wrapsText = native.wrapsText
         result.autofit = native.autofit; result.direction = native.direction; result.columnCount = native.columnCount; result.columnSpacing = native.columnSpacing; result.levelStyles = levels(native.listStyle)
         return result
-    }
-    private func equation(_ native: NativeDetails.Equation) -> Equation {
-        .init(lexicalText: native.lexicalText, display: native.root.kind == .paragraph || native.root.attributes["display"] == "block" ? .block : .inline, sourceHash: native.identity)
     }
 
     // MARK: 図形
@@ -208,7 +205,7 @@ package struct ModelConversion {
         } else if let chart = native.chart, !chart.groups.isEmpty || !chart.axes.isEmpty { content = .chart(try self.chart(chart)) }
         else if let diagram = native.diagram { content = .diagram(.init(layoutName: diagram.layoutName ?? "", nodes: diagram.nodes)) }
         else if let equation = native.equation {
-            content = .shape(.init(geometry == .inherited ? .rectangle : geometry, text: .init(paragraphs: [.init(runs: [.init(equation: self.equation(equation))])]), isTextBox: true))
+            content = .shape(.init(geometry == .inherited ? .rectangle : geometry, text: .init(paragraphs: [.init(runs: [.init(equation: Equation(equation))])]), isTextBox: true))
         } else {
             switch native.kind {
             case .shape: content = .shape(.init(geometry, text: native.text.map(text), isTextBox: native.isTextBox))

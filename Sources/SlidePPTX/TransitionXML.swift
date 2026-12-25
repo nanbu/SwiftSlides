@@ -43,7 +43,7 @@ enum TransitionXML {
         }
         return wrap(try transition(effect, isCurrent: true), fallback: try transition(basic.copy(), isCurrent: false), requires: isMorph ? ("p159", morph) : ("p14", timing))
     }
-    private static func wrap(_ choice: MarkupNode, fallback: MarkupNode, requires: (prefix: String, namespace: String)) -> MarkupNode {
+    static func wrap(_ choice: MarkupNode, fallback: MarkupNode, requires: (prefix: String, namespace: String)) -> MarkupNode {
         func mc(_ name: String, _ child: [MarkupNode], _ namespaces: [String: String] = [:]) -> MarkupNode {
             let node = MarkupNode(name: name, namespace: markupCompatibilityNamespace, qualifiedName: "mc:" + name, namespaces: namespaces.merging(["mc": markupCompatibilityNamespace]) { a, _ in a })
             node.content = child.map(MarkupNode.Content.node); return node

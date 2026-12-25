@@ -3,7 +3,6 @@ import Testing
 import SwiftSlides
 
 private let templates = ["python-pptx.pptx", "strict.pptx", "advanced-reading.pptx", "reading-models-strict.pptx"]
-private func rewritten(_ data: Data, _ edit: (inout [String: Data]) throws -> Void) throws -> Data { var p = try parts(data); try edit(&p); return try ZIPWriter.write(p, compress: true) }
 private func table(_ rows: [[String]]) -> Table { .init(columnWidths: rows[0].map { _ in 40 }, rowHeights: rows.map { _ in 20 }, rows: rows.map { $0.map { .init($0) } }) }
 private func png() throws -> Image { try Image(data: fixture("fixture.png")) }
 private func element(_ p: Presentation, _ slide: Int, _ selector: PlaceholderSelector) throws -> Element {

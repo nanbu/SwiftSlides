@@ -123,6 +123,7 @@ struct TextPatcher {
         var map = alignSequence(old.count, runs.count) { i, j in
             let a = old[i], b = runs[j]
             if a == b { return 100 }
+            if a.equation != nil, a.equation == b.equation { return 60 }
             guard Self.kind(a) == Self.kind(b), a.equation == nil else { return 0 }
             if a.text == b.text { return 60 }
             let near = Self.resemble(a.text, b.text)
@@ -175,7 +176,7 @@ struct TextPatcher {
         case .text(let text): node = xml.a("r", [:], [Self.text(xml, text)])
         case .field(let field):
             node = xml.a("fld", ["id": try fieldID(), "type": try Self.type(field)], [Self.text(xml, field.cachedText)])
-        case .equation: throw SlideError.unsafeEdit("数式の作成・変更・別の段落への移動は未対応です")
+        case .equation(let equation): return try EquationXML.make(equation, run, xml: xml)
         }
         let copied = template?.0?.copy(), properties = copied ?? xml.a("rPr")
         try patchProperties(properties, from: copied == nil ? .init("") : template!.1, to: run)
@@ -183,6 +184,7 @@ struct TextPatcher {
         return node
     }
     private func update(_ node: MarkupNode, from old: TextRun, to new: TextRun) throws {
+        if new.equation != nil { try EquationXML.patch(node, from: old, to: new, xml: xml); return }
         if old.style != new.style || old.link != new.link {
             let properties = node.child("rPr") ?? xml.a("rPr")
             try patchProperties(properties, from: old, to: new)
