@@ -190,10 +190,7 @@ CIはPRをLinuxで、mainとタグをmacOS/Linuxで検査。iOS実行・全種�
 `inspect`および未変更パーツの転写は全パーツのCRC検証ではありません。読む/編集するパーツとassetは展開時にCRC検証します。
 
 ```sh
-swift test
-swift build -c release
-python3 scripts/check-contract.py
-python3 scripts/check-public-content.py --history
+scripts/check-all.sh
 scripts/build-docs.sh
 swift run swiftslides sample proposal.pptx
 ```
