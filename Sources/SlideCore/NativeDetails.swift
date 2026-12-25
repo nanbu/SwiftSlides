@@ -303,8 +303,11 @@ extension NativeDetails {
     public final class Model3DReference: Sendable, Equatable, Codable {
         public let model: PartReference
         public let source: SourceXMLNode
-        public init(model: PartReference, source: SourceXMLNode) { self.model = model; self.source = source }
-        public static func == (a: Model3DReference, b: Model3DReference) -> Bool { a === b || (a.model == b.model && a.source == b.source) }
+        /// モデルを描く前に見せる画像。
+        public let poster: PartReference?
+        public let rotation: Rotation3D?
+        public init(model: PartReference, source: SourceXMLNode, poster: PartReference? = nil, rotation: Rotation3D? = nil) { self.model = model; self.source = source; self.poster = poster; self.rotation = rotation }
+        public static func == (a: Model3DReference, b: Model3DReference) -> Bool { a === b || (a.model == b.model && a.source == b.source && a.poster == b.poster && a.rotation == b.rotation) }
     }
     /// 保存済みdrawingのElementは元のdiagram座標領域のまま。slide座標へ自動追加しない。
     public struct Diagram: Sendable, Equatable, Codable {

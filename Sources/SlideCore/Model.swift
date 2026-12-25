@@ -234,6 +234,12 @@ public struct Slide: Sendable, Equatable, Codable, Identifiable {
         var element = Element(content: .image(image), frame: frame)
         element.alternativeText = alternativeText; return add(element)
     }
+    /// GLBの3Dモデル。形が読めない・別のファイルを参照するモデルは、保存でthrowする。
+    /// `poster`は描かないので、向きを変えたら差し替える。
+    @discardableResult public mutating func addModel3D(_ model: Model3D, frame: Rect, alternativeText: String? = nil) -> String {
+        var element = Element(content: .model3D(model), frame: frame)
+        element.alternativeText = alternativeText; return add(element)
+    }
     @discardableResult public mutating func addChart(_ chart: Chart, frame: Rect, alternativeText: String? = nil) -> String {
         var element = Element(content: .chart(chart), frame: frame)
         element.alternativeText = alternativeText; return add(element)

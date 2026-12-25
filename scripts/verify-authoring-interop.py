@@ -10,6 +10,7 @@ import io
 import json
 import re
 import shutil
+import struct
 import subprocess
 import tempfile
 import zipfile
@@ -26,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / 'Tests/SwiftSlidesTests/Fixtures'
 A = '{http://schemas.openxmlformats.org/drawingml/2006/main}'
 C = '{http://schemas.openxmlformats.org/drawingml/2006/chart}'
+R = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
 MC = '{http://schemas.openxmlformats.org/markup-compatibility/2006}'
 OUTPUTS = ['created.pptx', 'edited.pptx', 'charts.pptx', 'chart-edited.pptx', 'charts-edited.pptx', 'layouts.pptx', 'template.pptx', 'motion.pptx', 'motion-edited.pptx',
            'objects.pptx', 'review.pptx', 'review-classic.pptx', 'review-edited.pptx']
@@ -199,7 +201,7 @@ func editMotion(_ source: URL) throws -> Presentation {
     try p.editSlide(id: copy) { slide in try slide.removeElement(id: slide.elements.first { $0.media != nil }!.id) }
     return p
 }
-func objects(_ image: URL) throws -> Presentation {
+func objects(_ image: URL, model: URL) throws -> Presentation {
     let title = Rect(x: 60, y: 20, width: 840, height: 50), frame = Rect(x: 60, y: 100, width: 840, height: 380); var p = Presentation()
     var solid = Slide(); solid.addText("立体・リンク・装飾", frame: title)
     for (i, camera) in [Scene3D.Camera.front, .perspectiveFront, .isometricTopUp].enumerated() {
@@ -219,6 +221,13 @@ func objects(_ image: URL) throws -> Presentation {
     for diagram in [ShapeDiagram(.process, nodes: [.init("受付", children: [.init("確認")]), .init("審査"), .init("契約")]), .init(.cycle, nodes: ["計画", "実行", "評価", "改善", "共有"].map { .init($0) }), .init(.hierarchy, nodes: [tree], spacing: 40), .init(.list, nodes: [.init("目的", children: [.init("成長")]), .init("手段")])] {
         var slide = Slide(); slide.addText(diagram.kind.rawValue, frame: title); let id = try slide.addShapeDiagram(diagram, frame: frame); try slide.editElement(id: id) { $0.name = "図解" }; p.slides.append(slide)
     }
+    // 面ごとに色の違う、横長の箱。向きの順番を見分けられる。
+    var models = Slide(); models.addText("3Dモデル", frame: title); let poster = try Image(contentsOf: image)
+    for (i, rotation) in [Scene3D.Rotation(), .init(x: 20, y: 30), .init(x: 90, y: 90)].enumerated() {
+        let id = models.addModel3D(.init(try Asset(contentsOf: model), poster: poster, rotation: rotation), frame: Rect(x: 60 + Double(i) * 290, y: 140, width: 260, height: 260), alternativeText: "箱")
+        try models.editElement(id: id) { $0.name = "箱\(i + 1)" }
+    }
+    p.slides.append(models)
     return p
 }
 func review() -> Presentation {
@@ -237,7 +246,7 @@ let folder = URL(filePath: CommandLine.arguments[1]), image = URL(filePath: Comm
 let created = try create(image), edited = try edit(URL(filePath: CommandLine.arguments[2]), image)
 let (foreignChart, ownChart) = try editCharts(URL(filePath: CommandLine.arguments[2]))
 _ = try review().write(to: folder.appending(path: "review-classic.pptx"), options: .init(losses: .report, commentStyle: .classic))
-for (name, p) in [("objects.pptx", try objects(image)), ("review.pptx", review()), ("review-edited.pptx", try reviewEdited(URL(filePath: CommandLine.arguments[2]).deletingLastPathComponent().appending(path: "smartart.pptx"))), ("created.pptx", created), ("edited.pptx", edited), ("charts.pptx", try charts()), ("chart-edited.pptx", foreignChart), ("charts-edited.pptx", ownChart), ("layouts.pptx", try layouts(image)), ("template.pptx", try template(URL(filePath: CommandLine.arguments[2]))), ("motion.pptx", try motion(image)), ("motion-edited.pptx", try editMotion(folder.appending(path: "movie.pptx")))] {
+for (name, p) in [("objects.pptx", try objects(image, model: folder.appending(path: "box.glb"))), ("review.pptx", review()), ("review-edited.pptx", try reviewEdited(URL(filePath: CommandLine.arguments[2]).deletingLastPathComponent().appending(path: "smartart.pptx"))), ("created.pptx", created), ("edited.pptx", edited), ("charts.pptx", try charts()), ("chart-edited.pptx", foreignChart), ("charts-edited.pptx", ownChart), ("layouts.pptx", try layouts(image)), ("template.pptx", try template(URL(filePath: CommandLine.arguments[2]))), ("motion.pptx", try motion(image)), ("motion-edited.pptx", try editMotion(folder.appending(path: "movie.pptx")))] {
     let result = try p.write(to: folder.appending(path: name))
     // 系列を増やすと埋込ブックを作り直し、書き換えの警告だけが出る。
     precondition(result.warnings.allSatisfy { name == "charts-edited.pptx" && $0.code == .rewrittenContent || name == "template.pptx" && $0.code == .orphanedParts }, "\(result.warnings)")
@@ -247,6 +256,29 @@ _ = try macros.write(to: folder.appending(path: "macros.pptm"), as: .pptm)
 var plain = try Presentation(contentsOf: folder.appending(path: "macros.pptm")); plain.macroProject = nil
 _ = try plain.write(to: folder.appending(path: "without-macros.pptx"), as: .pptx)
 '''
+
+
+def make_box(path, size=(2, 1, 0.5)):
+    """A box whose six faces have different colors: +z blue, -z orange, +x green, -x yellow, +y red, -y gray."""
+    colors = [(0.1, 0.3, 0.8), (0.9, 0.5, 0.1), (0.1, 0.6, 0.2), (0.9, 0.8, 0.1), (0.8, 0.1, 0.1), (0.5, 0.5, 0.5)]
+    faces = [((0, 0, 1), (1, 0, 0), (0, 1, 0)), ((0, 0, -1), (-1, 0, 0), (0, 1, 0)), ((1, 0, 0), (0, 0, -1), (0, 1, 0)),
+             ((-1, 0, 0), (0, 0, 1), (0, 1, 0)), ((0, 1, 0), (1, 0, 0), (0, 0, -1)), ((0, -1, 0), (1, 0, 0), (0, 0, 1))]
+    position = [[(n[i] + a * u[i] + b * v[i]) * size[i] / 2 for i in range(3)] for n, u, v in faces for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    normal = [n for n, _, _ in faces for _ in range(4)]
+    index = [4 * f + i for f in range(6) for i in (0, 1, 2, 0, 2, 3)]
+    binary = b''.join(struct.pack('<3f', *v) for v in position + normal) + struct.pack('<36H', *index)
+    root = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': [{'mesh': 0}],
+            'meshes': [{'primitives': [{'attributes': {'POSITION': 0, 'NORMAL': 1}, 'indices': 2 + f, 'material': f} for f in range(6)]}],
+            'materials': [{'pbrMetallicRoughness': {'baseColorFactor': [*c, 1], 'metallicFactor': 0, 'roughnessFactor': 0.8}} for c in colors],
+            'buffers': [{'byteLength': len(binary)}],
+            'bufferViews': [{'buffer': 0, 'byteOffset': 0, 'byteLength': 288}, {'buffer': 0, 'byteOffset': 288, 'byteLength': 288}, {'buffer': 0, 'byteOffset': 576, 'byteLength': 72}],
+            'accessors': [{'bufferView': 0, 'componentType': 5126, 'count': 24, 'type': 'VEC3', 'min': [-v / 2 for v in size], 'max': [v / 2 for v in size]},
+                          {'bufferView': 1, 'componentType': 5126, 'count': 24, 'type': 'VEC3'}]
+                         + [{'bufferView': 2, 'byteOffset': 12 * f, 'componentType': 5123, 'count': 6, 'type': 'SCALAR'} for f in range(6)]}
+    text = json.dumps(root).encode()
+    text += b' ' * (-len(text) % 4)
+    path.write_bytes(struct.pack('<3I', 0x46546c67, 2, 28 + len(text) + len(binary)) + struct.pack('<2I', len(text), 0x4e4f534a) + text
+                     + struct.pack('<2I', len(binary), 0x004e4942) + binary)
 
 
 def check_created(path, resaved=False):
@@ -472,14 +504,20 @@ def check_objects(path, resaved=False):
     assert shapes['移動'].click_action.target_slide.slide_id == slides[1].slide_id
     for number in (1, 2, 3):
         assert next(shapes['立体%d' % number]._element.iter(A + 'sp3d')) is not None and next(shapes['立体%d' % number]._element.iter(A + 'scene3d')) is not None
-    groups = [next(s for s in slide.shapes if s.shape_type == MSO_SHAPE_TYPE.GROUP) for slide in list(slides)[2:]]
+    groups = [next(s for s in slide.shapes if s.shape_type == MSO_SHAPE_TYPE.GROUP) for slide in list(slides)[2:6]]
     texts = [[s.text_frame.text for s in g.shapes if s.has_text_frame and s.text_frame.text] for g in groups]
     assert texts == [['受付\n確認', '審査', '契約'], ['計画', '実行', '評価', '改善', '共有'], ['本部', '営業', '東', '西', '開発'], ['目的\n成長', '手段']], texts
     assert [sum(s._element.tag.endswith('}cxnSp') for s in g.shapes) for g in groups] == [2, 5, 4, 0]
     if resaved:
+        # 3Dモデルを読まないアプリには、代わりの画像が見える。
+        assert len([s for s in slides[6].shapes if s.shape_type == MSO_SHAPE_TYPE.PICTURE]) == 3
         return
     for slide in slides:
         check_order(slide._element)
+    boxes = list(slides[6]._element.iter(MC + 'AlternateContent'))
+    assert len(boxes) == 3 and all(len(box) == 2 and box[0].get('Requires') == 'am3d' and len(list(box[1].iter('{*}pic'))) == 1 for box in boxes)
+    targets = {slides[6].part.rels[n.get(R + 'embed')].target_part.content_type for box in boxes for n in box[0].iter('{*}model3d')}
+    assert targets == {'model/gltf.binary'}, targets
     formulas = list(slides[1]._element.iter(M + 'oMath'))
     assert len(formulas) == 5 and [sum(1 for _ in f.iter(M + tag)) for f, tag in zip(formulas, ('rad', 'nary', 'limLow', 'm'))] == [1, 1, 1, 1]
     assert len(list(slides[1]._element.iter(MC + 'AlternateContent'))) == 5
@@ -590,6 +628,7 @@ def main():
             '    targets: [.executableTarget(name: "Authoring", dependencies: [.product(name: "SwiftSlides", package: "SwiftSlides")])],\n'
             '    swiftLanguageModes: [.v6])\n' % json.dumps(str(ROOT)))
         make_movie(temp / 'movie.pptx', FIXTURES / 'fixture.png')
+        make_box(temp / 'box.glb')
         subprocess.run(['swift', 'run', '--package-path', str(temp), '--scratch-path', str(ROOT / '.build/authoring-interop'),
                         'Authoring', str(temp), str(original), str(FIXTURES / 'fixture.png')], check=True)
         check_created(temp / 'created.pptx')

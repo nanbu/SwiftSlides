@@ -245,9 +245,11 @@ struct PPTXReader {
     }
     func elements(_ parent: MarkupNode, rels: [String:Relationship], part: String, slideID: String?, ids: inout Set<String>) throws -> [Element] {
         var result: [Element] = []
-        for node in parent.children {
+        for source in parent.children {
             try Task.checkCancellation()
-            if node.isP, ["nvGrpSpPr","grpSpPr"].contains(node.name) { continue }
+            if source.isP, ["nvGrpSpPr","grpSpPr"].contains(source.name) { continue }
+            // 3Dモデルは、互換用の包みの中の枠を読む。
+            let node = Model3DXML.frame(in: source) ?? source
             let nvName: String
             let kind: Element.Kind
             switch node.isP ? node.name : "" {
@@ -265,7 +267,7 @@ struct PPTXReader {
             let props = node.child(kind == .group ? "grpSpPr" : "spPr")
             let xfrm = props?.child("xfrm") ?? node.child("xfrm")
             var e = Element(id: id, name: cnv?.attr("name") ?? "", kind: kind, frame: rect(xfrm), geometry: props?.child("prstGeom").flatMap { $0.attr("prst") }.map { ShapeGeometry($0, adjustments: adjustments(props?.child("prstGeom")?.child("avLst"))) }, fill: try fill(props, part: part), stroke: try stroke(props?.child("ln"), part: part))
-            if collectsDetails { e.sourceProperties = try SourceXMLNode(node) }
+            if collectsDetails { e.sourceProperties = try SourceXMLNode(source) }
             e.isHidden = boolean(cnv?.attr("hidden")); e.alternativeText = cnv?.attr("descr").flatMap { $0.isEmpty ? nil : $0 }
             if let link = cnv?.child("hlinkClick") { e.link = try self.link(link, rels: rels, part: part) }
             for ext in cnv?.child("extLst")?.children ?? [] {
@@ -304,11 +306,11 @@ struct PPTXReader {
             if kind == .opaque {
                 let graphic = node.child("graphic")?.child("graphicData")
                 e.chart = try chart(graphic, rels: rels, part: part)
-                e.model3D = try model3D(graphic, rels: rels, part: part)
+                e.model3D = try model3D(graphic, picture: node === source ? nil : Model3DXML.fallback(in: source), rels: rels, part: part)
                 e.diagram = try diagram(graphic, rels: rels, part: part)
                 e.sourceKind = graphic?.children.first?.name ?? node.name
-                if collectsDetails { e.setRawXML(node.xml) }
-                warn(part,node,feature: "OBJ-011",slideID: slideID,elementID: id) }
+                if collectsDetails { e.setRawXML(source.xml) }
+                warn(part,source,feature: "OBJ-011",slideID: slideID,elementID: id) }
             let extraProperties = props?.children.filter { !($0.isA && ["xfrm","prstGeom","custGeom","effectLst","effectDag","solidFill","noFill","gradFill","pattFill","blipFill","ln"].contains($0.name)) } ?? []
             for child in extraProperties { warn(part,child,.uninterpretedFormatting) }
             if let style = node.child("style") { warn(part,style,.uninterpretedFormatting,"テーマ由来の図形書式参照を保持します。実効値は未解決です") }

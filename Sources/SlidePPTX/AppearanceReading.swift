@@ -31,10 +31,12 @@ extension PPTXReader {
         do { return try .init(spacing: number("spc", 100), baseline: percentage(node.attr("baseline")), capitalization: node.attr("cap"), strike: node.attr("strike"), underlineStyle: node.attr("u"), kerning: number("kern", 100), fill: fill(node, part: part), outline: stroke(node.child("ln"), part: part), outlineIsNone: node.child("ln")?.child("noFill") != nil ? true : nil, effects: effects(node, style: nil, part: part), scene3D: scene3D(drawingChild(node, "scene3d"), part: part), shape3D: shape3D(drawingChild(node, "sp3d"), part: part), flatTextDepth: finite(node.child("flatTx")?.attr("z"), part: part, name: "flatTx z").map { $0 / 12_700 }, highlight: color(node.child("highlight"), part: part)) }
         catch { warn(part, node, .uninterpretedFormatting, "文字外観を解釈できません: \(error)"); return nil }
     }
-    func model3D(_ graphic: MarkupNode?, rels: [String: Relationship], part: String) throws -> Model3DReference? {
-        guard let model = graphic?.children.first(where: { $0.name == "model3d" && $0.namespace == "http://schemas.microsoft.com/office/drawing/2017/model3d" }) else { return nil }
+    func model3D(_ graphic: MarkupNode?, picture: MarkupNode?, rels: [String: Relationship], part: String) throws -> Model3DReference? {
+        guard let model = graphic?.children.first(where: { $0.name == "model3d" && $0.namespace == Model3DXML.namespace }) else { return nil }
         guard let id = model.rel("embed") ?? model.rel("link") else { throw SlideError.invalidRelationship(part: part, detail: "3D modelの参照不在") }
-        return try .init(model: partReference(id, rels: rels, part: part), source: source(model))
+        let blips = [model.child("raster", ns: Model3DXML.namespace)?.child("blip", ns: Model3DXML.namespace), picture?.child("blipFill")?.child("blip")]
+        let poster = try blips.lazy.compactMap { $0?.rel("embed") }.first.map { try partReference($0, rels: rels, part: part) }
+        return try .init(model: partReference(id, rels: rels, part: part), source: source(model), poster: poster, rotation: Model3DXML.rotation(model))
     }
 }
 

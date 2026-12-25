@@ -105,7 +105,8 @@ final class PartEditor {
             let data = xml.a("graphicData", ["uri": reference.namespace], [reference])
             return xml.p("graphicFrame", [:], [xml.p("nvGraphicFramePr", [:], [common, xml.p("cNvGraphicFramePr", [:], locks("graphicFrameLocks")), holder]), xml.transform(e, p: true), xml.a("graphic", [:], [data])])
         case .media(let media): return try makeMedia(media, e, common: common, holder: holder, xml: xml, properties: properties)
-        case .diagram, .model3D: throw SlideError.unsafeEdit("\(e.content.name)の作成は未対応です")
+        case .model3D(let model): return try makeModel3D(model, e, common: common, xml: xml)
+        case .diagram: throw SlideError.unsafeEdit("\(e.content.name)の作成は未対応です")
         }
     }
     /// 立体を持てるのは、図形・線・画像・音声と動画の表紙。グループは見る向きだけを持つ。
@@ -183,7 +184,9 @@ final class PartEditor {
         for (element, node) in zip(original, nodes) where !kept.contains(element.id) { for body in node.descendants("txBody") { text(elementID: element.id).reportRemoval(body) } }
         parent.content = (parent.children.filter(isHeader) + result).map(MarkupNode.Content.node)
     }
-    private func patch(_ e: Element, original o: Element, node: MarkupNode) throws {
+    private func patch(_ e: Element, original o: Element, node outer: MarkupNode) throws {
+        // 3Dモデルは、互換用の包みの中の枠を編集する。
+        let node = Model3DXML.frame(in: outer) ?? outer, picture = node === outer ? nil : Model3DXML.fallback(in: outer)
         guard e.content.name == o.content.name else { throw SlideError.unsafeEdit("要素の種類の変更は未対応です") }
         try checkSolid(e, comparedTo: o)
         let xml = xml(elementID: e.id)
@@ -199,6 +202,7 @@ final class PartEditor {
             if e.alternativeText != o.alternativeText { common.set("descr", e.alternativeText) }
             if e.isHidden != o.isHidden { common.set("hidden", e.isHidden ? "1" : nil) }
             try patchCommon(common, e, from: o)
+            if let picture { try syncFallback(picture, from: node) }
         }
         try patchPlacement(e, original: o, node: node)
         if e.fill != o.fill || e.stroke != o.stroke || e.effects != o.effects || e.scene3D != o.scene3D || e.shape3D != o.shape3D {
@@ -251,6 +255,7 @@ final class PartEditor {
             guard let id = node.child("graphic")?.child("graphicData")?.children.first(where: { diagramNamespaces.contains($0.namespace) && $0.name == "relIds" })?.rel("dm") else { throw SlideError.unsafeEdit("図解の原本構造がありません") }
             try DiagramEditor.patch(relationship: id, from: old, to: new, for: self)
         case (.media(let new), .media(let old)): if new != old { try patchMedia(new, from: old, e, node: node) }
+        case (.model3D(let new), .model3D(let old)): try patchModel3D(new, from: old, e, original: o, node: node, picture: picture)
         case (.group(let new), .group(let old)): if new.children != old.children { try patch(new.children, original: old.children, parent: node) }
         default: guard e.content == o.content else { throw SlideError.unsafeEdit("\(e.content.name)の内容の変更は未対応です") }
         }
@@ -275,7 +280,10 @@ final class PartEditor {
             // 図解の保存済みの図は、大きさを変えると合わなくなる。
             if case .diagram = e.content, e.frame?.size != o.frame?.size { throw SlideError.unsafeEdit("図解の大きさの変更は未対応です") }
             node.put(xml.transform(e, p: true), named: "xfrm", order: ["nvGraphicFramePr", "xfrm", "graphic", "extLst"])
-        case .opaque, .model3D: throw SlideError.unsafeEdit("未解釈の要素の配置の変更は未対応です")
+        case .model3D:
+            // 枠の大きさは、モデルの見える範囲と一緒に変える。
+            guard e.rotation == o.rotation, e.isFlippedHorizontally == o.isFlippedHorizontally, e.isFlippedVertically == o.isFlippedVertically else { throw SlideError.unsafeEdit("3Dモデルの向きは、要素ではなくモデルの回転で指定します") }
+        case .opaque: throw SlideError.unsafeEdit("未解釈の要素の配置の変更は未対応です")
         }
     }
 }

@@ -204,7 +204,9 @@ package struct ModelConversion {
             content = .media(media.kind == .audio || asset.contentType.hasPrefix("audio/") ? .init(audio: asset, icon: poster) : .init(video: asset, poster: poster))
         } else if let chart = native.chart, !chart.groups.isEmpty || !chart.axes.isEmpty { content = .chart(try self.chart(chart)) }
         else if let diagram = native.diagram { content = .diagram(.init(layoutName: diagram.layoutName ?? "", nodes: diagram.nodes)) }
-        else if let equation = native.equation {
+        else if let model = native.model3D, let resource = asset(path: model.model.path, external: model.model.externalTarget), let poster = asset(path: model.poster?.path, external: model.poster?.externalTarget) {
+            content = .model3D(.init(resource, poster: .init(asset: poster), rotation: .init(x: model.rotation?.latitude ?? 0, y: model.rotation?.longitude ?? 0, z: model.rotation?.revolution ?? 0)))
+        } else if let equation = native.equation {
             content = .shape(.init(geometry == .inherited ? .rectangle : geometry, text: .init(paragraphs: [.init(runs: [.init(equation: Equation(equation))])]), isTextBox: true))
         } else {
             switch native.kind {
