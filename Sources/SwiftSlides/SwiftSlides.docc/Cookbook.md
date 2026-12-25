@@ -388,7 +388,7 @@ for warning in result.warnings { print(warning.feature?.rawValue ?? "-", warning
 
 読んだ文書を直してから変えるときは、`try presentation.write(to: url, as: .odp)`を使います。
 
-Keynoteで使うときは、交換用の形式（`.keyx`）に書き出します。Mac版ではKeynote 16以降で開けます。画面切り替え・アニメーション・コメントは残りません。見た目は元の資料と細部まで同じではないので、書き出した後に確かめてください。
+Keynoteで使うときは、交換用の形式（`.keyx`）に書き出します。Mac版ではKeynote 16以降で開けます。画面切り替え・アニメーション・コメントは残りません。音声と動画は、クリックを待たず、スライドを開くと再生が始まります。見た目は元の資料と細部まで同じではないので、書き出した後に確かめてください。
 
 ```swift
 let result = try presentation.write(to: URL(filePath: "plan.keyx"), as: .keyx, options: .init(losses: .report))
