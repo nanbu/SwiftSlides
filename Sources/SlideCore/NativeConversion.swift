@@ -114,6 +114,8 @@ package struct ModelConversion {
     // MARK: 図形
 
     private func path(_ native: NativeDetails.Element) -> ShapePath? {
+        // 名前で分かる図形は、同じ形を表すパスよりも名前を使う。
+        if native.enhancedGeometry != nil { if native.geometry != nil { return nil }; if let path = native.enhancedGeometry?.evaluatedPath { return path } }
         let frame = native.frame.map(\.size) ?? .init(width: 0, height: 0)
         func unmodeled() -> ShapePath { var path = ShapePath(size: frame); path.hasUnmodeledContent = true; return path }
         guard let custom = native.customGeometry else {
@@ -239,14 +241,14 @@ package struct ModelConversion {
             switch name {
             case "barChart", "bar3DChart": return group.orientation == "bar" ? .bar : .column
             case "bar": return group.orientation == "bar" ? .bar : .column
-            case "lineChart", "line3DChart": return .line
-            case "areaChart", "area3DChart": return .area
+            case "lineChart", "line3DChart", "line": return .line
+            case "areaChart", "area3DChart", "area": return .area
             case "pieChart", "pie3DChart", "circle": return .pie
             case "doughnutChart", "ring": return .doughnut
-            case "scatterChart": return .scatter
-            case "bubbleChart": return .bubble
-            case "radarChart", "filled-radar": return .radar
-            case "stockChart": return .stock
+            case "scatterChart", "scatter": return .scatter
+            case "bubbleChart", "bubble": return .bubble
+            case "radarChart", "filled-radar", "radar": return .radar
+            case "stockChart", "stock": return .stock
             case "surfaceChart", "surface3DChart": return .init(rawValue: "surface")
             case "ofPieChart": return .init(rawValue: "ofPie")
             default: return .init(rawValue: group.kind)
@@ -400,6 +402,7 @@ package struct ModelConversion {
             if let range = first(shape, "pRg"), let start = range.attributes["st"].flatMap(Int.init), let end = range.attributes["end"].flatMap(Int.init), start >= 0, start <= end { return .paragraphs(start...end, of: id) }
             return .element(id)
         }
+        func value(_ node: Node, _ name: String) -> String? { node.attributes.first { $0.key.hasSuffix("|" + name) }?.value }
         func visit(_ node: Node, trigger: String?, depth: Int) {
             guard depth < 256 else { return }
             var trigger = trigger
@@ -418,6 +421,13 @@ package struct ModelConversion {
                 func seconds(_ key: String) -> Duration { node.attributes[key].flatMap(Double.init).flatMap { $0.isFinite && abs($0) < 1e9 ? .seconds($0) : nil } ?? .zero }
                 result.append(.init(id: id, .unmodeled(name: node.attributes["effect"] ?? ""), target: .element(node.attributes["target"] ?? ""), start: node.attributes["automatic"] == "1" ? .afterPrevious : .onClick, duration: seconds("duration"), delay: seconds("delay")))
                 return
+            } else if node.namespace.contains("opendocument"), let name = value(node, "preset-id"), value(node, "preset-class") != nil {
+                // 一つの効果を作る複数の時間指定は、一項目にまとめる。
+                func target(_ node: Node) -> String? { value(node, "targetElement") ?? node.children.lazy.compactMap(target).first }
+                func seconds(_ raw: String?) -> Duration? { raw.flatMap { $0.hasSuffix("s") ? Double($0.dropLast()) : nil }.flatMap { $0.isFinite && abs($0) < 1e9 ? .seconds($0) : nil } }
+                func longest(_ node: Node) -> Duration { node.children.map(longest).reduce(seconds(value(node, "dur")) ?? .zero, max) }
+                let start: SlideAnimation.Start = switch value(node, "node-type") { case "with-previous": .withPrevious; case "after-previous": .afterPrevious; default: .onClick }
+                result.append(.init(id: "timing-\(result.count)", .unmodeled(name: name), target: .element(target(node) ?? ""), start: start, duration: longest(node), delay: seconds(value(node, "begin")) ?? .zero)); return
             } else if node.namespace.contains("opendocument"), let id = node.attributes.first(where: { $0.key.hasSuffix("|targetElement") })?.value {
                 result.append(.init(id: "timing-\(result.count)", .unmodeled(name: node.name), target: .element(id), start: .onClick, duration: .zero, delay: .zero)); return
             }

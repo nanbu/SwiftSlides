@@ -41,6 +41,17 @@ extension Placeholder {
     }
 }
 
+extension SlideInheritance {
+    /// プレースホルダーがレイアウトとマスターから受け継ぐ値。文字の書式は段ごとにまとめる。
+    package func inherited(by placeholder: Placeholder) -> Element? {
+        let empty = Element(id: "", content: .shape(.init(.inherited, text: .init())))
+        var probe = empty; probe.placeholder = placeholder; probe.frame = .init(x: 0, y: 0, width: 0, height: 0)
+        guard var result = try? probe.detached(from: self) else { return nil }
+        let source = sources(of: placeholder).first { $0.frame != nil }
+        result.frame = source?.frame; result.rotation = source?.rotation ?? 0
+        return result
+    }
+}
 extension Element {
     /// レイアウトの枠から、スライドに置く空の枠を作る。
     fileprivate var emptyPlaceholder: Element? {

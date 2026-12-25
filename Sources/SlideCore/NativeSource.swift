@@ -6,6 +6,13 @@ package struct NativeDetailSource: Sendable {
     package let slide: @Sendable (Presentation, String) throws -> NativeDetails.Slide?
     package let layout: @Sendable (Presentation, String) throws -> NativeDetails.SlideLayoutPart?
     package let master: @Sendable (Presentation, String) throws -> NativeDetails.SlideMasterPart?
+    /// 別の形式へ書くときに使う、書式の参照から決まる値。
+    package var appearance: @Sendable (Presentation) throws -> SourceAppearance = { presentation in
+        var result = SourceAppearance()
+        // 種類を区別できない形式では、読めなかった内容をすべて損失として挙げる。
+        result.losses = presentation.readWarnings.filter { [.unsupportedContent, .unsupportedPart, .uninterpretedFormatting].contains($0.code) }
+        return result
+    }
     package init(document: @escaping @Sendable (Presentation) throws -> NativeDetails = { _ in .init() }, slide: @escaping @Sendable (Presentation, String) throws -> NativeDetails.Slide?,
                  layout: @escaping @Sendable (Presentation, String) throws -> NativeDetails.SlideLayoutPart? = { _, _ in nil },
                  master: @escaping @Sendable (Presentation, String) throws -> NativeDetails.SlideMasterPart? = { _, _ in nil }) {

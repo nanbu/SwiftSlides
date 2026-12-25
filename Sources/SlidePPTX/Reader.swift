@@ -427,7 +427,7 @@ struct PPTXReader {
             func margin(_ key: String, _ fallback: Double) -> Double { (body.attr(key).flatMap(Double.init) ?? fallback) / 12_700 }
             insets = Insets(top:margin("tIns",45_720),left:margin("lIns",91_440),bottom:margin("bIns",45_720),right:margin("rIns",91_440))
         }
-        if let body { for key in body.attributes.keys where !["lIns","rIns","tIns","bIns","anchor","wrap","vert","numCol","spcCol"].contains(key) { warnings.add(.uninterpretedFormatting,part:part,element:key,message:"テキスト領域の追加属性を原本で保持します") }; for child in body.children where !["noAutofit","normAutofit","spAutoFit"].contains(child.name) { warn(part,child,.uninterpretedFormatting) } }
+        if let body { for (key, value) in body.attributes where !["lIns","rIns","tIns","bIns","anchor","wrap","vert","numCol","spcCol"].contains(key) && !Self.isDefault(key, value) { warnings.add(.uninterpretedFormatting,part:part,element:key,message:"テキスト領域の追加属性を原本で保持します") }; for child in body.children where !["noAutofit","normAutofit","spAutoFit"].contains(child.name) { warn(part,child,.uninterpretedFormatting) } }
         var result = TextBody(paragraphs:paragraphs,insets:insets,verticalAlignment:body?.attr("anchor").flatMap(VerticalAlignment.init),wrapsText:body?.attr("wrap").map { $0 != "none" },listStyle:node.child("lstStyle").flatMap { $0.children.isEmpty ? nil : listStyle($0,part:part) })
         if let body {
             if collectsDetails { result.appearance = textAppearance(body, part: part) }

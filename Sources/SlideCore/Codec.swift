@@ -186,6 +186,10 @@ package final class WarningCollector {
                                   feature: feature, slideID: slideID, elementID: elementID))
         }
     }
+    package func add(_ warning: SlideWarning) {
+        add(warning.code, part: warning.part, element: warning.element, message: warning.message, feature: warning.feature, slideID: warning.slideID, elementID: warning.elementID)
+        if warning.count > 1, let index = indices[.init(code: warning.code, part: warning.part, element: warning.element, feature: warning.feature, slideID: warning.slideID, elementID: warning.elementID)] { warnings[index].count += warning.count - 1 }
+    }
     package var result: [SlideWarning] { warnings }
 }
 public struct ReadResult: Sendable {
@@ -260,6 +264,10 @@ public struct CodecSet: Sendable {
     /// atomicでbytesを保存する。警告を戻り値に含める。
     public func write(_ presentation: Presentation, to url: URL, as format: PresentationFormat? = nil, options: WriteOptions = .init()) throws -> WriteResult { try writeURLSync(presentation, to: url, format: format, options: options) }
 
+    /// 読み取って別の形式で保存する。読み取りと保存の両方の警告を返す。読み取りの警告は、失う内容に数えない。
+    public func convert(_ source: URL, to output: URL, as format: PresentationFormat, readOptions: ReadOptions = .init(), writeOptions: WriteOptions = .init()) throws -> WriteResult { try convertSync(source, to: output, format: format, readOptions: readOptions, writeOptions: writeOptions) }
+    @concurrent public func convert(_ source: URL, to output: URL, as format: PresentationFormat, readOptions: ReadOptions = .init(), writeOptions: WriteOptions = .init()) async throws -> WriteResult { try convertSync(source, to: output, format: format, readOptions: readOptions, writeOptions: writeOptions) }
+
     /// 呼出元Actorを占有せず解析する。キャンセルは協調的。
     @concurrent public func read(_ data: Data, format: PresentationFormat? = nil, options: ReadOptions = .init()) async throws -> ReadResult { try readSync(data, format: format, options: options) }
     @concurrent public func read(contentsOf url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init()) async throws -> ReadResult { try readURLSync(url, format: format, options: options) }
@@ -296,6 +304,12 @@ public struct CodecSet: Sendable {
         try Task.checkCancellation()
         let result = try codec(format ?? presentation.sourceFormat ?? .pptx).write(presentation, options: options)
         try Task.checkCancellation(); return result
+    }
+    private func convertSync(_ source: URL, to output: URL, format: PresentationFormat, readOptions: ReadOptions, writeOptions: WriteOptions) throws -> WriteResult {
+        try validateDestination(output, format: format)
+        let read = try readURLSync(source, format: nil, options: readOptions)
+        let written = try writeURLSync(read.presentation, to: output, format: format, options: writeOptions)
+        return .init(data: written.data, warnings: read.warnings + written.warnings)
     }
     private func writeURLSync(_ presentation: Presentation, to url: URL, format: PresentationFormat?, options: WriteOptions) throws -> WriteResult {
         try Task.checkCancellation()

@@ -119,6 +119,7 @@ extension Equation {
     /// 読み取った数式。作り直しても同じになるときだけ、原本との対応を外す。
     init(_ native: NativeDetails.Equation) {
         let root = native.root, display: Display = root.kind == .paragraph || root.attributes["display"] == "block" ? .block : .inline
+        if native.dialect == .mathML, let expression = root.mathExpression?.canonical, (try? expression.validate()) != nil { self.init(expression, display: display, lexicalText: native.lexicalText, sourceHash: native.identity); return }
         guard native.dialect == .omml, let math = root.name == "oMath" ? root : root.only("oMath"), let expression = math.expression()?.canonical else {
             self.init(lexicalText: native.lexicalText, display: display, sourceHash: native.identity); return
         }

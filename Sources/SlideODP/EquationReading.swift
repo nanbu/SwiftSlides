@@ -98,7 +98,7 @@ extension ODPPageParser {
         let budget = min(options.limits.maxPartBytes, options.limits.maxExpandedBytes), bytes = equation.lexicalText.utf8.count
         guard bytes <= budget - textBytes else { throw SlideError.limitExceeded("ODP数式表示文字の展開予算") }
         textBytes += bytes
-        warnings.add(.unsupportedContent, part: part, element: root.name, message: "MathMLの構造とtokenを読みます。計算・描画は行いません", feature: "OBJ-005", slideID: slideID)
+        warnings.add(.uninterpretedFormatting, part: part, element: root.name, message: "MathMLの構造とtokenを読みます。計算・描画は行いません", feature: "OBJ-005", slideID: slideID)
         return equation
     }
 }

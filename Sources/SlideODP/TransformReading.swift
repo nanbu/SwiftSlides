@@ -55,7 +55,8 @@ public enum ODPTransformReader {
             case "scale": guard (1...2).contains(args.count) else { throw SlideError.corruptedPackage("ODP scale引数数") }; values = try args.map(scalar); next = .init(a: values[0], d: values.count == 2 ? values[1] : values[0])
             case "rotate", "skewX", "skewY":
                 guard args.count == 1 else { throw SlideError.corruptedPackage("ODP angle引数数") }; values = try [angle(args[0])]; let a = values[0]
-                if name == "rotate" { next = .init(a: cos(a), b: sin(a), c: -sin(a), d: cos(a)) }
+                // 正の角度は、画面上で反時計回り。
+                if name == "rotate" { next = .init(a: cos(a), b: -sin(a), c: sin(a), d: cos(a)) }
                 else if name == "skewX" { next = .init(c: tan(a)) } else { next = .init(b: tan(a)) }
             default: throw SlideError.unsupportedContainer("ODP transform: \(name)")
             }

@@ -62,7 +62,11 @@ final class PPTXWriter {
         try ModelValidation.presentation(presentation)
         guard format == .pptm || presentation.macroProject == nil else { throw SlideError.unsafeEdit("マクロが残っているためPPTXに保存できません。macroProjectをnilにするか、PPTMで保存してください") }
         if let storage = presentation.storage {
-            guard presentation.sourceFormat == .pptx || presentation.sourceFormat == .pptm else { throw SlideError.unsafeEdit("ほかの形式からの変換は未対応です") }
+            guard presentation.sourceFormat == .pptx || presentation.sourceFormat == .pptm else {
+                let source = try presentation.portable(for: format), writer = PPTXWriter(source.presentation, format: format, options: options)
+                for warning in source.warnings { writer.warnings.add(warning) }
+                return try writer.write()
+            }
             if presentation.sourceFormat == format, !presentation.removesSignatures, presentation.macroProject == storage.originalMacroProject, presentation.size == storage.originalSize, presentation.slides == storage.originalSlides, presentation.metadata == storage.originalMetadata, presentation.masters == storage.originalMasters, presentation.firstSlideNumber == storage.originalFirstSlideNumber { return .init(data:storage.data) }
             guard presentation.signatureStatus == .unsigned else { throw SlideError.unsafeEdit("署名付き文書は編集保存できません。removeSignatures()で署名を取り除いてください") }
             for path in storage.archive.paths where !path.hasSuffix("/") { parts[path] = Data(); unchanged.insert(path) }

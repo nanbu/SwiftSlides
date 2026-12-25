@@ -63,7 +63,10 @@ extension Presentation {
 
 extension NativeDetailSource {
     /// 原本と取り込んだパーツから、求められたスライドだけを読む。
-    static let pptx = NativeDetailSource(document: { presentation in
+    static let pptx: NativeDetailSource = {
+        var source = reading; source.appearance = { try PPTXAppearance.collect($0) }; return source
+    }()
+    private static let reading = NativeDetailSource(document: { presentation in
         let reader = try presentation.sourcePartReader(collectsDetails: true)
         let root = try reader.tree(reader.package.mainPart)
         return try .init(defaultTextStyle: reader.listStyle(root.child("defaultTextStyle"), part: reader.package.mainPart), themes: reader.themes())
@@ -79,7 +82,7 @@ extension NativeDetailSource {
     })
 }
 extension Presentation {
-    fileprivate func hasSourcePart(_ path: String) -> Bool {
+    func hasSourcePart(_ path: String) -> Bool {
         storage?.archive.entries[path] != nil || slideClones.values.contains { $0.parts[path] != nil }
     }
 }
