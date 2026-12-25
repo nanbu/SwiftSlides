@@ -246,6 +246,10 @@ final class PartEditor {
             guard new != old else { break }
             guard let id = node.child("graphic")?.child("graphicData")?.children.first(where: { chartNamespaces.contains($0.namespace) && $0.name == "chart" })?.rel("id") else { throw SlideError.unsafeEdit("チャートの原本構造がありません") }
             try ChartEditor.patch(relationship: id, from: old, to: new, for: self, elementID: e.id)
+        case (.diagram(let new), .diagram(let old)):
+            guard new != old else { break }
+            guard let id = node.child("graphic")?.child("graphicData")?.children.first(where: { diagramNamespaces.contains($0.namespace) && $0.name == "relIds" })?.rel("dm") else { throw SlideError.unsafeEdit("図解の原本構造がありません") }
+            try DiagramEditor.patch(relationship: id, from: old, to: new, for: self)
         case (.media(let new), .media(let old)): if new != old { try patchMedia(new, from: old, e, node: node) }
         case (.group(let new), .group(let old)): if new.children != old.children { try patch(new.children, original: old.children, parent: node) }
         default: guard e.content == o.content else { throw SlideError.unsafeEdit("\(e.content.name)の内容の変更は未対応です") }
