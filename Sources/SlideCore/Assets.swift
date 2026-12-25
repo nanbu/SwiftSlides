@@ -170,3 +170,14 @@ package enum ImageFormat: Sendable {
         }
     }
 }
+
+extension Asset {
+    /// 文書の中に置くファイルの拡張子。
+    package var fileExtension: String {
+        ["image/jpeg": "jpg", "image/svg+xml": "svg", "image/x-emf": "emf", "image/x-wmf": "wmf", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/wav": "wav", "audio/x-wav": "wav",
+         "video/quicktime": "mov", "video/x-msvideo": "avi"][contentType] ?? {
+            let name = contentType.split(separator: "/").last.map(String.init) ?? "bin"
+            return !name.isEmpty && name.count <= 8 && name.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) ? name : "bin"
+        }()
+    }
+}

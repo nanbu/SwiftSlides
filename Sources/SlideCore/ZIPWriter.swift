@@ -3,20 +3,23 @@ import CSlideZlib
 
 /// ZIP32 writer with deterministic ordering and timestamps. The reader also accepts ZIP64.
 package enum ZIPWriter {
-    package static func write(_ parts: [String: Data], compress: Bool, original: PackageArchive? = nil, unchanged: Set<String> = []) throws -> Data {
+    /// `leading`は先頭に無圧縮で書く。ODFの`mimetype`に使う。残りは名前の順に並べる。
+    package static func write(_ parts: [String: Data], compress: Bool, original: PackageArchive? = nil, unchanged: Set<String> = [], leading: String? = nil) throws -> Data {
         try Task.checkCancellation()
         guard parts.count < 65_535 else { throw SlideError.limitExceeded("ZIP32 entry count") }
         var output = Data(), directory = Data()
         func put16(_ n: UInt16, into data: inout Data) { data.append(UInt8(truncatingIfNeeded: n)); data.append(UInt8(truncatingIfNeeded: n >> 8)) }
         func put32(_ n: UInt32, into data: inout Data) { put16(UInt16(truncatingIfNeeded: n), into: &data); put16(UInt16(truncatingIfNeeded: n >> 16), into: &data) }
         func u32(_ n: Int) throws -> UInt32 { guard n < Int(UInt32.max) else { throw SlideError.limitExceeded("ZIP32 byte count") }; return UInt32(n) }
-        for name in parts.keys.sorted() {
+        let first = leading.flatMap { parts[$0] == nil ? nil : $0 }
+        for name in (first.map { [$0] } ?? []) + parts.keys.filter({ $0 != first }).sorted() {
             try Task.checkCancellation()
+            let compress = compress && name != first
             let bytes = parts[name]!, filename = Data(name.utf8)
             guard filename.count <= Int(UInt16.max), !name.isEmpty, !name.hasPrefix("/"), !name.contains("\\"), !name.contains(":"), !name.split(separator: "/", omittingEmptySubsequences: false).contains(where: { $0 == "." || $0 == ".." || $0.isEmpty }) else { throw SlideError.invalidModel("不正なパーツ名") }
             let offset = try u32(output.count)
             let packed: Data, method: UInt16, size: UInt32, crc: UInt32
-            if unchanged.contains(name), let original, let entry = original.entries[name] {
+            if unchanged.contains(name), name != first, let original, let entry = original.entries[name] {
                 packed = try original.compressedBytes(name); method = entry.method; size = try u32(entry.expandedSize); crc = entry.crc
             } else {
                 size = try u32(bytes.count)

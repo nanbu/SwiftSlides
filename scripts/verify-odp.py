@@ -29,7 +29,7 @@ def main():
   if args.manifest_rng:schemas['manifest']=etree.RelaxNG(etree.parse(str(args.manifest_rng)))
  with tempfile.TemporaryDirectory(prefix='swiftslides-odp-consumer-') as folder:
   p=Path(folder);(p/'Sources/Verify').mkdir(parents=True)
-  (p/'Package.swift').write_text('// swift-tools-version: 6.4\nimport PackageDescription\nlet package=Package(name:"Verify",platforms:[.macOS(.v14)],dependencies:[.package(path:'+json.dumps(str(ROOT))+')],targets:[.executableTarget(name:"Verify",dependencies:[.product(name:"SlideCore",package:"SwiftSlides"),.product(name:"SlideODP",package:"SwiftSlides")])],swiftLanguageModes:[.v6])')
+  (p/'Package.swift').write_text('// swift-tools-version: 6.4\nimport PackageDescription\nlet package=Package(name:"Verify",platforms:[.macOS(.v14)],dependencies:[.package(name:"SwiftSlides",path:'+json.dumps(str(ROOT))+')],targets:[.executableTarget(name:"Verify",dependencies:[.product(name:"SlideCore",package:"SwiftSlides"),.product(name:"SlideODP",package:"SwiftSlides")])],swiftLanguageModes:[.v6])')
   (p/'Sources/Verify/main.swift').write_text(SOURCE)
   subprocess.run(['swift','build','--disable-sandbox','--package-path',str(p)],check=True)
   binary=subprocess.check_output(['swift','build','--package-path',str(p),'--show-bin-path'],text=True).strip()+'/Verify'

@@ -123,6 +123,98 @@ try slide.addConnector(from: .edge(.right, of: plan), to: .edge(.top, of: review
 
 接続点の並びを確認していない図形では、`.edge`はthrowします。`.site`で番号を指定してください。図形を動かしても線は自動で動きません。離れた線は、保存結果の警告`connectorDetached`で分かります。
 
+## チャートを作り、値を直す
+
+```swift
+var chart = Chart(.column, title: "売上と利益率", categories: ["1Q", "2Q", "3Q", "4Q"])
+chart.addSeries(values: [120, 135, 150, 170], name: "売上（百万円）")
+chart.addSeries(values: [0.08, 0.09, nil, 0.12], name: "利益率", kind: .line, axis: .secondary)
+chart.secondaryValueAxis.numberFormat = "0%"
+chart.legend = Chart.Legend(.bottom)
+
+var slide = Slide(name: "業績")
+let id = slide.addChart(chart, frame: Rect(x: 60, y: 120, width: 840, height: 360), alternativeText: "四半期ごとの売上と利益率")
+
+var deck = Presentation(slides: [slide])
+try deck.editSlide(id: slide.id) { slide in
+    try slide.editElement(id: id) { element in
+        try element.editChart { $0.series[0].data = .values([125, 140, 158, 181]) }
+    }
+}
+```
+
+値のない点は`nil`で、0とは区別します。円と散布図のように一緒に描けない組合せは、保存のときにthrowします。保存の前に確かめるときは`validate()`と`Chart.Kind.isAuthorable`を使います。既存の資料で系列や分類の数を変えると、埋込ブックを作り直します。ブックにチャートが使わないセルや式があると、消える内容として`lossyWrite`で知らせます。
+
+## 動きと画面切り替えを付ける
+
+```swift
+var slide = Slide()
+let title = slide.addText("架空の計画", frame: .init(x: 60, y: 60, width: 600, height: 60))
+let list = slide.addText("一つめ\n二つめ", frame: .init(x: 60, y: 160, width: 600, height: 160))
+slide.transition = .init(.push(from: .right), duration: .milliseconds(600))
+slide.addAnimation(.entrance(.fade), to: title, start: .afterPrevious)
+slide.addAnimation(.entrance(.wipe(from: .left)), to: list, textBuild: .byParagraph)
+```
+
+`Slide.animations`は再生順の一覧です。並べ替え、時間の変更、削除はこの配列を編集します。作れない効果は読むと`.unmodeled`になり、移動と削除だけができます。
+
+要素を消すときは`slide.removeElement(id:)`を使います。その要素を指すアニメーション・コメント・接続も一緒に外れます。
+
+## 音声と動画を埋め込む
+
+```swift
+let video = Asset(data: try Data(contentsOf: URL(filePath: "demo.mp4")), contentType: "video/mp4")
+var playback = Media.Playback(start: .automatically, volume: 0.6)
+playback.trimStart = .seconds(2)
+slide.addMedia(.init(video: video, poster: try Image(contentsOf: URL(filePath: "poster.png")), playback: playback),
+               frame: .init(x: 60, y: 120, width: 640, height: 360), alternativeText: "操作の実演")
+```
+
+表紙は渡したものを使います。動画からは取り出しません。省くと無地の画像を付け、警告`posterSubstituted`で知らせます。
+
+## コメントを付ける
+
+```swift
+let author = SlideComment.Author("架空 花子", initials: "花")
+let title = slide.addText("架空の計画", frame: .init(x: 60, y: 60, width: 600, height: 60))
+let comment = slide.addComment("数字を確かめる", author: author, created: Date(), on: .element(title))
+try slide.editComment(id: comment) {
+    $0.replies.append(.init("確かめました", author: "架空 太郎", created: Date()))
+    $0.isResolved = true
+}
+let data = try presentation.write(options: .init(commentStyle: .threaded)).data
+```
+
+LibreOfficeで読ませるときは`commentStyle: .classic`を指定します。従来形式には返信・解決・要素への固定がないため、使っていれば損失として保存を止めます。
+
+## 数式を入れる
+
+```swift
+let formula = try Equation(latex: #"x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}"#)
+slide.addEquation(formula, frame: .init(x: 80, y: 200, width: 500, height: 80), style: .init(font: .init(size: 28)))
+```
+
+文中に入れるときは、`TextRun(equation:)`を段落に加えます。使える命令は`Equation.supportedLaTeXCommands`にあります。
+
+## 図解を作る・直す
+
+```swift
+let flow = ShapeDiagram(.process, nodes: [.init("受付", children: [.init("本人確認")]), .init("審査"), .init("契約")])
+try slide.addShapeDiagram(flow, frame: .init(x: 60, y: 180, width: 840, height: 160))
+```
+
+ふつうの図形と接続線のグループになるので、どのアプリでも直せます。既存のSmartArtは、`element.editDiagram { $0.nodes[0].text = .init("申込") }`で文字だけを変えられます。
+
+## 3Dモデルを置く
+
+```swift
+let model = Model3D(try Asset(contentsOf: URL(filePath: "part.glb")), poster: try Image(contentsOf: URL(filePath: "part.png")),
+                    rotation: .init(x: 20, y: 30))
+slide.addModel3D(model, frame: .init(x: 280, y: 90, width: 400, height: 360), alternativeText: "部品の外観")
+```
+
+`poster`は、モデルを描く前と、3Dモデルを読まないアプリで見える画像です。ライブラリは描かないので、同じ向きの画像を渡します。
+
 ## 表の結合と行・列の増減
 
 ```swift
@@ -285,7 +377,25 @@ print(saved.warnings)
 
 元のslide値をそのままappendすると重複IDとして拒否されます。明示複製ではnotes/chartと埋込Workbookを独立partへ複製し、同原本の画像・layout/master/themeを共有します。取り込みは同寸法・同OOXMLプロファイルのPPTXに限定します。自己リンクは自動的に新しいslideへ向け、別slideリンクには`SlideImportOptions(slideLinks: [sourceID: destinationID])`を指定してください。未知参照・独自table style・異なるnotes masterの併存・マクロの別文書取り込みは拒否します。
 
-## ODP読取専用と書式索引
+## 形式を変えて保存する
+
+```swift
+let result = try await Presentation.convert(URL(filePath: "plan.pptx"), to: URL(filePath: "plan.odp"), as: .odp, writeOptions: .init(losses: .report))
+for warning in result.warnings { print(warning.feature?.rawValue ?? "-", warning.message) }
+```
+
+既定の`.reject`では、失う内容が一つでもあると`SlideError.lossyWrite`を投げ、ファイルを作りません。認める内容が決まっているときは`.allow(["ANI-005"])`のように機能番号を渡します。
+
+読んだ文書を直してから変えるときは、`try presentation.write(to: url, as: .odp)`を使います。
+
+Keynoteで使うときは、交換用の形式（`.keyx`）に書き出します。Mac版ではKeynote 16以降で開けます。画面切り替え・アニメーション・コメントは残りません。Keynoteで開く確認はまだしていないため、書き出した後に見た目を確かめてください。
+
+```swift
+let result = try presentation.write(to: URL(filePath: "plan.keyx"), as: .keyx, options: .init(losses: .report))
+for warning in result.warnings { print(warning.feature?.rawValue ?? "-", warning.message) }
+```
+
+## ODPの編集と書式索引
 
 ```swift
 import SlideCore
@@ -299,7 +409,7 @@ let style = try index.resolve(name: "NamedStyle", family: "graphic")
 print(style.properties, style.origins, style.unresolved)
 ```
 
-ODPのモデルはautomatic style自身の直接propertyを投影し、named parent/master継承は索引から別に照会します。未解決styleと未知要素は診断を確認してください。ODP保存・PPTXへの暗黙変換は拒否します。
+ODPのモデルはautomatic style自身の直接propertyを投影し、named parent/master継承は索引から別に照会します。未解決styleと未知要素は診断を確認してください。編集と保存の方法はPPTXと同じで、変えた部分だけを書き換えます。別の形式への保存は`as:`で指定したときだけ行います。
 
 ## 一枚ずつ読む
 
@@ -397,6 +507,35 @@ let resolution = ColorResolver.resolve(translucent, theme: presentation.theme.co
 // 解決できない変換があればcolor=nilと診断。
 ```
 
+## レイアウトを使ってスライドを加える
+
+```swift
+var deck = Presentation()
+deck.theme.colors.accent1 = .rgb("1779C4")
+try deck.addSlide(layout: .title) { slide in
+    try slide.setText("2027年度の計画", in: .title)
+    try slide.setText("経営企画部", in: .subtitle)
+}
+try deck.addSlide(layout: .titleAndContent) { slide in
+    try slide.setText("要点", in: .title)
+    try slide.setText("売上を伸ばす\n費用を抑える", in: .content)
+}
+```
+
+枠の位置と書式はレイアウトから決まります。`setContent(_:in:)`で画像・表・チャートも入れられます。使わなかった日付・フッター・番号の枠は残りません。
+
+## 既存の資料をひな型にする
+
+```swift
+var deck = try Presentation(contentsOf: URL(filePath: "template.pptx"))
+deck.slides.removeAll()
+try deck.addSlide(layout: .named("表紙")) { try $0.setText("架空の提案", in: .title) }
+try deck.editLayout(.named("本文")) { $0.background = .solid(.theme(.background2)) }
+let result = try deck.write()
+```
+
+テーマ・マスター・ほかのレイアウトは元のまま残ります。取り除いたスライドのパーツは参照を外して残し、警告`orphanedParts`で知らせます。
+
 ## マスターとレイアウトを読む
 
 ```swift
@@ -408,7 +547,7 @@ let layout = presentation.masters.flatMap(\.layouts).first { $0.id == slide.layo
 print(layout?.elements.compactMap(\.placeholder) ?? [])
 ```
 
-elementsはマスター・レイアウトの直接値です。スライドへ自動で追加しません。マスターとレイアウトの変更はまだ保存できません。
+elementsはマスター・レイアウトの直接値です。スライドへ自動で追加しません。スライドの要素が継承した位置と書式は`resolveElement(slideID:elementID:)`で調べます。
 
 ## 元形式だけにある詳細な値と原本のXML
 
@@ -462,7 +601,7 @@ let resolved = try presentation.resolveElement(slideID: slide.id, elementID: sli
 print(resolved.element, resolved.origins, resolved.diagnostics)
 ```
 
-原本の数式・3D・独自拡張等のXMLは`readSourceXML(at:)`、Keynoteの未知messageはinventoryのfields/rawDataで取得する。構造を取得できることと意味・外観を再現できることは異なる。ODP/Keynoteの保存は拒否する。
+原本の数式・3D・独自拡張等のXMLは`readSourceXML(at:)`、Keynoteの未知messageはinventoryのfields/rawDataで取得する。構造を取得できることと意味・外観を再現できることは異なる。`.key`への保存は拒否する。
 
 PPTXのOMML数式と図形の直接3D属性を読む場合:
 
@@ -472,7 +611,7 @@ for element in slide.elements {
     for paragraph in element.text?.paragraphs ?? [] {
         for run in paragraph.runs {
             if let equation = run.equation {
-                // 字句の連結。分数線や総和記号を補った線形式ではない。
+                // 作り直せる数式では、括弧や記号を補った文字。
                 print(equation.lexicalText)
             }
         }
@@ -483,7 +622,7 @@ for element in slide.elements {
 }
 ```
 
-数式の構造（分数・添字・行列など）は`NativeDetails.TextRun.equation`の`root`にある。数式に触れない編集は、数式を元のまま残して保存する。数式の作成・変更と3Dの変更・新規保存は拒否する。位置や表幅の変更では原本を保持する。計算・描画は提供しない。実効値はresolveElementで解決する。
+数式の構造（分数・添字・行列など）は`NativeDetails.TextRun.equation`の`root`にある。数式に触れない編集は、数式を元のまま残して保存する。位置や表幅の変更では原本を保持する。計算・描画は提供しない。実効値はresolveElementで解決する。
 
 ODPの埋込数式・高度図形を読む場合:
 
@@ -503,7 +642,7 @@ for element in details?.elements ?? [] {
 }
 ```
 
-段落内のMathMLは`NativeDetails.TextRun.equation`を参照する。annotationは原本に残し、字句連結には含めない。未知pathはnilと診断を返す。ODPは読取専用。geometryのguideはGeometryEvaluatorで評価できる。数式の再計算と保存は提供しない。
+段落内のMathMLは`NativeDetails.TextRun.equation`を参照する。annotationは原本に残し、字句連結には含めない。未知pathはnilと診断を返す。geometryのguideはGeometryEvaluatorで評価できる。数式の計算は提供しない。
 
 ## 読取cacheの予算と並列選択
 

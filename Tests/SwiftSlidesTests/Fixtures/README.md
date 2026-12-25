@@ -43,3 +43,5 @@ Keynote実アプリ試作は一時領域だけで行い、アプリthemeの画�
 `keynote-formula-15.4.key.zip`はKeynote 15.4（macOS）で新規作成した架空の3×3表。A1:B1結合、A2=2、B2=3、C2を=A2+B2とし、アプリから式文字列と値5を独立取得した。readerの保存済み値5・セル参照token・結合spanと比較する。個人パス・author名を含まないことを展開IWAと通常パーツでも確認した。全Keynote版・全書式・式再計算の証拠ではない。
 
 `completion-flat.fodp`は手書きの架空Flat ODP 1.3。100×80ptと200×150ptの2ページで、本文はFictional。異なるページ寸法・Flat XML原本保持・読取専用境界を検査する。追加のContent MathML/ODP chart/Keynote wire/glTF数値はReadingCompletionTests内で架空入力として組み立て、実アプリ由来とは扱わない。
+
+`smartart.pptx`は`scripts/generate-smartart-fixture.py`で決定的に生成する架空の図解。独自の簡単なレイアウト定義・スタイル・配色・データ・表示用の図形を持ち、表示用の図形への関連をスライドのパーツに置く。4種類のパーツは公開スキーマに適合する。PowerPointが保存したSmartArtではないため、アプリ由来の資料での動作の証拠とは扱わない。

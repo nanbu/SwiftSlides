@@ -1,6 +1,6 @@
 # 作成・編集APIの設計
 
-状態: **段階2（0.3.0）まで実装済み**。次は段階3（0.4.0、チャート）。0.1.0で読み取り専用または保存拒否になっている機能を、作成・編集できるようにするAPIの正典。ここに書いた宣言は目標の形で、一部はまだ使えないか、使うと保存が`unsafeEdit`になる。0.3.0で動く範囲と現行の契約は[実装仕様](implementation-spec.md)、対応の現状は[README](../README.md)を参照する。
+状態: **段階8（0.9.0）まで実装済み**。0.1.0で読み取り専用または保存拒否になっている機能を、作成・編集できるようにするAPIの正典。ここに書いた宣言は目標の形で、一部はまだ使えないか、使うと保存が`unsafeEdit`になる。0.9.0で動く範囲と現行の契約は[実装仕様](implementation-spec.md)、対応の現状は[README](../README.md)を参照する。
 
 [API将来設計](api-design.md)と食い違う点は本書を優先する。実装した段階で、該当する節を実装仕様へ移す。
 
@@ -553,6 +553,8 @@ public struct TextBody: Sendable, Equatable, Codable {
     public var direction: Direction?
     public var columnCount: Int?
     public var columnSpacing: Double?
+    /// 文字領域が持つ段落レベルごとの既定。添字はレベル0〜8。
+    public var levelStyles: [TextLevelStyle]
     public init(paragraphs: [Paragraph] = [])
     public init(_ text: String, style: TextStyle = .init(), alignment: TextAlignment? = nil, insets: Insets? = nil, verticalAlignment: VerticalAlignment? = nil)
     public var plainText: String { get }
@@ -872,10 +874,10 @@ extension Chart {
 - 新しいチャートには、表示用のキャッシュと、同じ値を持つ最小の埋込ブック（`.xlsx`）を両方書く。PowerPointの「データの編集」で開けるようにするため。ブックは既存のZIP書き出しで作り、外部依存を増やさない。
 - 既存チャートの値を変えたときは、キャッシュと、系列が参照している埋込ブックのセルを一緒に直す。セルが式だった場合、または参照を解決できない場合は、埋込ブックを作り直して`dropped`を診断する。キャッシュだけを変えて食い違わせることはしない。
 - `labels`は全系列の既定、`Series.labels`はその系列の指定。`secondaryValueAxis`は、副軸の系列がないときは書かない。
-- `validate()`は、系列と分類の件数、円グラフの系列数、散布図の`points`、範囲、有限値を検査する。
+- `validate()`は、系列（255まで）と分類の件数、円グラフの系列数、散布図の`points`、範囲、有限値を検査する。
 - 3Dグラフは新しく作らない。読んだものは、立体の設定を残したままデータと書式を変えられる。
 
-SwiftSheetsの表から作る変換は、別製品`SlideSheetsBridge`に`Chart.init(_:from: Workbook)`として置く。`SlideCore`はSwiftSheetsに依存しない。
+SwiftSheetsの表から作る変換は、別製品`SlideSheetsBridge`に`Chart.init(_:from: Workbook)`として置く計画で、まだ作っていない。SwiftSheetsへの依存が増えるため、必要になった時点で決める。`SlideCore`はSwiftSheetsに依存しない。
 
 ```swift
 // 例
@@ -1076,6 +1078,8 @@ public struct Model3D: Sendable, Equatable, Codable {
 ```
 
 `shape3D`だけを指定して`scene3D`が`nil`なら、保存時に正面のカメラと標準の照明を書く。
+
+`Model3D`は、GLBの頂点の範囲から、枠に全体が収まる縮尺と視野を計算して書く。描画はしないので、`poster`は呼出側が渡す。向きを変えても`poster`は変わらない。
 
 ## 12. 画面切り替え
 
@@ -1549,7 +1553,7 @@ extension Presentation {
 |---|---|---|
 | PPTX・PPTM | 対応 | 作成・編集・ほかの形式からの変換 |
 | ODP | 対応 | 作成・編集・変換を追加する。呼び方は`write(as: .odp)`だけで、専用APIは作らない |
-| Keynote | `.key`を読む | 公開交換形式`.keyx`への書き出しを段階8で追加する。`PresentationFormat`に`.keyx`を加えるだけで、ほかのAPIは変えない。`.key`への保存は作らない |
+| Keynote | `.key`を読む | 公開交換形式`.keyx`への書き出しだけ。`PresentationFormat`に`.keyx`、`Codec`に`.keyx`、`CapabilityProfile`に`.keynoteInterchange`があり、ほかのAPIは変えない。`.keyx`は読めない。`.key`への保存は作らない |
 | 旧PPT・旧Keynote・SXI | 対応 | 作らない。ほかの形式へ変換する |
 
 別形式への保存では、表せない機能が必ず出る。`losses`が`.reject`なら、何が失われるかの一覧がエラーで返り、`.report`なら保存して一覧を返す。機能ごとの可否は、既存の`CodecCapabilities`で事前に調べられる。
@@ -1623,7 +1627,7 @@ Keynote・ODP・旧形式だけにある詳細な読み取り値（式のtoken�
 | 5 | 0.6.0 | 画面切り替え・アニメーション・音声と動画 |
 | 6 | 0.7.0 | コメント・数式・図解・立体 |
 | 7 | 0.8.0 | ODPの保存と変換 |
-| 8 | 未定 | Keynoteへの書き出し |
+| 8 | 0.9.0 | Keynoteへの書き出し |
 
 どの段階も、次の条件をすべて満たしたら完了とする。
 

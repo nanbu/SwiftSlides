@@ -158,8 +158,8 @@
       "operation": "edit",
       "fixture": "python-pptx.pptx",
       "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
-      "test": "chartMovesButItsContentAndTheThemeStayReadOnly",
-      "scope": "チャートの位置変更でチャートXMLが残ること、チャートの内容・既存テーマ・マスターの変更をそれぞれ拒否することを確認。"
+      "test": "chartMovesWithoutRewriting",
+      "scope": "チャートの位置だけを変えてチャートと埋込ブックのbytesを保持。題名の変更は再読で一致。"
     },
     {
       "id": "E17",
@@ -309,7 +309,7 @@
       "fixture": "reading-models.pptx",
       "fixtureSHA256": "101f63e92c97fcf51aad5922d98483a2c6c7c58d7dae78cdec9533082818f9d4",
       "test": "projectionPreservesSourceAndRefusesUnsupportedEdits",
-      "scope": "チャート・図解の変更を拒否。色変換を持つ塗りの変更は再読で一致。既存位置編集では原本を維持。"
+      "scope": "図解の変更とチャート要素への塗りの指定を拒否。色変換を持つ塗りの変更は再読で一致。既存位置編集では原本を維持。"
     },
     {
       "id": "E32",
@@ -359,7 +359,7 @@
       "fixture": "reading-models-strict.pptx",
       "fixtureSHA256": "10452311bd82b52f83c3106709849673a41e0a2adaeecb0c8676fcec4fc46523",
       "test": "projectionPreservesSourceAndRefusesUnsupportedEdits",
-      "scope": "チャート・図解の変更を拒否。色変換を持つ塗りの変更は再読で一致。既存位置編集では原本を維持。 Strictは合成名前空間変種でありStrict producerの証拠ではない。"
+      "scope": "図解の変更とチャート要素への塗りの指定を拒否。色変換を持つ塗りの変更は再読で一致。既存位置編集では原本を維持。 Strictは合成名前空間変種でありStrict producerの証拠ではない。"
     },
     {
       "id": "E37",
@@ -389,7 +389,7 @@
       "fixture": "advanced-reading.pptx",
       "fixtureSHA256": "68566f641a4c7b145c62d2931b475fa62cbde889bc0e0cd7bd39e2b51fe0707c",
       "test": "advancedProjectionPreservesUnrelatedEditsAndRefusesMutations",
-      "scope": "位置編集で無関係な原本の値を保持。遷移・コメント・再生設定の変更を拒否。切り抜きと塗りの変更は再読で一致。"
+      "scope": "位置編集で無関係な原本の値を保持。コメントの変更を拒否。再生設定・切り抜き・塗りの変更は再読で一致し、再生設定の変更では解釈しない時間構造を保持。"
     },
     {
       "id": "E40",
@@ -419,7 +419,7 @@
       "fixture": "advanced-reading-strict.pptx",
       "fixtureSHA256": "93109eabdf600d5fffcf319977e06da6c431b75a90eeb9a2e40c8d0430d0bb45",
       "test": "advancedProjectionPreservesUnrelatedEditsAndRefusesMutations",
-      "scope": "位置編集で無関係な原本の値を保持。遷移・コメント・再生設定の変更を拒否。切り抜きと塗りの変更は再読で一致。"
+      "scope": "位置編集で無関係な原本の値を保持。コメントの変更を拒否。再生設定・切り抜き・塗りの変更は再読で一致し、再生設定の変更では解釈しない時間構造を保持。"
     },
     {
       "id": "E43",
@@ -1170,6 +1170,566 @@
       "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "vectorImagesKeepTheirFallbackAndEqualImagesShareOnePart",
       "scope": "SVGと代替画像の組を新規保存し、同じbytesのパーツをまとめることを確認。"
+    },
+    {
+      "id": "chart-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "everyAuthorableChartRoundTrips",
+      "scope": "作れる10種・積上げ・組合せ・副軸の新規チャートを再読し、モデルが一致。キャッシュと埋込ブックの値も一致。実アプリ検証の証拠ではない。"
+    },
+    {
+      "id": "chart-format-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "chartFormattingRoundTrips",
+      "scope": "軸・凡例・ラベル・点別書式・近似曲線・誤差範囲・文字書式を再読し、モデルが一致。"
+    },
+    {
+      "id": "chart-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "advanced-reading.pptx",
+      "fixtureSHA256": "68566f641a4c7b145c62d2931b475fa62cbde889bc0e0cd7bd39e2b51fe0707c",
+      "test": "formatEditKeepsDataAndUnmodeledContent",
+      "scope": "題名と系列の塗りだけを変え、ほかの全パーツと埋込ブックのbytesを保持。"
+    },
+    {
+      "id": "chart-data-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "valueEditChangesOnlyItsCellsAndCache",
+      "scope": "自作のチャートの値・系列名・分類を変え、該当セルとキャッシュだけが変わることを確認。未対応属性とほかのセルを保持。"
+    },
+    {
+      "id": "chart-edit-strict",
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "operation": "edit",
+      "fixture": "advanced-reading-strict.pptx",
+      "fixtureSHA256": "93109eabdf600d5fffcf319977e06da6c431b75a90eeb9a2e40c8d0430d0bb45",
+      "test": "strictChartStaysStrict",
+      "scope": "名前空間をStrictへそろえた合成資料で、値・書式・凡例を変えて再読が一致し、Transitionalの名前空間が混ざらない。"
+    },
+    {
+      "id": "layout-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "addSlideFillsPlaceholdersAndInheritsPositions",
+      "scope": "標準の6レイアウトから作ったスライドを再読し、枠・文字・画像が一致。位置を書かず、継承で決まる。実アプリ検証の証拠ではない。"
+    },
+    {
+      "id": "layout-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "layoutAndMasterEditsKeepEverythingElse",
+      "scope": "レイアウトまたはマスターの変更で、そのパーツ以外の全bytesを保持。"
+    },
+    {
+      "id": "layout-edit-strict",
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "operation": "edit",
+      "fixture": "strict.pptx",
+      "fixtureSHA256": "d2faa745a19ec87aa7e906599c6bf07357dd669fc3ca09245acec2156607d941",
+      "test": "layoutAndMasterEditsKeepEverythingElse",
+      "scope": "名前空間をStrictへそろえた合成資料で、レイアウトまたはマスターの変更だけが書かれる。"
+    },
+    {
+      "id": "theme-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "themeChangesTouchOnlyTheTheme",
+      "scope": "テーマの色・フォント・名前の変更で、テーマのパーツだけが変わり、効果の組と変えない色を保持。"
+    },
+    {
+      "id": "template-use",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "advanced-reading.pptx",
+      "fixtureSHA256": "68566f641a4c7b145c62d2931b475fa62cbde889bc0e0cd7bd39e2b51fe0707c",
+      "test": "templatesAcceptNewSlides",
+      "scope": "全スライドを取り除いて新しいスライドを加え、マスターとレイアウトのbytesを保持。"
+    },
+    {
+      "id": "sections-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "sectionsFollowTheSlides",
+      "scope": "合成したセクションの一覧が、スライドの追加・削除・並べ替えと食い違わない。セクションのAPIはない。"
+    },
+    {
+      "id": "motion-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "everyEffectIsReadBackAsWritten",
+      "scope": "開始・終了・強調・経路の全効果を一枚ずつ作って再読し、効果・時間・対象が一致。再生の証拠ではない。"
+    },
+    {
+      "id": "motion-order",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "theOrderOfAnimationsIsReadBackAsWritten",
+      "scope": "クリック・同時・後・要素のクリック・段落・単語・文字・系列・分類・繰り返し・逆再生を組み合わせて再読し、一覧が一致。"
+    },
+    {
+      "id": "motion-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "editingOneAnimationKeepsTheOthers",
+      "scope": "作成した時間構造の一項目を変え、ほかの効果のXMLが一致。未解釈の項目の移動と削除を再読で照合。"
+    },
+    {
+      "id": "motion-edit-strict",
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "operation": "edit",
+      "fixture": "strict.pptx",
+      "fixtureSHA256": "d2faa745a19ec87aa7e906599c6bf07357dd669fc3ca09245acec2156607d941",
+      "test": "strictDocumentsKeepTheirNamespacesInMotion",
+      "scope": "名前空間をStrictへそろえた合成資料へ、切り替え・効果・動画を加えて再読。"
+    },
+    {
+      "id": "transition-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "everyTransitionIsReadBackAsWritten",
+      "scope": "作れる全効果に、長さの有無・進み方・音を組み合わせて再読。"
+    },
+    {
+      "id": "transition-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "libreoffice.pptx",
+      "fixtureSHA256": "02a4d069b2bd0baf34aea3939b700112d00b8f476611d742d19cbededc6723c3",
+      "test": "transitionsWrappedByOtherProducersAreRead",
+      "scope": "LibreOfficeが互換用の包みに入れた切り替えを読み、置き換えた。"
+    },
+    {
+      "id": "media-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "mediaIsReadBackAsWritten",
+      "scope": "架空のbytesを動画・音声として埋め込み、参照・表紙・再生設定が一致。再生はできない資料。"
+    },
+    {
+      "id": "media-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "playbackEditsChangeOnlyTheirSettings",
+      "scope": "再生設定・始め方・動画の変更と削除を再読で照合。"
+    },
+    {
+      "id": "comment-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "newCommentsRoundTrip",
+      "scope": "新しい形式と従来形式で、作者・日時・本文・位置・固定先・返信・解決を再読で照合。"
+    },
+    {
+      "id": "comment-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "editingOneCommentKeepsTheOthers",
+      "scope": "一件だけを変え、ほかのコメントのXMLが一致。追加と削除を再読で照合。"
+    },
+    {
+      "id": "comment-strict",
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "operation": "edit",
+      "fixture": "strict.pptx",
+      "fixtureSHA256": "d2faa745a19ec87aa7e906599c6bf07357dd669fc3ca09245acec2156607d941",
+      "test": "impossibleCommentsAreRefused",
+      "scope": "Strictの資料へ従来形式のコメントを加えて再読し、新しい形式は拒否。"
+    },
+    {
+      "id": "math-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "everyMathStructureRoundTrips",
+      "scope": "型にある全構造を書いて再読し、構造・色・大きさが一致。"
+    },
+    {
+      "id": "math-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "math-3d.pptx",
+      "fixtureSHA256": "20570d20c9feabd191e50373fbe0549118ae7412d6233f097fcc6481555598ce",
+      "test": "equationsOfOtherAppsAreRead",
+      "scope": "合成したOMMLを読み、置き換えと周囲の編集を再読で照合。"
+    },
+    {
+      "id": "solid-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "solidsLinksAndDecorationRoundTrip",
+      "scope": "厚み・面取り・素材・カメラ・照明・リンク・装飾を再読で照合。"
+    },
+    {
+      "id": "solid-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "math-3d.pptx",
+      "fixtureSHA256": "20570d20c9feabd191e50373fbe0549118ae7412d6233f097fcc6481555598ce",
+      "test": "solidEditsKeepWhatIsNotModeled",
+      "scope": "立体の値を変え、型にない倍率・向き・拡張が残る。"
+    },
+    {
+      "id": "solid-edit-strict",
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "operation": "edit",
+      "fixture": "math-3d-strict.pptx",
+      "fixtureSHA256": "91b1c1a631ed0b476a52fdffe20c6f6b45f4bec62fc63c555253c1a390452495",
+      "test": "solidEditsKeepWhatIsNotModeled",
+      "scope": "Strictの合成資料で同じ編集を照合。"
+    },
+    {
+      "id": "diagram-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "smartart.pptx",
+      "fixtureSHA256": "75d63a24991f50eff7fed6cd4ad430d4b7451e48203528cf67bb0a0c43b3476a",
+      "test": "diagramTextIsEditedInTheDataAndTheDrawing",
+      "scope": "架空のレイアウトの図解で、データと保存済み図形の文字を一緒に変え、ほかの項目が一致。PowerPointが保存したSmartArtでの証拠ではない。"
+    },
+    {
+      "id": "shape-diagram-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "diagramsOfShapesAreLaidOut",
+      "scope": "4種の割り付けで、図形が重ならず枠に収まり、接続線が図形の内側を通らない。"
+    },
+    {
+      "id": "model3d-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "modelsAreCreatedWithTheirView",
+      "scope": "架空の箱のGLBを埋め込み、資源・画像・向き・枠を再読で照合。描画の証拠ではない。"
+    },
+    {
+      "id": "model3d-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "modelEditsKeepWhatIsNotModeled",
+      "scope": "枠・向き・画像を変え、未対応の属性と、スライド以外の全パーツが一致。"
+    },
+    {
+      "id": "model3d-read",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "read",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "modelsAreCreatedWithTheirView",
+      "scope": "自作の資料から、GLBの資源・代わりの画像・向き・枠を読む。PowerPointが保存した資料での証拠ではない。"
+    },
+    {
+      "id": "odp-create-shapes",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "odpShapesAndPaintsReadBackEqual",
+      "scope": "図形・塗り・線・影・グループ・接続線を書いて再読し、モデルが一致。描画の証拠ではない。"
+    },
+    {
+      "id": "odp-create-text",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "odpTextReadsBackEqual",
+      "scope": "文字と段落の書式・箇条書き・縦書き・段組みを再読で照合。"
+    },
+    {
+      "id": "odp-create-objects",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "odpTablesPicturesMediaAndSlidesReadBackEqual",
+      "scope": "表・画像・音声・コメント・画面切り替え・ノート・文書情報を再読で照合。"
+    },
+    {
+      "id": "odp-create-charts",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "odpChartsReadBackEqual",
+      "scope": "チャートの種類・系列・軸・ラベルを再読で照合。"
+    },
+    {
+      "id": "odp-edit-element",
+      "format": "odp",
+      "profile": "odf14",
+      "operation": "edit",
+      "fixture": "libreoffice.odp",
+      "fixtureSHA256": "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857",
+      "test": "odpElementEditKeepsEverythingElse",
+      "scope": "一要素だけを変え、ほかの要素の開始タグ・別ページ・ほかのパーツのbytesが一致。"
+    },
+    {
+      "id": "odp-edit-text",
+      "format": "odp",
+      "profile": "odf14",
+      "operation": "edit",
+      "fixture": "libreoffice.odp",
+      "fixtureSHA256": "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857",
+      "test": "odpTextEdit",
+      "scope": "文字・run・段落の追加と変更を再読で照合。"
+    },
+    {
+      "id": "odp-edit-table",
+      "format": "odp",
+      "profile": "odf14",
+      "operation": "edit",
+      "fixture": "libreoffice.odp",
+      "fixtureSHA256": "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857",
+      "test": "odpTableEdit",
+      "scope": "セル・行・列の変更を再読で照合。"
+    },
+    {
+      "id": "odp-edit-chart",
+      "format": "odp",
+      "profile": "odf14",
+      "operation": "edit",
+      "fixture": "libreoffice.odp",
+      "fixtureSHA256": "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857",
+      "test": "odpChartEdit",
+      "scope": "値・系列・題名・軸の変更を再読で照合。"
+    },
+    {
+      "id": "odp-edit-slides",
+      "format": "odp",
+      "profile": "odf14",
+      "operation": "edit",
+      "fixture": "libreoffice.odp",
+      "fixtureSHA256": "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857",
+      "test": "odpSlidesEdit",
+      "scope": "スライドの追加・削除・並べ替えを再読で照合。"
+    },
+    {
+      "id": "odp-preserve",
+      "format": "odp",
+      "profile": "odf14",
+      "operation": "preserve",
+      "fixture": "libreoffice.odp",
+      "fixtureSHA256": "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857",
+      "test": "odpWithoutChangesReturnsTheOriginalBytes",
+      "scope": "未変更の保存が全bytes一致。"
+    },
+    {
+      "id": "odp-convert",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "convert",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "conversionKeepsTheContents",
+      "scope": "PPTX・ODP・Keynote・旧形式の16資料をODPへ変換し、文字・表・グラフの値・ノート・非表示・寸法が一致。外観の証拠ではない。"
+    },
+    {
+      "id": "pptx-convert",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "convert",
+      "fixture": "libreoffice.odp",
+      "fixtureSHA256": "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857",
+      "test": "conversionKeepsTheContents",
+      "scope": "PPTX・ODP・Keynote・旧形式の16資料をPPTXへ変換し、文字・表・グラフの値・ノート・非表示・寸法が一致。外観の証拠ではない。"
+    },
+    {
+      "id": "keyx-create-slides",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxSlidesUseLayoutsAndNamedRoles",
+      "scope": "スライド・レイアウト・題名と番号の枠・背景・ノートのJSONを照合。Keynoteでは開いていない。"
+    },
+    {
+      "id": "keyx-create-shapes",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxGeometryIsTheRotatedBoundsAndCounterclockwise",
+      "scope": "回転・反転した要素の位置を手計算の値と照合。Keynoteでの表示の証拠ではない。"
+    },
+    {
+      "id": "keyx-create-paths",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxPathsFitTheirBounds",
+      "scope": "図形のパスの範囲と、塗りと線の分かれる図形を照合。"
+    },
+    {
+      "id": "keyx-create-lines",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxLinesAnchorOnlyToShapesBesideThem",
+      "scope": "接続線の接続先と端の位置を照合。"
+    },
+    {
+      "id": "keyx-create-paints",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxPaintsAndEffects",
+      "scope": "塗り・線・影・画像の塗りの値を照合。"
+    },
+    {
+      "id": "keyx-create-text",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxTextKeepsStylesListsAndLinks",
+      "scope": "文字・段落・箇条書き・リンク・文字の領域の値を照合。"
+    },
+    {
+      "id": "keyx-create-tables",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxTablesShareEdgesAndKeepNumbers",
+      "scope": "セル・結合・罫線・数値の値を照合。"
+    },
+    {
+      "id": "keyx-create-media",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxPicturesMasksAndMedia",
+      "scope": "画像の切り抜き・動く画像・音声・動画の値と資源のbytesを照合。再生の証拠ではない。"
+    },
+    {
+      "id": "keyx-create-charts",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxChartsKeepTheirData",
+      "scope": "グラフの種類と値の並びを照合。"
+    },
+    {
+      "id": "keyx-create-chart-look",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxChartsKeepTheirLook",
+      "scope": "系列・軸・ラベルの指定を照合。"
+    },
+    {
+      "id": "keyx-convert",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "convert",
+      "fixture": "libreoffice.pptx",
+      "fixtureSHA256": "02a4d069b2bd0baf34aea3939b700112d00b8f476611d742d19cbededc6723c3",
+      "test": "keyxConversionKeepsTheContents",
+      "scope": "PPTX・ODP・Keynote・旧形式の16資料を変換し、文字・表・グラフの値・ノートが一致。外観の証拠ではない。"
+    },
+    {
+      "id": "pptx-sections-convert",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "convert",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "conversionReportsSectionsAndCustomShows",
+      "scope": "セクションとカスタムスライドショーを損失として返すことを確認。"
     }
   ],
   "capabilities": [
@@ -1364,17 +1924,6 @@
       "notes": "既存要素の位置変更のみを確認。Strict新規生成・スライド追加は提供しない。"
     },
     {
-      "format": "pptx",
-      "profile": "ooxmlTransitional",
-      "feature": "CHT-001",
-      "operation": "edit",
-      "status": "preserveOnly",
-      "evidence": [
-        "E11"
-      ],
-      "notes": "別スライドの既知要素を位置変更してもチャートXMLを保持。チャートそのものの編集ではない。"
-    },
-    {
       "format": "pptm",
       "profile": "ooxmlTransitional",
       "feature": "SEC-005",
@@ -1556,7 +2105,7 @@
       "evidence": [
         "E24"
       ],
-      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。書込と外観は未提供。"
+      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。外観は未提供。"
     },
     {
       "format": "odp",
@@ -1567,7 +2116,7 @@
       "evidence": [
         "E24"
       ],
-      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。書込と外観は未提供。"
+      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。外観は未提供。"
     },
     {
       "format": "odp",
@@ -1578,7 +2127,7 @@
       "evidence": [
         "E24"
       ],
-      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。書込と外観は未提供。"
+      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。外観は未提供。"
     },
     {
       "format": "odp",
@@ -1589,7 +2138,7 @@
       "evidence": [
         "E24"
       ],
-      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。書込と外観は未提供。"
+      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。外観は未提供。"
     },
     {
       "format": "odp",
@@ -1816,17 +2365,6 @@
     },
     {
       "format": "pptx",
-      "profile": "ooxmlTransitional",
-      "feature": "CHT-004",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E31"
-      ],
-      "notes": "チャートの作成と内容の変更は保存を拒否。位置の変更では原本を維持。"
-    },
-    {
-      "format": "pptx",
       "profile": "ooxmlStrict",
       "feature": "TXT-009",
       "operation": "read",
@@ -2005,17 +2543,6 @@
     },
     {
       "format": "pptx",
-      "profile": "ooxmlStrict",
-      "feature": "CHT-004",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E36"
-      ],
-      "notes": "チャートの作成と内容の変更は保存を拒否。位置の変更では原本を維持。"
-    },
-    {
-      "format": "pptx",
       "profile": "ooxmlTransitional",
       "feature": "PNT-004",
       "operation": "read",
@@ -2178,61 +2705,6 @@
     },
     {
       "format": "pptx",
-      "profile": "ooxmlTransitional",
-      "feature": "ANI-001",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E39"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlTransitional",
-      "feature": "ANI-002",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E39"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlTransitional",
-      "feature": "ANI-005",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E39"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlTransitional",
-      "feature": "MED-001",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E39"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlTransitional",
-      "feature": "REV-001",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E39"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
       "profile": "ooxmlStrict",
       "feature": "PNT-004",
       "operation": "read",
@@ -2385,61 +2857,6 @@
         "E42"
       ],
       "notes": "切り抜きの割合を変更。元の画像のbytesは変えない。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlStrict",
-      "feature": "ANI-001",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E42"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlStrict",
-      "feature": "ANI-002",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E42"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlStrict",
-      "feature": "ANI-005",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E42"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlStrict",
-      "feature": "MED-001",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E42"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlStrict",
-      "feature": "REV-001",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E42"
-      ],
-      "notes": "作成・変更は保存を拒否し、未変更部分は保持。"
     },
     {
       "format": "odp",
@@ -2822,24 +3239,6 @@
     {
       "format": "pptx",
       "profile": "ooxmlTransitional",
-      "feature": "OBJ-005",
-      "operation": "create",
-      "status": "unsupported",
-      "evidence": [],
-      "notes": "新規保存は拒否する。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlTransitional",
-      "feature": "OBJ-005",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [],
-      "notes": "数式の作成・変更は拒否。数式に触れない同じ文字領域の編集と、数式runの削除はできる。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlTransitional",
       "feature": "GEO-012",
       "operation": "read",
       "status": "partial",
@@ -2860,24 +3259,6 @@
         "math-3d-preserve-transitional"
       ],
       "notes": "合成fixtureの未変更保存と無関係な位置/表幅の変更で原本構造を保持。実アプリは未検証。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlTransitional",
-      "feature": "GEO-012",
-      "operation": "create",
-      "status": "unsupported",
-      "evidence": [],
-      "notes": "新規保存は拒否する。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlTransitional",
-      "feature": "GEO-012",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [],
-      "notes": "3Dの変更は拒否。無関係な編集では原本を保持。"
     },
     {
       "format": "pptx",
@@ -2949,15 +3330,6 @@
       "status": "unsupported",
       "evidence": [],
       "notes": "新規保存は拒否する。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlStrict",
-      "feature": "GEO-012",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [],
-      "notes": "3Dの変更は拒否。無関係な編集では原本を保持。"
     },
     {
       "format": "odp",
@@ -3700,17 +4072,6 @@
     {
       "format": "pptx",
       "profile": "ooxmlTransitional",
-      "feature": "SHW-001",
-      "operation": "create",
-      "status": "partial",
-      "evidence": [
-        "authoring-create"
-      ],
-      "notes": "文字の外部リンクを新規保存。要素のリンクは未対応。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlTransitional",
       "feature": "GEO-001",
       "operation": "edit",
       "status": "partial",
@@ -4054,6 +4415,1582 @@
         "structure-signature"
       ],
       "notes": "明示した呼出しで署名を取り除く。再署名は提供しない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-create"
+      ],
+      "notes": "縦棒・横棒・折れ線・面・円・ドーナツ・散布図・バブル・レーダー・株価。立体・surface・新しい種類は作れない。描画はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-create"
+      ],
+      "notes": "縦棒・横棒・折れ線・面・円・ドーナツ・散布図・バブル・レーダー・株価。立体・surface・新しい種類は作れない。描画はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-edit",
+        "chart-data-edit",
+        "E11"
+      ],
+      "notes": "書式と種類の変更は元のXMLへの差分だけを書く。立体のチャートは種類を変えない編集だけ。新しい種類に置けない未対応の内容は損失として返す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "CHT-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-edit-strict"
+      ],
+      "notes": "書式と値の変更を差分で保存。合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-create"
+      ],
+      "notes": "疎な値・日付・階層の分類を含む。数を変えない編集は該当セルだけを直す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-data-edit"
+      ],
+      "notes": "疎な値・日付・階層の分類を含む。数を変えない編集は該当セルだけを直す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-create"
+      ],
+      "notes": "最小の埋込ブックを作る。式・解決できない参照があるときは作り直し、消える内容は損失として返す。外部ブックの内容は取得しない。PowerPointの「データの編集」は未確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-data-edit"
+      ],
+      "notes": "最小の埋込ブックを作る。式・解決できない参照があるときは作り直し、消える内容は損失として返す。外部ブックの内容は取得しない。PowerPointの「データの編集」は未確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "CHT-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-edit-strict"
+      ],
+      "notes": "値の変更を保存。合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-format-create"
+      ],
+      "notes": "範囲・目盛・対数・反転・題名・罫線・副軸。文字の分類軸に範囲は指定できない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-006",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-edit"
+      ],
+      "notes": "範囲・目盛・対数・反転・題名・罫線・副軸。文字の分類軸に範囲は指定できない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-format-create"
+      ],
+      "notes": "位置は種類ごとに使えるものだけを通す。一つの点だけのラベル文字は作れず、元のまま残す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-007",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-edit"
+      ],
+      "notes": "位置は種類ごとに使えるものだけを通す。一つの点だけのラベル文字は作れず、元のまま残す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-008",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-format-create"
+      ],
+      "notes": "近似曲線6種と両側同じ大きさの誤差範囲、点の印。個別の値の誤差範囲は元のまま残す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-008",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-edit"
+      ],
+      "notes": "近似曲線6種と両側同じ大きさの誤差範囲、点の印。個別の値の誤差範囲は元のまま残す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-format-create"
+      ],
+      "notes": "塗り・線・文字書式。手動の配置とスタイルのパーツは作れず、元のまま残す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-009",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-edit"
+      ],
+      "notes": "塗り・線・文字書式。手動の配置とスタイルのパーツは作れず、元のまま残す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "STY-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "layout-create"
+      ],
+      "notes": "マスター1つと標準の6レイアウト。レイアウトは追加できる。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "STY-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "layout-edit"
+      ],
+      "notes": "名前・背景・要素・段落レベルの書式と、レイアウトの追加・削除・並べ替え。マスターそのものの増減と並べ替えは拒否。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "STY-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "layout-edit-strict"
+      ],
+      "notes": "名前・背景・要素・段落レベルの書式。合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "STY-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "layout-create"
+      ],
+      "notes": "レイアウトの枠に対応するプレースホルダーを作る。対応する枠がなければ拒否。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "STY-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "layout-create"
+      ],
+      "notes": "スライドの枠の位置と書式を書かず、レイアウトとマスターから継承させる。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "STY-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "theme-edit"
+      ],
+      "notes": "テーマの色・フォント・名前。効果・線・塗りの組は元のまま。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "STY-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "theme-edit"
+      ],
+      "notes": "テーマの色・フォント・名前。効果・線・塗りの組は元のまま。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "STY-011",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "theme-edit"
+      ],
+      "notes": "テーマの色・フォント・名前。効果・線・塗りの組は元のまま。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "DOC-011",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "template-use"
+      ],
+      "notes": "既存の資料の全スライドを入れ替えて使う。POTXの保存は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "DOC-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "sections-edit"
+      ],
+      "notes": "スライドの増減に合わせて一覧を直す。セクションの名前や区切りは変えられない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "DOC-008",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "layout-create"
+      ],
+      "notes": "フッターとスライド番号の枠に文字を入れる。日付は自動で更新しない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "transition-create"
+      ],
+      "notes": "カット・フェード・ディゾルブ・プッシュ・ワイプ・カバー・アンカバー・モーフ。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "transition-edit"
+      ],
+      "notes": "作れる効果への変更と削除。ほかの効果は長さと進み方だけ。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "ANI-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "motion-edit-strict"
+      ],
+      "notes": "作れる効果への変更。合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "transition-create"
+      ],
+      "notes": "長さ・クリックで進むか・自動で進む時間・WAVの音。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-002",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "transition-edit"
+      ],
+      "notes": "長さ・クリックで進むか・自動で進む時間・WAVの音。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "ANI-002",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "motion-edit-strict"
+      ],
+      "notes": "長さと音。合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "transition-create"
+      ],
+      "notes": "モーフの切り替えと単位の指定。対応する要素の判定はアプリに任せる。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "motion-create"
+      ],
+      "notes": "開始・終了の6種と強調の6種。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "motion-edit"
+      ],
+      "notes": "同じ形に作り直せる効果だけを変更し、ほかは移動と削除。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "motion-order"
+      ],
+      "notes": "クリック・同時・後・要素のクリック。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "motion-edit"
+      ],
+      "notes": "PowerPointと同じ骨組みの時間構造だけ。違う形は保存を拒否。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "ANI-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "motion-edit-strict"
+      ],
+      "notes": "効果の追加。合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "motion-create"
+      ],
+      "notes": "直線と曲線の経路、回転、拡大縮小。円弧とkeyframeの直接指定は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "motion-order"
+      ],
+      "notes": "回数・次のクリックまで・スライドの終わりまでの繰り返しと逆再生。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-008",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "motion-order"
+      ],
+      "notes": "段落・単語・文字ごとと、段落の範囲。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "motion-order"
+      ],
+      "notes": "チャートの系列ごと・分類ごと。図解とグループの中身は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "ANI-010",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "motion-order"
+      ],
+      "notes": "要素のクリック。しおりをきっかけにする指定は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "media-create"
+      ],
+      "notes": "埋込の音声・動画。外部参照は作れない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "media-edit"
+      ],
+      "notes": "差し替えと再生設定。外部参照の変更は拒否。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "MED-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "motion-edit-strict"
+      ],
+      "notes": "動画の追加。合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "media-create"
+      ],
+      "notes": "表紙の画像。省くと無地の画像を付けて警告する。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "media-create"
+      ],
+      "notes": "トリミング・音量・消音・繰り返し・フェード。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-003",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "media-edit"
+      ],
+      "notes": "トリミング・音量・消音・繰り返し・フェード。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "media-create"
+      ],
+      "notes": "クリック・自動・直前の動作の後。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "media-edit"
+      ],
+      "notes": "クリック・自動・直前の動作の後。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "media-create"
+      ],
+      "notes": "名前と時刻の一覧。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "media-edit"
+      ],
+      "notes": "名前と時刻の一覧。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "media-create"
+      ],
+      "notes": "音声を続けるスライドの数。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MED-006",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "media-edit"
+      ],
+      "notes": "音声を続けるスライドの数。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "REV-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "comment-create"
+      ],
+      "notes": "新しい形式と従来形式。メンション・リアクション・割り当ては作れない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "REV-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "comment-edit"
+      ],
+      "notes": "本文・作者・日時・位置・固定先・返信・解決の変更と削除。未知の要素は残す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "REV-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "comment-strict"
+      ],
+      "notes": "従来形式だけ。新しい形式は拒否。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "OBJ-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "math-create"
+      ],
+      "notes": "MathExpressionの全構造と、LaTeXの限定した命令。計算・組版なし。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "OBJ-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "math-edit"
+      ],
+      "notes": "数式の置き換え・削除と、色・大きさ。読めない構造は元の場所で保持。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-021",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "math-create"
+      ],
+      "notes": "文中の数式。文中の図形は作れない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "GEO-012",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "solid-create"
+      ],
+      "notes": "厚み・面取り・輪郭・素材・カメラ・照明。文字の立体は作れない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "GEO-012",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "solid-edit"
+      ],
+      "notes": "型にある値だけを変え、ほかの属性は残す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "GEO-012",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "solid-edit-strict"
+      ],
+      "notes": "型にある値だけを変え、ほかの属性は残す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "OBJ-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "shape-diagram-create"
+      ],
+      "notes": "SmartArtは作らず、ふつうの図形のグループで作る。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "OBJ-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "diagram-edit"
+      ],
+      "notes": "項目の文字だけ。増減・並べ替え・書式は拒否。合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "OBJ-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "model3d-create"
+      ],
+      "notes": "一つのファイルにまとまったGLB。動きの設定と描画なし。PowerPoint for Macで表示を確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "OBJ-007",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "model3d-edit"
+      ],
+      "notes": "枠・向き・画像・名前・代替文。資源の入れ替えは拒否。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "SHW-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "authoring-create",
+        "solid-create"
+      ],
+      "notes": "文字と要素の外部リンク・スライドへのリンク。ほかの動作設定は作れない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "OBJ-007",
+      "operation": "read",
+      "status": "partial",
+      "evidence": [
+        "model3d-read"
+      ],
+      "notes": "資源・代わりの画像・向き。カメラと光は原本のXML。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "GEO-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "GEO-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "GEO-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "GEO-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "GEO-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "PNT-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "PNT-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "PNT-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-text"
+      ],
+      "notes": "文字と段落の書式。文字の計測なし。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-text"
+      ],
+      "notes": "文字と段落の書式。文字の計測なし。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-008",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-text"
+      ],
+      "notes": "文字と段落の書式。文字の計測なし。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-010",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-text"
+      ],
+      "notes": "文字と段落の書式。文字の計測なし。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-015",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-text"
+      ],
+      "notes": "文字と段落の書式。文字の計測なし。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-017",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-text"
+      ],
+      "notes": "文字と段落の書式。文字の計測なし。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TBL-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-objects"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "IMG-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-objects"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "IMG-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-objects"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "MED-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-objects"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "REV-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-objects"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "ANI-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-objects"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "DOC-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-objects"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "CHT-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-charts"
+      ],
+      "notes": "埋込のチャート。新しい種類と外部データは作れない。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "CHT-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-charts"
+      ],
+      "notes": "埋込のチャート。新しい種類と外部データは作れない。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "CHT-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-charts"
+      ],
+      "notes": "埋込のチャート。新しい種類と外部データは作れない。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf14",
+      "feature": "GEO-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "odp-edit-element"
+      ],
+      "notes": "位置・大きさ・回転・反転。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf14",
+      "feature": "TXT-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "odp-edit-text"
+      ],
+      "notes": "変えた段落とrunだけを書き換える。解釈しない行内要素を含む段落の文字は拒否。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf14",
+      "feature": "TBL-002",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "odp-edit-table"
+      ],
+      "notes": "セル・行・列。表のスタイルの変更は拒否。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf14",
+      "feature": "CHT-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "odp-edit-chart"
+      ],
+      "notes": "値・系列・題名・軸・書式。共有しているチャートは拒否。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf14",
+      "feature": "DOC-003",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "odp-edit-slides"
+      ],
+      "notes": "追加・削除・並べ替え・改名。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "CNV-009",
+      "operation": "convert",
+      "status": "partial",
+      "evidence": [
+        "odp-convert"
+      ],
+      "notes": "PPTX・Keynote・旧形式からの変換。表せない内容を一覧で返す。外観の一致は保証しない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CNV-009",
+      "operation": "convert",
+      "status": "partial",
+      "evidence": [
+        "pptx-convert"
+      ],
+      "notes": "ODP・Keynote・旧形式からの変換。表せない内容を一覧で返す。外観の一致は保証しない。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf14",
+      "feature": "PKG-006",
+      "operation": "preserve",
+      "status": "partial",
+      "evidence": [
+        "odp-preserve"
+      ],
+      "notes": "未変更の保存は元のbytesを返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "DOC-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-slides"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "DOC-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-slides"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "DOC-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-slides"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "STY-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-slides"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "STY-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-slides"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "GEO-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-shapes"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "GEO-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-shapes"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "GEO-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-paths"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "GEO-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-paths"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "GEO-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-lines"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "PNT-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-paints"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "PNT-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-paints"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "PNT-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-paints"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "PNT-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-paints"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "PNT-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-paints"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-008",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-010",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-014",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-017",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "SHW-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TBL-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-tables"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TBL-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-tables"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TBL-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-tables"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "IMG-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-media"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "IMG-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-media"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "IMG-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-media"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "MED-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-media"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "CHT-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-charts"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "CHT-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-charts"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "CHT-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-charts"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "CHT-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-chart-look"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "CHT-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-chart-look"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "PKG-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-slides"
+      ],
+      "notes": "ZIPのパッケージに`main.json`・`manifest.json`・`presets.json`・`Data`を書く。Keynote 16では未確認。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "CNV-009",
+      "operation": "convert",
+      "status": "partial",
+      "evidence": [
+        "keyx-convert"
+      ],
+      "notes": "PPTX・ODP・Keynote・旧形式からの変換。表せない内容を一覧で返す。外観の一致は保証しない。Keynote 16では未確認。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "DOC-005",
+      "operation": "convert",
+      "status": "unsupported",
+      "evidence": [
+        "pptx-sections-convert"
+      ],
+      "notes": "変換先に残らない。損失として返す。"
     }
   ]
 }

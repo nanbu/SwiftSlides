@@ -6,7 +6,7 @@ import Foundation
 @_exported import SlideLegacy
 
 extension CodecSet {
-    public static let all = CodecSet([.pptx, .pptm, .odp, .keynote, .ppt, .keynoteLegacy, .sxi])
+    public static let all = CodecSet([.pptx, .pptm, .odp, .keynote, .ppt, .keynoteLegacy, .sxi, .keyx])
 }
 extension Presentation {
     public func write(as format: PresentationFormat? = nil, options: WriteOptions = .init()) throws -> WriteResult {
@@ -54,6 +54,9 @@ extension Presentation {
     public static func inspect(_ data: Data, format: PresentationFormat? = nil, options: InspectOptions = .init()) async throws -> PresentationSummary { try await CodecSet.all.inspect(data, format: format, options: options) }
     public static func inspect(contentsOf url: URL, format: PresentationFormat? = nil, options: InspectOptions = .init()) async throws -> PresentationSummary { try await CodecSet.all.inspect(contentsOf: url, format: format, options: options) }
     public static func readAll(contentsOf urls: [URL], format: PresentationFormat? = nil, options: ReadOptions = .init(), maxConcurrentReads: Int = 4) async throws -> [ReadResult] { try await CodecSet.all.readAll(contentsOf: urls, format: format, options: options, maxConcurrentReads: maxConcurrentReads) }
+    /// 読み取って別の形式で保存する。読み取りと保存の両方の警告を返す。
+    public static func convert(_ source: URL, to output: URL, as format: PresentationFormat, readOptions: ReadOptions = .init(), writeOptions: WriteOptions = .init()) throws -> WriteResult { try CodecSet.all.convert(source, to: output, as: format, readOptions: readOptions, writeOptions: writeOptions) }
+    public static func convert(_ source: URL, to output: URL, as format: PresentationFormat, readOptions: ReadOptions = .init(), writeOptions: WriteOptions = .init()) async throws -> WriteResult { try await CodecSet.all.convert(source, to: output, as: format, readOptions: readOptions, writeOptions: writeOptions) }
     public func write(to url: URL, as format: PresentationFormat? = nil, options: WriteOptions = .init()) async throws -> WriteResult { try await CodecSet.all.write(self, to: url, as: format, options: options) }
 }
 

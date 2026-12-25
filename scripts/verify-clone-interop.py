@@ -148,7 +148,7 @@ def main():
         (temp / 'Sources/CloneOracle').mkdir(parents=True)
         (temp / 'Sources/CloneOracle/main.swift').write_text(SWIFT)
         (temp / 'Package.swift').write_text('// swift-tools-version: 6.4\nimport PackageDescription\n'
-            'let package = Package(name: "CloneOracle", platforms: [.macOS(.v14), .iOS(.v17)], dependencies: [.package(path: ' + json.dumps(str(root)) + ')], '
+            'let package = Package(name: "CloneOracle", platforms: [.macOS(.v14), .iOS(.v17)], dependencies: [.package(name: "SwiftSlides", path: ' + json.dumps(str(root)) + ')], '
             'targets: [.executableTarget(name: "CloneOracle", dependencies: [.product(name: "SwiftSlides", package: "SwiftSlides")])], '
             'swiftLanguageModes: [.v6])\n')
         subprocess.run(['swift', 'run', '--package-path', str(temp), '--scratch-path', str(root / '.build/clone-interop'),

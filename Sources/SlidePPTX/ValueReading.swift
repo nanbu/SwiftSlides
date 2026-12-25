@@ -25,8 +25,19 @@ extension PPTXReader {
         else if let b = pr?.child("buChar")?.attr("char") { ps.bullet = .character(b) }
         else if let b = pr?.child("buAutoNum"), let type = b.attr("type") { ps.bullet = .numbered(type, start: b.attr("startAt").flatMap(Int.init) ?? 1) }
         for c in pr?.children ?? [] where !["defRPr", "lnSpc", "spcBef", "spcAft", "buNone", "buChar", "buAutoNum", "tabLst"].contains(c.name) { warn(part, c, .uninterpretedFormatting) }
-        if let pr { for key in pr.attributes.keys where !["algn", "lvl", "marL", "indent"].contains(key) { warnings.add(.uninterpretedFormatting, part: part, element: key, message: "段落属性を原本に保持します") } }
+        if let pr { for (key, value) in pr.attributes where !["algn", "lvl", "marL", "indent"].contains(key) && !Self.isDefault(key, value) { warnings.add(.uninterpretedFormatting, part: part, element: key, message: "段落属性を原本に保持します") } }
         return ps
+    }
+    /// 省略したときと同じ値。書いてあっても見た目は変わらない。
+    static func isDefault(_ key: String, _ value: String) -> Bool {
+        switch key {
+        case "rtl", "latinLnBrk", "rtlCol", "spcFirstLastPara", "anchorCtr", "forceAA", "upright", "fromWordArt", "rot": ["0", "false"].contains(value)
+        case "eaLnBrk", "hangingPunct": ["1", "true"].contains(value)
+        case "defTabSz": value == "914400"
+        case "fontAlgn": value == "auto"
+        case "vertOverflow", "horzOverflow": value == "overflow"
+        default: false
+        }
     }
     func styleLevel(_ node: MarkupNode, part: String) -> TextStyleLevel {
         .init(paragraph: paragraphStyle(node, part: part), text: textStyle(node.child("defRPr"), part: part))

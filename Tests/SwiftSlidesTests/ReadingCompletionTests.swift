@@ -149,7 +149,10 @@ private func completionWire(_ field: UInt32, _ bytes: Data) -> Data { completion
     #expect(p.size == .init(width:100,height:80) && p.native.slides[0].sizeOverride == nil)
     #expect(p.native.slides[1].sizeOverride == .init(width:200,height:150) && p.native.slides[0].plainText == "Fictional")
     #expect(try JSONDecoder().decode(NativeDetails.Slide.self,from:JSONEncoder().encode(p.native.slides[1])) == p.native.slides[1])
-    #expect(throws:SlideError.self) { try p.write().data }
+    // 変更がなければ原本を返す。変更したFlat ODPは保存できない。
+    #expect(try p.write().data == data)
+    var changed = p; changed.slides[0].name = "Changed"
+    #expect(throws:SlideError.unsafeEdit("Flat ODPは編集保存できません")) { try changed.write() }
 }
 
 @Test func textAppearanceExplicitClearOverridesInheritedValues() throws {
@@ -236,8 +239,9 @@ private func completionWire(_ field: UInt32, _ bytes: Data) -> Data { completion
 @Test func odfTransformOrderAnglesAndTextPath() throws {
     let t = try ODPTransformReader.read("scale(2 3) rotate(90) translate(10pt 20pt)",angleUnit:.degrees)
     let point = t.matrix.applying(to:.init(x:1,y:2))
-    #expect(abs(point.x-4) < 1e-10 && abs(point.y-22) < 1e-10)
-    #expect(try ODPTransformReader.read("rotate(100grad)").matrix.b == 1)
+    // 正の角度は画面上で反時計回り。LibreOfficeの描画で確かめた向き。
+    #expect(abs(point.x-16) < 1e-10 && abs(point.y-18) < 1e-10)
+    #expect(try ODPTransformReader.read("rotate(100grad)").matrix.b == -1)
     #expect(throws:SlideError.self) { try ODPTransformReader.read("rotate(NaN)") }
     let data = try changedFixture("semantic-reading.odp") { parts in
         let path = "content.xml", root = try MarkupNode.parse(#require(parts[path]),part:path,limits:.init())

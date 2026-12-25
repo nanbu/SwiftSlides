@@ -43,73 +43,16 @@ extension PPTXReader {
         let lp:Element?
         if let ph=direct.placeholder { lp=unique(all(layout?.elements ?? []).filter { $0.placeholder != nil && ($0.placeholder?.index ?? 0) == (ph.index ?? 0) },stage:"layout") }
         else { lp=nil }
-        func normalized(_ kind:String?) -> String { kind == "ctrTitle" ? "title" : kind ?? "obj" }
+        /// マスターの枠は題名・本文・日付・フッター・番号だけ。内容・字幕・画像などの枠は本文を継承する。
+        func normalized(_ kind:String?) -> String { switch kind { case "title","ctrTitle": "title";case "dt","ftr","sldNum","hdr": kind!;default: "body" } }
         let mp:Element?
         if let ph=lp?.placeholder ?? direct.placeholder { mp=unique(all(master?.elements ?? []).filter { normalized($0.placeholder?.kind) == normalized(ph.kind) && $0.placeholder != nil },stage:"master") }
         else { mp=nil }
         if direct.placeholder != nil && lp == nil { issue("layoutのplaceholderが未解決です") }
-        var theme:ThemePart?,themeElements:MarkupNode?
-        if let path=master?.themePath {
-            let root=try reader.tree(path);themeElements=root.child("themeElements")
-            theme=try reader.themes().first { $0.path == path }
-        }
-        for path in [layout?.themeOverridePath,slide.themeOverridePath].compactMap({ $0 }) {
-            let root=try reader.tree(path)
-            if let override=try reader.themes().first(where:{ $0.path == path }), var merged=theme {
-                merged.colors.merge(override.colors) { _,v in v }
-                if root.child("fontScheme") != nil { merged.titleFont=override.titleFont;merged.bodyFont=override.bodyFont }
-                if root.child("fmtScheme") != nil { merged.effectStyles=override.effectStyles }
-                theme=merged
-            }
-            if let base=themeElements {
-                for child in root.children { if let i=base.content.firstIndex(where:{ if case .node(let n) = $0 { n.name == child.name && n.isA } else { false } }) { base.content[i] = .node(child) } else { base.content.append(.node(child)) } }
-            }
-        }
-        func recolor(_ color:Color,_ placeholder:Color?) -> Color {
-            guard let placeholder else { return color }
-            let value:ColorValue
-            switch color { case .theme("phClr"): return placeholder;case .value(let v): value=v;default:return color }
-            guard case .scheme("phClr") = value.base else { return color }
-            switch placeholder {
-            case .rgb(let rgb): return .value(.init(base:.sRGB(rgb),transforms:value.transforms))
-            case .theme(let name): return .value(.init(base:.scheme(name.rawValue),transforms:value.transforms))
-            case .value(var v): v.transforms += value.transforms;return .value(v)
-            }
-        }
-        func recolor(_ fill:Fill,_ placeholder:Color?) -> Fill {
-            switch fill {
-            case .solid(let c): return .solid(recolor(c,placeholder))
-            case .gradient(var g): for i in g.stops.indices { g.stops[i].color=recolor(g.stops[i].color,placeholder) };return .gradient(g)
-            case .pattern(var p): p.foreground=p.foreground.map { recolor($0,placeholder) };p.background=p.background.map { recolor($0,placeholder) };return .pattern(p)
-            default:return fill
-            }
-        }
-        func recolor(_ effect: DrawingEffect, _ placeholder: Color?) -> DrawingEffect {
-            .init(kind: effect.kind, values: effect.values, attributes: effect.attributes, colors: effect.colors.map { recolor($0, placeholder) }, fill: effect.fill.map { recolor($0, placeholder) }, children: effect.children.map { recolor($0, placeholder) }, source: effect.source)
-        }
-        func matrix(_ kind:String,_ index:Int?) -> MarkupNode? {
-            guard let index else { issue("theme styleのindexがありません");return nil }
-            if index == 0 { return nil }
-            let list=themeElements?.child("fmtScheme")?.child(index >= 1001 && kind == "fillStyleLst" ? "bgFillStyleLst" : kind)
-            let offset=index >= 1001 && kind == "fillStyleLst" ? index-1001 : index-1
-            guard let list,list.children.indices.contains(offset) else { issue("theme styleのindexが範囲外です: \(index)");return nil }
-            return list.children[offset]
-        }
-        func style(_ e:Element) throws -> MarkupNode? {
-            func node(_ source:SourceXMLNode) throws -> MarkupNode {
-                try Task.checkCancellation()
-                let result=MarkupNode(name:source.name,namespace:source.namespace,qualifiedName:source.qualifiedName,attributes:source.attributes,attributeNames:source.attributeNames,namespaces:source.namespaceBindings)
-                result.content=try source.content.map { switch $0 { case .text(let s): .text(s);case .element(let n): .node(try node(n)) } };return result
-            }
-            guard let source=e.sourceProperties?.children.first(where:{ $0.name == "style" && [NS.p,NS.strictP].contains($0.namespace) }) else { return nil }
-            return try node(source)
-        }
-        func styleFill(_ ref:StyleReference) throws -> Fill? {
-            if ref.index == 0 { return Fill.none }
-            guard let node=matrix("fillStyleLst",ref.index) else { return nil }
-            let parent=MarkupNode(name:"spPr",namespace:NS.a,qualifiedName:"a:spPr");parent.content=[.node(node)]
-            return try reader.fill(parent,part:theme?.path ?? "").map { recolor($0,ref.color) }
-        }
+        let format=try themeFormat(master:master,overrides:[layout?.themeOverridePath,slide.themeOverridePath]),theme=format.theme
+        func matrix(_ kind:String,_ index:Int?) -> MarkupNode? { do { return try format.matrix(kind,index) } catch { issue("\(error)");return nil } }
+        func styleFill(_ ref:StyleReference) throws -> Fill? { do { return try format.fill(ref) } catch let error as ThemeFormat.Unresolved { issue("\(error)");return nil } }
+        func style(_ e:Element) throws -> MarkupNode? { try ThemeFormat.style(e) }
         var result=direct
         var inheritedScene: Scene3D?, inheritedShape: Shape3D?
         let layers:[(Element?,StyleOrigin)]=[(mp,.init(kind:.master,part:master?.path ?? "",elementID:mp?.id)),(lp,.init(kind:.layout,part:layout?.path ?? "",elementID:lp?.id)),(direct,.init(kind:.direct,part:slidePart,elementID:direct.id))]
@@ -137,7 +80,7 @@ extension PPTXReader {
                 stroke=nil;origins["stroke"]=nil
                 if reference.index == 0 { stroke=Stroke.none;origins["stroke"] = .init(kind:.theme,part:theme?.path ?? "") }
                 else if let node=matrix("lnStyleLst",reference.index) {
-                    if var value=try reader.stroke(node,part:theme?.path ?? "") { if case .solid(let color)=value.fill { value.fill = .solid(recolor(color,reference.color)) };stroke=value }
+                    if var value=try reader.stroke(node,part:theme?.path ?? "") { if case .solid(let color)=value.fill { value.fill = .solid(PPTXReader.ThemeFormat.recolor(color,reference.color)) };stroke=value }
                     origins["stroke"] = .init(kind:.theme,part:theme?.path ?? "")
                 }
             }
@@ -151,7 +94,7 @@ extension PPTXReader {
                     if reference.index == 0 { resolvedEffects = .init(direct:[],reference:reference);origins["effects"] = .init(kind:.theme,part:theme?.path ?? "") }
                     else if let node=effectStyleNode,var value=reader.effects(node,style:nil,part:theme?.path ?? "") {
                         if var direct=value.direct {
-                            for i in direct.indices { if case .outerShadow(var shadow)=direct[i] { shadow.color=shadow.color.map { recolor($0,reference.color) };direct[i] = .outerShadow(shadow) } else if case .drawing(let effect) = direct[i] { direct[i] = .drawing(recolor(effect, reference.color)) } };value.direct=direct
+                            for i in direct.indices { if case .outerShadow(var shadow)=direct[i] { shadow.color=shadow.color.map { PPTXReader.ThemeFormat.recolor($0,reference.color) };direct[i] = .outerShadow(shadow) } else if case .drawing(let effect) = direct[i] { direct[i] = .drawing(PPTXReader.ThemeFormat.recolor(effect, reference.color)) } };value.direct=direct
                         }
                         value.reference=reference;resolvedEffects=value;origins["effects"] = .init(kind:.theme,part:theme?.path ?? "")
                     }
@@ -165,7 +108,7 @@ extension PPTXReader {
         result.scene3D=inheritedScene; result.shape3D=inheritedShape
         if let body=direct.text {
             var resolved=body
-            let kind=direct.placeholder?.kind ?? "",styleKey=["title","ctrTitle"].contains(kind) ? "titleStyle" : kind == "body" ? "bodyStyle" : "otherStyle"
+            let styleKey=direct.placeholder == nil ? "otherStyle" : ["title":"titleStyle","body":"bodyStyle"][normalized((lp?.placeholder ?? direct.placeholder)?.kind)] ?? "otherStyle"
             func placeholderStyles(_ body:TextBody?) -> TextListStyle? {
                 guard let body else { return nil };var levels:[Int:TextStyleLevel]=[:]
                 for paragraph in body.paragraphs where levels[paragraph.style.level ?? 0] == nil { levels[paragraph.style.level ?? 0] = .init(paragraph:paragraph.style,text:paragraph.defaultTextStyle) }

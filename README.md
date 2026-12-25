@@ -3,12 +3,12 @@
 提案書・分析資料をSwiftで作成し、PowerPointファイルを読み書きするMITライブラリ。
 テキスト、図形、線、フォント、レイアウトを同じ価値モデルで扱います。
 
-**0.3.0** — 開発中。 API互換性は未保証。PowerPointの全仕様への完全対応を意味しません。
+**0.9.0** — 開発中。 API互換性は未保証。PowerPointの全仕様への完全対応を意味しません。
 Swift 6.4+（Swift 6言語モード）、macOS 14+、iOS 17+。Foundation/FoundationXMLとシステムzlib、外部Swift依存なし。
 
 [APIリファレンス](https://nanbu.github.io/SwiftSlides/) · [復号APIのガイド](Sources/SlideDecrypt/SlideDecrypt.docc/SlideDecrypt.md) · [作例](docs/cookbook.md) · [仕様](docs/implementation-spec.md) · [形式設計](docs/format-design.md) · [検証](docs/verification.md)
 
-設計資料: [形式調査](docs/format-research.md) · [機能台帳](docs/feature-catalog.md) · [API将来設計](docs/api-design.md) · [作成・編集APIの設計（段階2まで実装）](docs/authoring-api.md) · [0.1.0からの移行](docs/api-migration.md) · [実装計画](docs/implementation-roadmap.md) · [APIの共通規約とSwiftSheets比較](docs/api-consistency.md)。原本の参照inventory、保存計画、スライドの明示的な複製・取り込みを提供します。選択readerとODP・Keynoteの読取専用codec、独立製品SlideDecryptの復号入口を提供します。機能別の現行能力とfixtureの証拠は[詳細能力台帳](docs/capabilities.json)に記録しています。Keynoteの実アプリ確認は検証時点の最新版だけを対象にします。
+設計資料: [形式調査](docs/format-research.md) · [機能台帳](docs/feature-catalog.md) · [API将来設計](docs/api-design.md) · [作成・編集APIの設計（段階8まで実装）](docs/authoring-api.md) · [0.1.0からの移行](docs/api-migration.md) · [実装計画](docs/implementation-roadmap.md) · [APIの共通規約とSwiftSheets比較](docs/api-consistency.md)。原本の参照inventory、保存計画、スライドの明示的な複製・取り込みを提供します。選択readerとODP・Keynoteの読取専用codec、独立製品SlideDecryptの復号入口を提供します。機能別の現行能力とfixtureの証拠は[詳細能力台帳](docs/capabilities.json)に記録しています。Keynoteの実アプリ確認は検証時点の最新版だけを対象にします。
 
 ```swift
 import Foundation
@@ -37,12 +37,12 @@ print(result.warnings)
 タグ公開前はmainを参照し、再現性のためPackage.resolvedのrevisionを固定します。
 
 ```swift
-.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "0.3.0")
+.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "0.9.0")
 // target dependency:
 .product(name: "SwiftSlides", package: "SwiftSlides")
 ```
 
-必要な形式だけリンクするなら、`SlideCore`と`SlidePPTX`で`CodecSet([.pptx, .pptm])`、`SlideCore`と`SlideODP`で`CodecSet([.odp])`を使えます。ODPとKeynoteは保存を拒否する読取専用codecです。Keynoteだけなら`SlideCore`と`SlideKeynote`で`CodecSet([.keynote])`を使います。暗号文書は`SlideDecrypt`を追加して`Presentation(data: bytes, password: password)`で開きます。通常の`SwiftSlides`は復号製品をリンクしません。
+必要な形式だけリンクするなら、`SlideCore`と`SlidePPTX`で`CodecSet([.pptx, .pptm])`、`SlideCore`と`SlideODP`で`CodecSet([.odp])`を使えます。Keynoteの`.key`は読み取り専用です。PPTXかODPへ変換するか、`write(as: .keyx)`でKeynoteの交換用の形式（`.keyx`）に書き出せます。`.keyx`を開くには、Mac版ではKeynote 16以降が必要です。実際のKeynoteで開く確認は、まだしていません。Keynoteだけなら`SlideCore`と`SlideKeynote`で`CodecSet([.keynote])`を使います。暗号文書は`SlideDecrypt`を追加して`Presentation(data: bytes, password: password)`で開きます。通常の`SwiftSlides`は復号製品をリンクしません。
 モデルはSendableで、値型と不変の共有storageを使います。同期APIとasync/awaitの入口を提供し、非同期の実処理は`@concurrent`で呼出元Actorから移します。
 
 ## 読み取りと保存
@@ -104,14 +104,18 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | 画像・代替文 | 必要時にbytesを展開 | 対応（切り抜き・形・補正・SVGと代替画像） | Image / Element.alternativeText / data(for:) |
 | 表 | 結合情報も読取 | 生成・編集・結合・行列の増減 | Table / TableCell / insertRows等、並べ替えなし |
 | ノート・メタデータ | 対応 | 対応 | notes / Metadata |
-| テーマ・script別フォント | マスターごとに読取 | 新規Themeのみ | SlideMaster.theme / Theme / Font |
-| master/layoutの型付き読取 | 直接要素・表・参照鎖・文字既定 | 原本を保持・変更を拒否 | Presentation.masters / Slide.layoutID、継承の自動適用なし |
-| Chart/SmartArt/OLE | chart・保存済みdiagram、OLEはopaque | 原本を保持・内容の変更を拒否 | Element.chart / diagram、描画・再計算なし |
-| アニメーション・遷移・拡張XML | 効果・時刻・timing木・拡張XML | 原本を保持・変更を拒否 | Slide.transition / animations、元の時間構造はNativeDetails、再生なし |
+| テーマ・script別フォント | マスターごとに読取 | 色・フォント・名前の変更を差分で保存 | SlideMaster.theme / Theme / Font、効果・線・塗りの組は元のまま |
+| マスター・レイアウト・プレースホルダー | 直接要素・表・参照鎖・文字既定 | 標準の6レイアウト、レイアウトの追加・変更・削除・切り替え、枠への文字・画像・表・チャート | addSlide / setText / setContent / editLayout / changeLayout、マスターそのものの増減なし |
+| SmartArt/OLE | 保存済みdiagram、OLEはopaque | SmartArtは項目の文字だけを変更、OLEは原本を保持 | Element.editDiagram、項目の増減・並べ替え・書式の変更は拒否、描画・自動配置なし |
+| 図形で作る図解 | ふつうの図形のグループとして読む | 手順・循環・階層・一覧を作成 | Slide.addShapeDiagram、文字の計測なし |
+| チャート | 系列・分類・軸・書式・埋込ブックの値 | 作成・変更（10種と組合せ）、キャッシュと埋込ブックを一緒に更新 | Slide.addChart / Element.editChart、立体は種類を変えない編集だけ、描画・再計算なし |
+| 画面切り替え・アニメーション | 効果・時刻・timing木・拡張XML | 作成・変更・並べ替え、解釈しない効果は保持・移動・削除 | Slide.transition / animations / addAnimation、元の時間構造はNativeDetails、再生なし |
 | PPTM・マクロ | 保持/警告 | 追加・別文書からの移動・除去、PPTX⇔PPTM | Presentation.macroProject、実行・解析・VBAの生成なし |
-| Strict/ZIP64/変則パーツ名 | 対応 | Strict編集・ZIP32保存 | Strict新規slide生成は拒否、原本複製可 |
+| Strict/ZIP64/変則パーツ名 | 対応 | Strict編集・ZIP32保存 | Strictの文書へスライドも追加できる。新しい文書はTransitionalだけ |
 | 署名付きパッケージ | 未検証として警告 | 未変更保存、署名を取り除けば編集可 | signatureStatus / removeSignatures、検証・再署名なし |
-| ODP読取専用 | ODF 1.2/1.3/1.4・Flat ODPの基本値・原本保持 | 新規・編集・変換を拒否 | SlideODP、未知要素は診断、実アプリ確認範囲は検証記録参照 |
+| ODPの作成・編集 | ODF 1.2/1.3/1.4・Flat ODPの基本値・原本保持 | 新規作成と、変えた部分だけの編集。未変更は原本のまま | SlideODP、write(as: .odp)、ODF 1.3で書く、レイアウトとテーマの編集・Flat ODPの保存なし |
+| 形式間の変換 | PPTX・ODP・Keynote・旧形式 | PPTX・PPTM・ODP・`.keyx`へ保存、失う内容を一覧で返す | Presentation.convert / write(as:)、外観の一致は保証しない、`.key`と旧形式への保存なし |
+| Keynote交換形式（`.keyx`） | 非対応 | 書き出しだけ。文字・図形・画像・表・チャート・音声と動画・ノート | SlideKeynote、write(as: .keyx)、Keynote Interchange Format 1.0、切り替えと動きとコメントは残らない、Keynote 16で未確認 |
 | async/await・協調キャンセル | 対応 | atomic確定直前まで確認 | @concurrent / CancellationError |
 | 上限付き一括読取 | 入力順・TaskGroup | 対象外 | 同時文書数の上限、全体RSS予算ではない |
 | 機能別能力・保持概要 | profile・操作別、fixture証拠付き | SavePlanで別途判定 | FeatureCapability / PreservationSummary |
@@ -127,7 +131,7 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | IDを指定する編集 | group内もID検索 | 正常終了時だけ反映・ID変更を拒否 | 全書式・保存可否はwriterで検査 |
 | 文書単位のtransaction | モデルと原本を値として保持 | writer検査後に反映・損失は既定で拒否 | 事前エンコードの時間とDataメモリが必要 |
 | 保存形式・拡張子の一致 | 内容で形式判定 | 認識できる拡張子との不一致を拒否 | 拡張子から暗黙変換しない |
-| Keynote | ネイティブIWAの基本値・全wire索引 | 読取専用、保存を拒否 | SlideKeynote、確認済みtype/fieldのみ投影、未知objectは診断 |
+| Keynote | ネイティブIWAの基本値・全wire索引 | `.key`へは保存しない。PPTX・ODP・`.keyx`へ変換できる | SlideKeynote、確認済みtype/fieldのみ投影、未知objectは診断 |
 | 単位付き行間・段落余白 | points/percentage・明示的0・直接既定 | 基本生成・編集 | TextSpacing、文字測定・実効継承なし |
 | フィールド保持と明示評価 | 種類・cache・初期番号 | 表示文字と種類の保存 | TextField / TextFieldEvaluator、Gregorian日時・番号 |
 | 順序付き色変換 | 基本値と変換、透明度系の解決 | 色変換ごと保存 | Color / ColorResolver、明るさ・不透明度、他の変換は診断 |
@@ -137,35 +141,36 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | gradient/pattern/image fill | 直接値・参照・原本XML | 作成・変更（線の画像塗りを除く） | Fill、継承・描画の自動適用なし |
 | 画像crop | 上下左右の倍率・負値 | 作成・変更、元画像のbytesは不変 | Image.crop |
 | セルの個別辺・対角罫線 | 各辺と明示noFill | 単色・グラデーション・模様と明示的ななし | TableCell.borders: CellBorders |
-| 音声・動画参照 | 内部/外部参照・content type | 原本を保持・変更を拒否 | Element.media、取得・再生・デコードなし |
-| コメント | 従来コメント・新thread/reply・作者・位置 | 原本を保持・変更を拒否 | Slide.comments、元の構造はNativeDetails |
-| ODPセルの型付き値・式 | 型・字句キャッシュ・通貨・原本式 | 未提供 | TableCell.value / formula、再計算なし |
+| 音声・動画 | 内部/外部参照・content type | 埋込の作成・差し替え・再生設定、外部参照は保持だけ | Slide.addMedia / Element.editMedia、再生・変換・表紙の抽出なし |
+| コメント | 従来コメント・新thread/reply・作者・位置 | 作成・返信・解決・固定先・変更・削除（新しい形式と従来形式） | Slide.addComment / editComment、WriteOptions.commentStyle、従来形式で表せない内容は損失 |
+| ODPセルの型付き値・式 | 型・字句キャッシュ・通貨・原本式 | ODPへ保存。PPTXへの変換では表示文字だけ | TableCell.value / formula、再計算なし |
 | PPTX表の展開予算 | 文書/選択slideのmaxTableCells | 対象外 | source master/layoutは読取呼出ごとの予算 |
 | PPTX継承style | placeholder・theme matrix・フォントと出典 | 読取結果のみ、原本に適用しない | resolveElement、曖昧/未知参照は診断 |
-| ChartML追加データ | scatter/bubble・多段カテゴリ・書式構造 | 原本保持・変更を拒否 | 疎なindexとlevelを保持、再計算/描画なし |
-| ODP高度構造 | 時間木・media・annotation・原本geometry | 未提供 | 時間木・media・annotationを読取、3D等は原本構造と診断 |
+| ChartML追加データ | scatter/bubble・多段カテゴリ・書式構造 | 点別書式・近似曲線・誤差範囲は作成・変更、ほかは原本を保持 | 疎なindexとlevelを保持、再計算/描画なし |
+| ODP高度構造 | 時間木・media・annotation・原本geometry | 画面切り替え・音声と動画・コメントを保存。既存の動きは、すべて消す変更だけ | 時間木・media・annotationを読取、3D等は原本構造と診断 |
 | 原本XMLの構造読取 | 全保持XMLのnamespace・属性・mixed content | 原本の変更APIなし | readSourceXML、構造取得と意味解釈を区別 |
 | OOXML Agile復号 | AES128/192/256、SHA1/256/512 | 再暗号化なし、通常保存は平文 | SlideDecrypt、password/サイズ/HMAC検査 |
 | OOXML Standard復号 | AES128/192/256 ECB、SHA1 | 再暗号化なし、通常保存は平文 | 固定50,000回KDF、RC4/IRMは拒否 |
-| ODF AES復号 | AES-CBC/PBKDF2、checksum検査 | 再暗号化なし、ODP保存なし | SlideDecrypt、Blowfishは未対応 |
-| Keynote復号 | iwpv2 v2/f1、PBKDF2SHA1/AES128 | 再暗号化なし、Keynote保存なし | 末尾20bytes未解釈、現行15.4の架空文書で検証 |
-| Keynoteの文字書式・表・chart・build | UTF16 run/style・v5セル・疎なgrid・build/chunk・transition | 読取専用、保存を拒否 | 式token/結合/軸の確認済みsubset、未知属性はwire索引 |
-| ODP埋込chart | local-table/range・疎なseries・軸/全XML構造 | 読取専用、保存を拒否 | 単純A1範囲、外部データ・計算・描画なし |
-| PPTX数式構造 | OMMLの型・引数境界・段落内順序 | 数式を残した周囲の編集・削除、作成は拒否 | TextRun.equation、構造はNativeDetails、計算/描画なし |
-| PPTX図形の3D属性 | 直接camera/light・押出し・bevel・色 | 原本保持・変更/新規生成を拒否 | Element.scene3D / shape3D、詳細はNativeDetails、描画なし |
-| ODP MathML数式 | 内部object・inline・token/引数順・annotation原本 | 未提供 | NativeDetails.Element.equation / TextRun.equation、計算/描画なし |
-| ODP高度図形 | 16命令・viewBox・modifier/guide・text area | 未提供 | EnhancedGeometryとGeometryEvaluator、独自座標評価、未知pathは未解決 |
+| ODF AES復号 | AES-CBC/PBKDF2、checksum検査 | 再暗号化なし。復号した文書の保存は平文 | SlideDecrypt、Blowfishは未対応 |
+| Keynote復号 | iwpv2 v2/f1、PBKDF2SHA1/AES128 | 再暗号化なし、`.key`への保存なし | 末尾20bytes未解釈、現行15.4の架空文書で検証 |
+| Keynoteの文字書式・表・chart・build | UTF16 run/style・v5セル・疎なgrid・build/chunk・transition | `.key`は読取専用、保存を拒否 | 式token/結合/軸の確認済みsubset、未知属性はwire索引 |
+| ODP埋込chart | local-table/range・疎なseries・軸/全XML構造 | 作成と、値・系列・書式の変更 | 単純A1範囲、外部データ・計算・描画なし |
+| PPTX数式構造 | OMMLの型・引数境界・段落内順序 | 構造かLaTeXの一部から作成・置き換え、読めない構造は元の場所にだけ保存 | TextRun.equation / Slide.addEquation、計算/描画なし |
+| PPTX図形の3D属性 | 直接camera/light・押出し・bevel・色 | 作成・変更・削除、型にない属性は残す | Element.scene3D / shape3D、詳細はNativeDetails、描画なし |
+| 3Dモデル（GLB） | 資源・代わりの画像・向き | 埋込の作成、枠・向き・代わりの画像の変更 | Slide.addModel3D、資源の入れ替え・外部参照・描画なし。PowerPoint for Macで表示を確認 |
+| ODP MathML数式 | 内部object・inline・token/引数順・annotation原本 | 要素としての数式を作成、文中の数式は文字にして知らせる | NativeDetails.Element.equation / TextRun.equation、計算/描画なし |
+| ODP高度図形 | 16命令・viewBox・modifier/guide・text area | プリセットと自由曲線を作成、元の式は触らない限り残す | EnhancedGeometryとGeometryEvaluator、独自座標評価、未知pathは未解決 |
 | 追加文字外観とDrawingML効果 | 間隔・baseline・caps・strike・underline・効果tree | 文字の書式と効果は対応、効果treeの合成は原本を保持 | TextStyle / NativeDetails.DrawingEffect、未知属性は原本 |
-| ODP立体図形 | scene/cube/light・vector/matrix・extrusion属性 | 未提供 | SpatialGeometry.evaluated、3D変形・cube/ellipsoid・断面と原本、描画なし |
+| ODP立体図形 | scene/cube/light・vector/matrix・extrusion属性 | 触らない限り残す。立体の作成はできず、失う内容として返す | SpatialGeometry.evaluated、3D変形・cube/ellipsoid・断面と原本、描画なし |
 | 埋込・外部workbook | 保存済み値・式・shared strings・疎なA1範囲 | 未提供 | 呼出側bytes供給、cacheと別値、再計算なし |
 | Keynote式・結合・chart軸 | TSCE token/cache・merge・UFF/PreUFF軸 | 未提供 | 確認済みUID/handle/入れ子、schema拡張、原本と診断、再計算なし |
 | file-backed reader | ZIP/Keynote directory・位置索引・LRU・変更検出 | 未提供 | 圧縮/展開索引の合計cache予算、モデル/一時領域とRSSは別 |
-| 旧PPT | CFB/live persist・スライド順・寸法・本文 | 未提供 | SlideLegacy、旧暗号/形状意味の全解釈なし |
-| 旧Keynote XML・SXI | 基本寸法/順序/本文・XML原本 | 未提供 | SlideLegacy、Keynote2/plain/gzipと旧office XML |
+| 旧PPT | CFB/live persist・スライド順・寸法・本文 | 保存なし。PPTX・ODP・`.keyx`へ変換できる | SlideLegacy、旧暗号/形状意味の全解釈なし |
+| 旧Keynote XML・SXI | 基本寸法/順序/本文・XML原本 | 保存なし。PPTX・ODP・`.keyx`へ変換できる | SlideLegacy、Keynote2/plain/gzipと旧office XML |
 | DrawingML式・円弧評価 | 標準17演算・組込変数・調整値・楕円弧 | 未提供 | GeometryEvaluator、宣言順・計算予算・非有限拒否 |
 | Workbook複合参照 | 名前scope・union/intersection・3D・共有式 | 未提供 | 保存値のみ、再計算・旧XLSなし |
 | Content MathML | apply/bind・演算子・変数・数値成分 | 未提供 | EquationNode、未知辞書/拡張と原本保持 |
-| ODP変形・text-path | 順序付き2D行列・角度単位・配置属性 | 未提供 | 文字計測なし、独自engineは明示provider |
+| ODP変形・text-path | 順序付き2D行列・角度単位・配置属性 | 回転と反転を保存、ほかの行列は触らない限り残す | 文字計測なし、独自engineは明示provider |
 | glTF/GLB資源 | 場面/mesh/accessor・sparse・PBR・skin/animation | 未提供 | 外部bufferはprovider、必須extensionは診断、再生なし |
 | Keynote複合参照・schema | UID/handle/入れ子・型付き属性・参照inventory | 未提供 | 未知bytesを推測せず、明示schemaだけで拡張 |
 | 文書内並列読取・directory | 選択順・同時数上限・不変索引・変更拒否 | 未提供 | readSlidesとfileBackedURL、返却結果は呼出側所有 |
@@ -176,8 +181,8 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 未対応要素には警告を付け、元パッケージを保持します。PPTX/PPTMの未変更保存は原本bytesそのまま。
 編集保存は変更ノードのXMLを再直列化し、未変更パーツは圧縮済payloadを転写します。ZIPヘッダーは正規化されます。
 文字と表は、変えたrun・段落・セルだけを書き換え、未対応の書式を残します。残せない内容があれば既定で保存を拒否します。
-未知要素の変更、既存テーマ・レイアウト変更、参照先のあるスライド削除などは安全性のため拒否します。
-変換、レンダリング、再暗号化、フォント埋め込みは提供しません。復号したsnapshotのPPTX保存は平文になります。Keynoteの式/結合/chart軸、ODPの高度geometry/MathML/3D、追加文字外観に確認済みsubsetを提供します。未知属性・複合型は原本と診断に残します。全機能の意味解釈完了とは表示しません。
+未知要素の変更、マスターの追加・削除、参照先のあるスライド削除などは安全性のため拒否します。
+レンダリング、再暗号化、フォント埋め込みは提供しません。形式を変える保存では、変換先で表せない内容を一覧で返します。見た目の一致は保証しません。復号したsnapshotの保存は平文になります。Keynoteの式/結合/chart軸、ODPの高度geometry/MathML/3D、追加文字外観に確認済みsubsetを提供します。未知属性・複合型は原本と診断に残します。全機能の意味解釈完了とは表示しません。
 
 ## 検証と安全性
 

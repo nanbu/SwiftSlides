@@ -55,9 +55,9 @@
 | PKG-006 | ODF manifestとmimetype配置 | ODPPackage | P2 | 対象外 | MIME・manifest・格納順・非圧縮条件を検査 |
 | PKG-007 | ODF世代とExtendedの識別 | FormatDialect | P2 | 対象外 | 1.0–1.4と拡張語彙を区別し対応を報告 |
 | PKG-008 | Flat XML presentation | ODPFlatXML | P3 | 対象外 | 外部・埋込binary dataと単位を再読で照合 |
-| PKG-009 | Keynote ZIP/ディレクトリ/入れ子 | KeynoteContainer | P6 | 対象外 | 実測した世代の外側・Index形態を独立試験 |
-| PKG-010 | IWA framingとSnappy | IWAStore | P6 | 対象外 | chunk長・展開量・切断・不正圧縮を検査 |
-| PKG-011 | Protobuf未知fieldとtype registry | KeynoteRegistry | P6 | 対象外 | 世代ごとの型ID、wire値、未知fieldを保持 |
+| PKG-009 | Keynote ZIP/ディレクトリ/入れ子 | KeynoteContainer | P6 | 部分対応 | 実測した世代の外側・Index形態を読む。書き出しは公開の交換形式（.keyx）だけで、スキーマで検査 |
+| PKG-010 | IWA framingとSnappy | IWAStore | P6 | 部分対応 | chunk長・展開量・切断・不正圧縮を検査。読み取りだけ |
+| PKG-011 | Protobuf未知fieldとtype registry | KeynoteRegistry | P6 | 部分対応 | 世代ごとの型ID、wire値、未知fieldを索引に保持。読み取りだけ |
 | PKG-012 | 旧Keynote XML/テーマ形式 | KeynoteLegacy | P7 | 対象外 | 対象世代の実例で読取・書戻し可否を確定 |
 | PKG-013 | 旧PPT/POT/PPSのCFBとrecords | LegacyPPTCodec | P7 | 拒否 | persist directoryとOfficeArt参照を正しく追跡 |
 | PKG-014 | 旧Impress SXI/STI系 | LegacyImpressCodec | P7 | 対象外 | ODFとの違いと対象版を確定し未知構造を保持 |
@@ -80,13 +80,13 @@
 | DOC-002 | スライド順序・名前・表示状態 | Slides/SlideID | P1 | 基本範囲あり | 同名・非表示・並替後の参照を維持 |
 | DOC-003 | 追加・削除・並べ替え | SlideEditing | P1 | 部分対応 | 既知参照を更新、未知参照への危険編集を拒否 |
 | DOC-004 | スライド複製・別資料からの取込 | ImportPlan | P1 | 拒否 | ID・layout・notes・asset・内部リンクを再接続 |
-| DOC-005 | セクション・グループ構造 | Section | P3 | 原本保持中心 | 所属・順序・空グループとUI意味を保持 |
+| DOC-005 | セクション・グループ構造 | Section | P3 | 部分対応 | 所属・順序・空グループとUI意味を保持 |
 | DOC-006 | カスタムスライドショー | CustomShow | P5 | 原本保持中心 | 重複登場・欠損参照・範囲を検査 |
 | DOC-007 | 背景の直接指定と継承 | Background | P3 | 部分対応 | master背景と明示noneを区別 |
-| DOC-008 | ヘッダー・フッター・日付・番号 | HeaderFooter/Field | P3 | 原本保持中心 | 表示フラグ・更新規則・配置を分離 |
+| DOC-008 | ヘッダー・フッター・日付・番号 | HeaderFooter/Field | P3 | 部分対応 | 表示フラグ・更新規則・配置を分離 |
 | DOC-009 | ノート本文とノートページ | NotesPage | P3 | 部分対応 | 図形・画像・rich text・共有masterを保持 |
 | DOC-010 | 配布資料ページ・master | HandoutMaster | P3 | 原本保持中心 | 印刷配置・ページ寸法・参照を維持 |
-| DOC-011 | テンプレートからの文書作成 | Template | P3 | 未実装 | placeholderと共有資源を正しく実体化 |
+| DOC-011 | テンプレートからの文書作成 | Template | P3 | 部分対応 | placeholderと共有資源を正しく実体化 |
 | DOC-012 | 文書表示設定・編集状態 | ViewSettings | P3 | 原本保持中心 | zoom・guide・選択等を意味変更なしで保持 |
 
 ## STY テーマ・レイアウト・継承
@@ -103,9 +103,9 @@
 
 | ID | 機能 | API/モデル案 | 工程 | 現行PPTX | 固有の受入条件 |
 |---|---|---|---|---|---|
-| STY-001 | マスター・レイアウトの読取と編集 | Master/Layout | P3 | 原本保持中心 | 所有・参照・共有・削除影響を検査 |
+| STY-001 | マスター・レイアウトの読取と編集 | Master/Layout | P3 | 部分対応 | 所有・参照・共有・削除影響を検査 |
 | STY-002 | プレースホルダー種類・index | Placeholder | P3 | 部分対応 | master/layoutの照合と未指定値を保持 |
-| STY-003 | プレースホルダー継承と実効値 | StyleResolver | P3 | 未実装 | 位置・文字・背景の継承出典を返す |
+| STY-003 | プレースホルダー継承と実効値 | StyleResolver | P3 | 部分対応 | 位置・文字・背景の継承出典を返す |
 | STY-004 | テーマ色schemeと色map | ThemeColors | P3 | 部分対応 | accent・hlink・scheme overrideを順序どおり解決 |
 | STY-005 | テーマフォント・言語script | ThemeFonts | P3 | 部分対応 | Latin/EA/CS/supplementalの参照を維持 |
 | STY-006 | テーマfill/line/effect matrix | ThemeStyles | P3 | 原本保持中心 | style referenceと直接overrideを区別 |
@@ -113,7 +113,7 @@
 | STY-008 | 自動styleと共有styleの管理 | StyleIndex | P3 | 未実装 | 名前衝突を解消し未編集styleを保持 |
 | STY-009 | 背景・表styleの継承 | StyleResolver | P4 | 部分対応 | 各regionとheader/banding規則を反映 |
 | STY-010 | style解決と出典情報 | ResolvedStyle | P3 | 未実装 | 未解決をnil/黒/ゼロで隠さない |
-| STY-011 | styleの実体化・テーマ変更 | MaterializeStyle | P3 | 拒否 | 影響範囲と外観差を計画に出す |
+| STY-011 | styleの実体化・テーマ変更 | MaterializeStyle | P3 | 部分対応 | 影響範囲と外観差を計画に出す |
 | STY-012 | テーマの独立入出力 | ThemeDocument | P3 | 未実装 | THMX/KTH等の有効profileを検証 |
 
 ## GEO 図形・座標・接続
@@ -141,7 +141,7 @@
 | GEO-009 | 整列・分布・grid配置 | Layout | P1 | 基本範囲あり | 変換座標とgap、負の領域を検査 |
 | GEO-010 | clip・mask・複雑なshape outline | ClipPath | P3 | 原本保持中心 | clipと形本体を混同しない |
 | GEO-011 | ガイド・グリッド・snap設定 | Guides | P3 | 原本保持中心 | 編集補助情報を描画内容と分離 |
-| GEO-012 | 3D scene・camera・light・bevel | Scene3D | P5 | 原本保持中心 | 2Dにflattenするとき外観差を診断 |
+| GEO-012 | 3D scene・camera・light・bevel | Scene3D | P5 | 部分対応 | 2Dにflattenするとき外観差を診断 |
 
 ## PNT 色・塗り・線・効果
 
@@ -203,7 +203,7 @@
 | TXT-018 | autofit・font scaling・overflow | TextFit | P8 | 原本保持中心 | 不足環境はunknown、計測結果と元値を分離 |
 | TXT-019 | text warp・WordArt相当 | TextWarp | P5 | 原本保持中心 | warp geometryと編集文字を維持 |
 | TXT-020 | 日付・slide番号等のfields | Field | P3 | 部分対応 | 原式・表示cache・更新規則を保持 |
-| TXT-021 | inline図形・数式・アンカー | InlineObject | P5 | 原本保持中心 | anchor/rangeと表示対象を再接続 |
+| TXT-021 | inline図形・数式・アンカー | InlineObject | P5 | 部分対応 | anchor/rangeと表示対象を再接続 |
 | TXT-022 | 検索・置換・本文抽出のscope | TextSearch | P1 | 部分対応 | 本文・notes・表の位置を正確に返す |
 
 ## IMG 画像・ベクトル・フォント
@@ -273,15 +273,15 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 
 | ID | 機能 | API/モデル案 | 工程 | 現行PPTX | 固有の受入条件 |
 |---|---|---|---|---|---|
-| CHT-001 | column/bar/line/area/pie/doughnut | ChartKind | P4 | 原本保持中心 | 全kind・stacking・series書式を詳細台帳で追う |
-| CHT-002 | scatter/bubble/radar/stock/surface | ChartKind | P4 | 原本保持中心 | x/y/sizeと欠損・scaleを維持 |
+| CHT-001 | column/bar/line/area/pie/doughnut | ChartKind | P4 | 部分対応 | 全kind・stacking・series書式を詳細台帳で追う |
+| CHT-002 | scatter/bubble/radar/stock/surface | ChartKind | P4 | 部分対応 | x/y/sizeと欠損・scaleを維持 |
 | CHT-003 | 新しいchart typesと組合せchart | ExtendedChart | P5 | 原本保持中心 | histogram等の拡張schemaと対象版を別検証 |
-| CHT-004 | series/category/pointとcache | ChartData | P4 | 原本保持中心 | index・欠損・空・値型・表示cacheを区別 |
-| CHT-005 | 埋込Workbook/外部データsource | ChartDataSource | P4 | 原本保持中心 | workbook・URI・参照式を整合させる |
-| CHT-006 | axes・log/date scale・secondary | ChartAxis | P4 | 原本保持中心 | cross・bounds・unitと自動値を区別 |
-| CHT-007 | legend/title/data labels | ChartLabels | P4 | 原本保持中心 | rich text・位置・format・point overrideを維持 |
-| CHT-008 | trendline/error bars/markers | ChartStatistics | P4 | 原本保持中心 | 計算指定と元系列への参照を保持 |
-| CHT-009 | chart layout/style/color schemes | ChartStyle | P4 | 原本保持中心 | auto/manual・theme参照・style partsを照合 |
+| CHT-004 | series/category/pointとcache | ChartData | P4 | 部分対応 | index・欠損・空・値型・表示cacheを区別 |
+| CHT-005 | 埋込Workbook/外部データsource | ChartDataSource | P4 | 部分対応 | workbook・URI・参照式を整合させる |
+| CHT-006 | axes・log/date scale・secondary | ChartAxis | P4 | 部分対応 | cross・bounds・unitと自動値を区別 |
+| CHT-007 | legend/title/data labels | ChartLabels | P4 | 部分対応 | rich text・位置・format・point overrideを維持 |
+| CHT-008 | trendline/error bars/markers | ChartStatistics | P4 | 部分対応 | 計算指定と元系列への参照を保持 |
+| CHT-009 | chart layout/style/color schemes | ChartStyle | P4 | 部分対応 | auto/manual・theme参照・style partsを照合 |
 | CHT-010 | 3D chartのcamera/light/depth | Chart3D | P5 | 原本保持中心 | 2D fallbackの外観差を診断 |
 | CHT-011 | interactive chartとデータsets | InteractiveChart | P6 | 対象外 | controls・sets・Magic Chartの動作を版別に試験 |
 | CHT-012 | 表/SwiftSheetsとのデータ交換 | ChartDataAdapter | P4 | 未実装 | 式/cache/date epoch/number formatの差を診断 |
@@ -300,13 +300,13 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 
 | ID | 機能 | API/モデル案 | 工程 | 現行PPTX | 固有の受入条件 |
 |---|---|---|---|---|---|
-| OBJ-001 | SmartArt/diagramデータとlayout | Diagram | P5 | 原本保持中心 | data/layout/style/colors/描画cacheの依存を保全 |
+| OBJ-001 | SmartArt/diagramデータとlayout | Diagram | P5 | 部分対応 | data/layout/style/colors/描画cacheの依存を保全 |
 | OBJ-002 | diagramの再配置・編集 | DiagramLayout | P8 | 未実装 | 実アプリ同等性が未確認なら外観差を診断 |
 | OBJ-003 | OLE埋込/linked document | EmbeddedObject | P5 | 原本保持中心 | 元binaryとpreview、関係を維持 |
 | OBJ-004 | ActiveX/form control | Control | P7 | 原本保持中心 | プロパティ・資源を保持し実行しない |
-| OBJ-005 | OMML/MathML/LaTeX数式 | Equation | P5 | 原本保持中心 | 原式と表示資源、各方言を分離 |
+| OBJ-005 | OMML/MathML/LaTeX数式 | Equation | P5 | 部分対応 | 原式と表示資源、各方言を分離 |
 | OBJ-006 | ink/手描きstroke | Ink | P5 | 原本保持中心 | pressure/time/pathと元resourceを保持 |
-| OBJ-007 | 3D model資源と配置 | Model3D | P5 | 原本保持中心 | model format・poster・cameraを別に保持 |
+| OBJ-007 | 3D model資源と配置 | Model3D | P5 | 部分対応 | model format・poster・cameraを別に保持 |
 | OBJ-008 | 画像gallery・interactive object | Gallery | P6 | 対象外 | item順・control・buildと変換差を試験 |
 | OBJ-009 | custom XML/任意extension | OpaquePart | P1 | 原本保持中心 | 未編集bytesと依存参照を保全 |
 | OBJ-010 | AlternateContentの選択と保持 | AlternateContent | P1 | 原本保持中心 | active branchだけで全分岐を上書きしない |
@@ -326,12 +326,12 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 
 | ID | 機能 | API/モデル案 | 工程 | 現行PPTX | 固有の受入条件 |
 |---|---|---|---|---|---|
-| MED-001 | 埋込/linked audio・video | Media | P5 | 原本保持中心 | binary・URI・media type・関係を維持 |
-| MED-002 | poster・thumbnail・preview | MediaPoster | P5 | 原本保持中心 | 表示画像と本体参照を分離 |
-| MED-003 | trim・volume・mute・loop | MediaPlayback | P5 | 原本保持中心 | 時間単位と再生範囲を再読で照合 |
-| MED-004 | start trigger・クリック動作 | MediaCue | P5 | 原本保持中心 | timelineとmediaの参照を一致 |
-| MED-005 | bookmark/cue points | MediaBookmark | P5 | 原本保持中心 | cue削除やtrim時の影響を診断 |
-| MED-006 | soundtrack・複数枚の継続再生 | Soundtrack | P5 | 原本保持中心 | スライドlocal/globalの適用範囲を区別 |
+| MED-001 | 埋込/linked audio・video | Media | P5 | 部分対応 | binary・URI・media type・関係を維持 |
+| MED-002 | poster・thumbnail・preview | MediaPoster | P5 | 部分対応 | 表示画像と本体参照を分離 |
+| MED-003 | trim・volume・mute・loop | MediaPlayback | P5 | 部分対応 | 時間単位と再生範囲を再読で照合 |
+| MED-004 | start trigger・クリック動作 | MediaCue | P5 | 部分対応 | timelineとmediaの参照を一致 |
+| MED-005 | bookmark/cue points | MediaBookmark | P5 | 部分対応 | cue削除やtrim時の影響を診断 |
+| MED-006 | soundtrack・複数枚の継続再生 | Soundtrack | P5 | 部分対応 | スライドlocal/globalの適用範囲を区別 |
 | MED-007 | ナレーション・録画・rehearsal | Recording | P5 | 原本保持中心 | audioとイベント時刻の同期を保持 |
 | MED-008 | live video/online videoのdescriptor | LiveMedia | P6 | 未実装 | ファイル内設定のみ保持しservice再現と区別 |
 | MED-009 | subtitle/captions等の資源 | Captions | P5 | 原本保持中心 | 対応形式と版を確定し元text/URIを保持 |
@@ -351,17 +351,17 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 
 | ID | 機能 | API/モデル案 | 工程 | 現行PPTX | 固有の受入条件 |
 |---|---|---|---|---|---|
-| ANI-001 | slide transitionの種類・方向 | Transition | P5 | 原本保持中心 | 全effect enumと未知拡張を台帳へ |
-| ANI-002 | transition durationとadvance | TransitionTiming | P5 | 原本保持中心 | クリック/自動・delay・soundを保持 |
-| ANI-003 | Morph/Magic Moveのobject対応 | ObjectMatching | P6 | 原本保持中心 | slide跨ぎidentityと文字対応を版別に検証 |
-| ANI-004 | build in/out/emphasis/action | Animation | P5 | 原本保持中心 | 入退場とaction、未知effectを区別 |
-| ANI-005 | sequence/parallelとtrigger graph | Timeline | P5 | 原本保持中心 | click/with/after・条件・参照を維持 |
-| ANI-006 | keyframes・motion path・transform | KeyframeTrack | P5 | 原本保持中心 | 座標系・easing・value型・pathを照合 |
-| ANI-007 | repeat/reverse/acceleration/fill | TimingProperties | P5 | 原本保持中心 | 無限repeatと終了状態を保持 |
-| ANI-008 | paragraph/word/character builds | TextBuild | P5 | 原本保持中心 | target rangeと順序をtext編集時に検査 |
-| ANI-009 | chart/diagram/group builds | ObjectBuild | P5 | 原本保持中心 | series/point/childへの参照を維持 |
-| ANI-010 | interactive triggers・bookmark同期 | EventTrigger | P5 | 原本保持中心 | target削除・media trimの影響を診断 |
-| ANI-011 | effect presetsと固有パラメータ | EffectDescriptor | P5 | 原本保持中心 | 共通化できない指定をopaqueで保持 |
+| ANI-001 | slide transitionの種類・方向 | Transition | P5 | 部分対応 | 全effect enumと未知拡張を台帳へ |
+| ANI-002 | transition durationとadvance | TransitionTiming | P5 | 部分対応 | クリック/自動・delay・soundを保持 |
+| ANI-003 | Morph/Magic Moveのobject対応 | ObjectMatching | P6 | 部分対応 | slide跨ぎidentityと文字対応を版別に検証 |
+| ANI-004 | build in/out/emphasis/action | Animation | P5 | 部分対応 | 入退場とaction、未知effectを区別 |
+| ANI-005 | sequence/parallelとtrigger graph | Timeline | P5 | 部分対応 | click/with/after・条件・参照を維持 |
+| ANI-006 | keyframes・motion path・transform | KeyframeTrack | P5 | 部分対応 | 座標系・easing・value型・pathを照合 |
+| ANI-007 | repeat/reverse/acceleration/fill | TimingProperties | P5 | 部分対応 | 無限repeatと終了状態を保持 |
+| ANI-008 | paragraph/word/character builds | TextBuild | P5 | 部分対応 | target rangeと順序をtext編集時に検査 |
+| ANI-009 | chart/diagram/group builds | ObjectBuild | P5 | 部分対応 | series/point/childへの参照を維持 |
+| ANI-010 | interactive triggers・bookmark同期 | EventTrigger | P5 | 部分対応 | target削除・media trimの影響を診断 |
+| ANI-011 | effect presetsと固有パラメータ | EffectDescriptor | P5 | 部分対応 | 共通化できない指定をopaqueで保持 |
 | ANI-012 | タイムライン評価と再生検証 | TimelineEvaluator | P8 | 未実装 | イベント列・時間・画像を実アプリと比較 |
 
 ## SHW 発表・操作・印刷設定
@@ -402,7 +402,7 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 
 | ID | 機能 | API/モデル案 | 工程 | 現行PPTX | 固有の受入条件 |
 |---|---|---|---|---|---|
-| REV-001 | コメント本文・著者・日時・位置 | Comment | P5 | 原本保持中心 | ID・time zone・anchorを保持 |
+| REV-001 | コメント本文・著者・日時・位置 | Comment | P5 | 部分対応 | ID・time zone・anchorを保持 |
 | REV-002 | 返信thread・解決状態・mentions | CommentThread | P5 | 原本保持中心 | 形式/版ごとの支援範囲を分ける |
 | REV-003 | 変更履歴・共同編集関連metadata | RevisionMetadata | P7 | 原本保持中心 | 存在する情報を保持しserver機能と区別 |
 | REV-004 | 代替文・title・decorative flag | Accessibility | P3 | 部分対応 | 画像以外の対象と未指定を維持 |
@@ -502,14 +502,14 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 | ID | 機能 | API/モデル案 | 工程 | 現行PPTX | 固有の受入条件 |
 |---|---|---|---|---|---|
 | CNV-001 | 保存前のloss/unsafe edit計画 | SavePlan | P1 | 部分対応 | 位置・feature・理由・actionを返す |
-| CNV-002 | read/write両段階の変換診断 | ConversionResult | P4 | 未実装 | sourceで未解釈だった情報も失わず報告 |
+| CNV-002 | read/write両段階の変換診断 | ConversionResult | P4 | 部分対応 | sourceで未解釈だった情報も失わず報告 |
 | CNV-003 | 明示loss policyとfallback | ConversionOptions | P4 | 部分対応 | unsafe model/参照破損は許可で迂回しない |
 | CNV-004 | stale planと原本外部変更検出 | SourceSnapshot | P1 | 未実装 | model/assets/options/sourceの変更を検知 |
 | CNV-005 | 参照を保つimport/duplicate | ImportPlan | P1 | 拒否 | opaque依存が不明なら編集を拒否 |
 | CNV-006 | 編集transaction・rollback | Transaction | P1 | 未実装 | closure失敗で部分model変更を反映しない |
 | CNV-007 | 構造diff・change summary | PresentationDiff | P1 | 未実装 | IDと意味を基に変更対象を報告 |
 | CNV-008 | renderer fallbackと外観固定 | ConversionFallback | P8 | 未実装 | image化と文字のeditability損失を診断 |
-| CNV-009 | PPTX↔ODP↔Keynoteの全方向 | ConversionMatrix | P6 | 拒否 | 6方向を元producer×dest profileで検証 |
+| CNV-009 | PPTX↔ODP↔Keynoteの全方向 | ConversionMatrix | P6 | 部分対応 | PPTX・ODP・Keynoteから、PPTX・ODP・.keyxへの変換を元producer×dest profileで検証。.keyへは書かない |
 
 ## QA 検証・性能・スキーマ追跡
 

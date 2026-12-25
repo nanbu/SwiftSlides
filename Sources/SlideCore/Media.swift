@@ -33,7 +33,7 @@ public struct Media: Sendable, Equatable, Codable {
     public let kind: Kind
     public let asset: Asset
     public var poster: Image?
-    /// 読み取りでは、再生設定を解釈するまで既定値のまま返す。元の指定は`NativeDetails`にある。
+    /// 読めない指定は既定値で返す。元の指定は`NativeDetails`にある。
     public var playback: Playback
     public init(video asset: Asset, poster: Image? = nil, playback: Playback = .init()) { kind = .video; self.asset = asset; self.poster = poster; self.playback = playback }
     public init(audio asset: Asset, icon: Image? = nil, playback: Playback = .init()) { kind = .audio; self.asset = asset; poster = icon; self.playback = playback }

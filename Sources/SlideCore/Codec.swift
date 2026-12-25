@@ -1,8 +1,10 @@
 import Foundation
 
-/// 対応候補の形式。ODPとKeynoteは読取専用。
+/// 対応する形式。保存できるのはPPTX・PPTM・ODPと、書き出し専用の`.keyx`で、ほかは読んで変換する。
 public enum PresentationFormat: String, Sendable, Codable {
     case pptx, pptm, odp, keynote, ppt, keynoteLegacy, sxi
+    /// Keynoteの交換用の形式（Keynote Interchange Format）。書き出し専用。
+    case keyx
 
     /// 標準拡張子。対応codecの有無とは独立した形式名。
     public var fileExtension: String { self == .keynote || self == .keynoteLegacy ? "key" : rawValue }
@@ -12,6 +14,7 @@ public enum PresentationFormat: String, Sendable, Codable {
         case "pptm": self = .pptm
         case "odp", "fodp": self = .odp
         case "key": self = .keynote
+        case "keyx": self = .keyx
         case "ppt", "pot", "pps": self = .ppt
         case "sxi", "sti": self = .sxi
         default: return nil
@@ -130,7 +133,7 @@ public enum LossPolicy: Sendable, Equatable, Codable {
 }
 public struct WriteOptions: Sendable, Equatable, Codable {
     public var losses: LossPolicy
-    /// コメントの保存を提供するまで、結果に影響しない。
+    /// PPTXのコメントの形式。すでにコメントを持つスライドでは元の形式を保ち、ODPには影響しない。
     public var commentStyle: CommentStyle
     public var compress: Bool
     public init(losses: LossPolicy = .reject, commentStyle: CommentStyle = .threaded, compress: Bool = true) {
@@ -150,7 +153,7 @@ public struct WriteOptions: Sendable, Equatable, Codable {
 }
 /// 機械的に判定できる警告。part/element単位に件数を集約する。
 public struct SlideWarning: Sendable, Equatable, Codable {
-    public enum Code: String, Sendable, Codable { case unsupportedContent, uninterpretedFormatting, unsupportedPart, notesOmitted, macrosPreserved, rewrittenContent, orphanedParts, droppedContent, substitutedContent, connectorDetached }
+    public enum Code: String, Sendable, Codable { case unsupportedContent, uninterpretedFormatting, unsupportedPart, notesOmitted, macrosPreserved, rewrittenContent, orphanedParts, droppedContent, substitutedContent, connectorDetached, posterSubstituted }
     public var code: Code
     public var part: String
     public var element: String
@@ -185,6 +188,10 @@ package final class WarningCollector {
             warnings.append(.init(code: code, part: part, element: element, message: message,
                                   feature: feature, slideID: slideID, elementID: elementID))
         }
+    }
+    package func add(_ warning: SlideWarning) {
+        add(warning.code, part: warning.part, element: warning.element, message: warning.message, feature: warning.feature, slideID: warning.slideID, elementID: warning.elementID)
+        if warning.count > 1, let index = indices[.init(code: warning.code, part: warning.part, element: warning.element, feature: warning.feature, slideID: warning.slideID, elementID: warning.elementID)] { warnings[index].count += warning.count - 1 }
     }
     package var result: [SlideWarning] { warnings }
 }
@@ -260,6 +267,10 @@ public struct CodecSet: Sendable {
     /// atomicでbytesを保存する。警告を戻り値に含める。
     public func write(_ presentation: Presentation, to url: URL, as format: PresentationFormat? = nil, options: WriteOptions = .init()) throws -> WriteResult { try writeURLSync(presentation, to: url, format: format, options: options) }
 
+    /// 読み取って別の形式で保存する。読み取りと保存の両方の警告を返す。読み取りの警告は、失う内容に数えない。
+    public func convert(_ source: URL, to output: URL, as format: PresentationFormat, readOptions: ReadOptions = .init(), writeOptions: WriteOptions = .init()) throws -> WriteResult { try convertSync(source, to: output, format: format, readOptions: readOptions, writeOptions: writeOptions) }
+    @concurrent public func convert(_ source: URL, to output: URL, as format: PresentationFormat, readOptions: ReadOptions = .init(), writeOptions: WriteOptions = .init()) async throws -> WriteResult { try convertSync(source, to: output, format: format, readOptions: readOptions, writeOptions: writeOptions) }
+
     /// 呼出元Actorを占有せず解析する。キャンセルは協調的。
     @concurrent public func read(_ data: Data, format: PresentationFormat? = nil, options: ReadOptions = .init()) async throws -> ReadResult { try readSync(data, format: format, options: options) }
     @concurrent public func read(contentsOf url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init()) async throws -> ReadResult { try readURLSync(url, format: format, options: options) }
@@ -296,6 +307,12 @@ public struct CodecSet: Sendable {
         try Task.checkCancellation()
         let result = try codec(format ?? presentation.sourceFormat ?? .pptx).write(presentation, options: options)
         try Task.checkCancellation(); return result
+    }
+    private func convertSync(_ source: URL, to output: URL, format: PresentationFormat, readOptions: ReadOptions, writeOptions: WriteOptions) throws -> WriteResult {
+        try validateDestination(output, format: format)
+        let read = try readURLSync(source, format: nil, options: readOptions)
+        let written = try writeURLSync(read.presentation, to: output, format: format, options: writeOptions)
+        return .init(data: written.data, warnings: read.warnings + written.warnings)
     }
     private func writeURLSync(_ presentation: Presentation, to url: URL, format: PresentationFormat?, options: WriteOptions) throws -> WriteResult {
         try Task.checkCancellation()

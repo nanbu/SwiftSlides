@@ -138,7 +138,7 @@ private enum EditingFailure: Error { case stopped }
     #expect(deck.metadata.title != "破棄" && deck.slides == original)
     #expect(try deck.write().data == data)
     #expect(throws: SlideError.self) { try deck.transaction { $0.size.width = .nan } }
-    #expect(throws: SlideError.self) { try deck.transaction { $0.theme.name = "変更" } }
+    #expect(throws: SlideError.self) { try deck.transaction { $0.masters.removeAll() } }
     #expect(deck.slides == original && deck.size == originalSize)
     #expect(try deck.write().data == data)
 }

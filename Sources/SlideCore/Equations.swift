@@ -45,6 +45,8 @@ public struct Equation: Sendable, Equatable, Codable {
     public let lexicalText: String
     /// 元のXMLのハッシュ。字句が同じ別の数式を取り違えないために使う。
     package let sourceHash: String?
-    public init(_ expression: MathExpression, display: Display = .block) { self.expression = expression; self.display = display; lexicalText = expression.lexicalText; sourceHash = nil }
+    /// 入れ子の並びはほどいて持つ。
+    public init(_ expression: MathExpression, display: Display = .block) { let value = expression.canonical; self.expression = value; self.display = display; lexicalText = value.lexicalText; sourceHash = nil }
+    package init(_ expression: MathExpression, display: Display, lexicalText: String, sourceHash: String) { self.expression = expression; self.display = display; self.lexicalText = lexicalText; self.sourceHash = sourceHash }
     package init(lexicalText: String, display: Display, sourceHash: String) { expression = nil; self.display = display; self.lexicalText = lexicalText; self.sourceHash = sourceHash }
 }

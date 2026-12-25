@@ -4,7 +4,7 @@ import SlideCore
 enum PPTXInventory {
     static let knownRelationships: Set<String> = ["officeDocument", "core-properties", "extended-properties", "custom-properties",
         "slide", "slideLayout", "slideMaster", "notesSlide", "notesMaster", "theme", "image", "hyperlink", "chart", "package",
-        "audio", "video", "media", "tableStyles", "presProps", "viewProps", "vbaProject", "handoutMaster"]
+        "audio", "video", "media", MediaXML.relationship, "tableStyles", "presProps", "viewProps", "vbaProject", "handoutMaster", "comments", "commentAuthors", CommentXML.threadedRelationship, CommentXML.authorsRelationship, Model3DXML.relationship]
     static let chartNamespaces: Set<String> = ["http://schemas.openxmlformats.org/drawingml/2006/chart", "http://purl.oclc.org/ooxml/drawingml/chart"]
     static func relationshipSource(_ path: String) -> String? {
         if path == "_rels/.rels" { return "" }
@@ -30,6 +30,45 @@ enum PPTXInventory {
         return node.name == "defaultImageDpi" && UInt32(value) != nil
             || node.name == "discardImageEditData" && ["0", "1", "false", "true"].contains(value)
     }
+    // MS-ODRAWXML: random creation metadata of shapes and table rows/columns.
+    static func drawingID(_ node: MarkupNode) -> Bool {
+        node.namespace == "http://schemas.microsoft.com/office/drawing/2014/main" && node.children.isEmpty
+            && (node.name == "creationId" && Set(node.attributes.keys) == ["id"] && node.attr("id").flatMap { UUID(uuidString: $0.trimmingCharacters(in: CharacterSet(charactersIn: "{}"))) } != nil
+                || ["rowId", "colId"].contains(node.name) && Set(node.attributes.keys) == ["val"] && node.attr("val").flatMap(UInt32.init) != nil)
+    }
+    /// 切り替えの効果と、音声・動画の再生範囲。値だけを持ち、図形やスライドを指さない。
+    static func motionSetting(_ node: MarkupNode, in parent: MarkupNode?) -> Bool {
+        if node.namespace == markupCompatibilityNamespace { return TransitionXML.isContainer(node) || parent.map(TransitionXML.isContainer) == true }
+        if let parent, parent.isP, parent.name == "transition" { return node.children.isEmpty && !node.attributes.keys.contains { $0.contains("|") } }
+        return node.namespace == MediaXML.namespace && ["media", "trim", "fade", "bmkLst", "bmk"].contains(node.name)
+    }
+    /// 書式の定めにより、スライドや、ほかのパーツの図形を指すことのないパーツ。relationshipは別に調べる。
+    private static let independentTypes: Set<String> = Set(["slideLayout", "slideMaster", "notesMaster", "handoutMaster", "presProps", "viewProps", "tableStyles", "commentAuthors"].map { "application/vnd.openxmlformats-officedocument.presentationml.\($0)+xml" }
+        + ["theme+xml", "themeOverride+xml", "drawingml.diagramData+xml", "drawingml.diagramLayout+xml", "drawingml.diagramStyle+xml", "drawingml.diagramColors+xml", "drawingml.chart+xml", "extended-properties+xml", "custom-properties+xml"].map { "application/vnd.openxmlformats-officedocument.\($0)" }
+        + ["application/vnd.ms-office.drawingml.diagramDrawing+xml", "application/vnd.ms-office.chartstyle+xml", "application/vnd.ms-office.chartcolorstyle+xml", "application/vnd.ms-powerpoint.authors+xml", "application/vnd.ms-office.classificationlabels+xml", "image/svg+xml"])
+    /// rootsからだけ参照されるパーツ。rootsを含む。
+    static func owned(by roots: Set<String>, in graph: PackageGraph) -> Set<String> {
+        var sources: [String: Set<String>] = [:], result = roots
+        for reference in graph.references where reference.kind == .relationship { if let target = reference.targetPart { sources[target, default: []].insert(reference.sourcePart) } }
+        while true {
+            let found = sources.filter { !result.contains($0.key) && $0.value.isSubset(of: result) }.map(\.key)
+            if found.isEmpty { return result }
+            result.formUnion(found)
+        }
+    }
+    /// 削除の判断を妨げる未知の箇所。partは要素を消すパーツで、スライドを消すときはnil。
+    /// ownersからだけ参照されるパーツは調べない。
+    static func ambiguousScopes(_ graph: PackageGraph, part: String?, owners: Set<String>) -> [ReferenceLocation] {
+        let owned = owned(by: owners, in: graph)
+        let types = Dictionary(graph.parts.map { ($0.path, $0.contentType ?? "") }, uniquingKeysWith: { first, _ in first })
+        return graph.unresolvedScopes.filter { scope in
+            if scope.part != part, independentTypes.contains(types[scope.part] ?? "") || scope.slideID == nil && owned.contains(scope.part) { return false }
+            // 配色の別案の一覧は、別案の文書だけを指す。
+            if scope.path.hasPrefix("{http://schemas.microsoft.com/office/thememl/2012/main}themeVariantManager[") { return false }
+            // 案内線は位置だけを持つ。セクションは、スライドの並びに合わせて書き直す。
+            return !["{http://schemas.microsoft.com/office/powerpoint/2012/main}sldGuideLst", "{http://schemas.microsoft.com/office/powerpoint/2012/main}notesGuideLst", "{http://schemas.microsoft.com/office/powerpoint/2010/main}sectionLst"].contains { scope.path.contains("/" + $0 + "[") }
+        }
+    }
     static func build(_ storage: Preservation) throws -> PackageGraph {
         let package = try OPCPackage(storage.data, limits: storage.limits)
         let slides = Dictionary(uniqueKeysWithValues: storage.slidePaths.map { ($0.value, $0.key) })
@@ -46,6 +85,7 @@ enum PPTXInventory {
             identities.append(.init(slideID: slide.id, part: part, sourceID: slide.id))
             addIdentity(slide.elements, slide: slide.id, part: part)
         }
+        let designs = Dictionary(storage.originalMasters.flatMap { master in [(master.id, master.elements)] + master.layouts.map { ($0.id, $0.elements) } }, uniquingKeysWith: { first, _ in first })
         for part in package.parts.sorted(by: { $0.path < $1.path }) {
             try Task.checkCancellation()
             if let source = relationshipSource(part.path) {
@@ -73,21 +113,25 @@ enum PPTXInventory {
             }
             if let id = slides[part.path], let slide = storage.originalSlides.first(where: { $0.id == id }), let tree = root.child("cSld")?.child("spTree") {
                 try bind(slide.elements, to: tree)
-            }
-            func walk(_ node: MarkupNode, path: String, owner: String?) throws {
+            } else if let elements = designs[part.path], let tree = root.child("cSld")?.child("spTree") { try bind(elements, to: tree) }
+            func walk(_ node: MarkupNode, path: String, owner: String?, parent: MarkupNode? = nil) throws {
                 try Task.checkCancellation()
                 // Bind by the reader's node correspondence, including synthetic opaque IDs.
                 // Structural spTree headers and notes IDs are not model element identities.
                 let elementID = owners[ObjectIdentifier(node)] ?? owner
-                let unknown = !knownNamespace(node.namespace) && !metadataID(node) && !imageSetting(node)
+                let unknown = !knownNamespace(node.namespace) && !metadataID(node) && !imageSetting(node) && !drawingID(node) && !motionSetting(node, in: parent) && !CommentXML.isKnown(node) && !Model3DXML.isKnown(node, in: parent)
                 let location = ReferenceLocation(part: part.path, path: path, slideID: slideID, elementID: elementID)
                 if unknown { scopes.append(location) }
                 for (key, value) in node.attributes.sorted(by: { $0.key < $1.key }) {
                     let attrLocation = ReferenceLocation(part: part.path, path: path, attribute: key, slideID: slideID, elementID: elementID)
                     if key.hasPrefix(NS.r + "|") || key.hasPrefix(NS.strictR + "|") {
+                        // 動画や動作設定のリンクは、参照先を持たないことがある。
+                        if value.isEmpty, node.isA, ["hlinkClick", "hlinkHover"].contains(node.name) { continue }
                         guard let rel = rels[value] else { throw SlideError.invalidRelationship(part: part.path, detail: "XML属性の参照がありません: \(value)") }
                         let recognized = node.isP && ["sldId", "sldMasterId", "notesMasterId", "sldLayoutId", "handoutMasterId", "snd"].contains(node.name)
+                            || node.namespace == Model3DXML.namespace && ["model3d", "blip"].contains(node.name)
                             || node.isA && ["blip", "hlinkClick", "hlinkHover", "audioFile", "videoFile"].contains(node.name)
+                            || node.namespace == MediaXML.namespace && node.name == "media" || node.namespace == CommentXML.threaded && node.name == "commentRel"
                             || chartNamespaces.contains(node.namespace) && ["chart", "externalData"].contains(node.name)
                         references.append(.init(kind: .relationshipAttribute, knowledge: !recognized || !knownRelationships.contains(rel.type) ? .unknown : .known,
                             location: attrLocation, value: value, relationshipType: rel.type, targetPart: rel.path, isExternal: rel.isExternal))
@@ -95,9 +139,13 @@ enum PPTXInventory {
                         references.append(.init(kind: .timing, knowledge: .known, location: attrLocation, value: value, targetPart: part.path, targetElementID: value))
                     } else if node.isA && ["stCxn", "endCxn"].contains(node.name) && key == "id" {
                         references.append(.init(kind: .connector, knowledge: .known, location: attrLocation, value: value, targetPart: part.path, targetElementID: value))
+                    // コメントの固定先は、モデルの値で調べる。
+                    } else if CommentXML.isKnown(node), !key.contains("|") { continue
+                    } else if key == "\(MediaXML.namespace)|dur", node.isP, node.name == "transition" { continue
                     } else if unknown || key.contains("|") && !knownNamespace(String(key.split(separator: "|")[0])) && !key.hasPrefix("http://www.w3.org/XML/1998/namespace|") || key == "spid"
                         || (key == "target" || key == "id" || key.hasSuffix("Id") || key.hasSuffix("ID") || key == "ref" || key.hasSuffix("Ref") || key.hasSuffix("Reference"))
-                            && !(key == "id" && (node.isP && ["cNvPr", "cTn", "sldId", "sldMasterId", "sldLayoutId"].contains(node.name) || node.isA && node.name == "fld")) {
+                            && !(key == "id" && (node.isP && ["cNvPr", "cTn", "sldId", "sldMasterId", "sldLayoutId"].contains(node.name) || node.isA && node.name == "fld"))
+                            && !(node.isP && (key == "presetID" && node.name == "cTn" || key == "grpId" && ["cTn", "bldP", "bldDgm", "bldOleChart", "bldGraphic"].contains(node.name))) {
                         references.append(.init(kind: .unknown, knowledge: .unknown, location: attrLocation, value: value))
                         if !unknown { scopes.append(attrLocation) }
                     }
@@ -106,7 +154,7 @@ enum PPTXInventory {
                 for child in node.children {
                     let name = "{\(child.namespace)}\(child.name)"
                     counts[name, default: 0] += 1
-                    try walk(child, path: path + "/" + name + "[\(counts[name]!)]", owner: elementID)
+                    try walk(child, path: path + "/" + name + "[\(counts[name]!)]", owner: elementID, parent: node)
                 }
             }
             try walk(root, path: "{\(root.namespace)}\(root.name)[1]", owner: nil)
@@ -114,9 +162,11 @@ enum PPTXInventory {
         return .init(parts: package.parts, identities: identities, references: references, unresolvedScopes: scopes, uninspectedParts: uninspected)
     }
 
-    static func validateDeletion(_ graph: PackageGraph, part: String, removed: Set<String>, released: Set<String> = []) throws {
+    static func validateDeletion(_ graph: PackageGraph, part: String, removed: Set<String>, released: Set<String> = [], rewritesTiming: Bool = false) throws {
         for reference in graph.references where reference.targetPart == part && reference.targetElementID.map(removed.contains) == true {
             if reference.kind == .connector, reference.location.elementID.map(released.contains) == true { continue }
+            // 書き直す時間構造の参照は、書いた後に調べる。
+            if reference.kind == .timing, rewritesTiming { continue }
             if reference.location.elementID.map(removed.contains) != true {
                 throw SlideError.unsafeEdit("削除要素を参照しています: \(reference.location.path)")
             }
@@ -124,7 +174,7 @@ enum PPTXInventory {
         for reference in graph.references where reference.knowledge == .unknown && reference.targetPart == part {
             if reference.location.elementID.map(removed.contains) != true { throw SlideError.unsafeEdit("削除要素への未知参照を判断できません: \(reference.location.path)") }
         }
-        for scope in graph.unresolvedScopes where (scope.part == part || scope.slideID == nil) && scope.elementID.map(removed.contains) != true {
+        for scope in ambiguousScopes(graph, part: part, owners: Set(graph.identities.filter { $0.elementID == nil }.map(\.part)).subtracting([part])) where (scope.part == part || scope.slideID == nil) && scope.elementID.map(removed.contains) != true {
             throw SlideError.unsafeEdit("削除要素への未知参照を判断できません: \(scope.path)")
         }
     }

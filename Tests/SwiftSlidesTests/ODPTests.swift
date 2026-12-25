@@ -42,9 +42,9 @@ private let foNS = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
     #expect(first.notes?.plainText == "Fictional notes")
     #expect(p.preservationSummary.originalBytes == data.count)
     #expect(!p.readDiagnostics.isEmpty)
-    #expect(throws:SlideError.self) { try p.write().data }
-    #expect(throws:SlideError.self) { try p.write(as:.pptx).data }
-    #expect(try p.planWrite().canSave == false)
+    #expect(try p.write().data == data)
+    #expect(try Presentation(data:p.write(as:.pptx).data).slides.count == 2)
+    #expect(try p.planWrite().canSave)
     #expect(try Presentation.inspect(data).slideCount == 2)
 }
 @Test func odpUnknownExternalAndNotesOmissionRemainVisible() throws {
@@ -85,7 +85,8 @@ private let foNS = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
     #expect(p.plainText.contains("売上成長"))
     #expect(p.native.slides[0].notes?.plainText.contains("架空データ") == true)
     #expect(p.readWarnings.allSatisfy { !$0.part.isEmpty })
-    #expect(p.readWarnings.contains { $0.code == .unsupportedContent })
+    // マスターの外観は共通モデルに入れない。失う内容ではないので、書式の警告になる。
+    #expect(p.readWarnings.contains { $0.code == .uninterpretedFormatting } && !p.readWarnings.contains { $0.code == .unsupportedContent })
 }
 @Test func odpRejectsAggregateSpaceExpansionAndDTD() throws {
     let bomb = try changedFixture("styles.odp") { parts in

@@ -89,11 +89,17 @@ package struct ModelConversion {
         result.kerningThreshold = appearance.kerning
         return result
     }
+    private func levels(_ native: NativeDetails.TextListStyle?) -> [TextLevelStyle] {
+        guard let levels = native?.levels, let last = levels.keys.max(), last >= 0 else { return [] }
+        var result = (0...last).map { index in levels[index].map { TextLevelStyle(paragraph: $0.paragraph, text: style($0.text)) } ?? .init() }
+        while result.last == TextLevelStyle() { result.removeLast() }
+        return result
+    }
     package func text(_ native: NativeDetails.TextBody) -> TextBody {
         var result = TextBody(paragraphs: native.paragraphs.map { source in
             var paragraph = Paragraph(runs: source.runs.map { source in
                 var run = TextRun(source.text, style: style(source.style), link: source.link)
-                if let equation = source.equation { run.content = .equation(self.equation(equation)) }
+                if let equation = source.equation { run.content = .equation(Equation(equation)) }
                 else if let field = source.field { run.content = .field(.init(.init(rawValue: field.type), cachedText: field.cachedText)) }
                 return run
             }, style: source.style)
@@ -101,16 +107,15 @@ package struct ModelConversion {
             return paragraph
         })
         result.insets = native.insets; result.verticalAlignment = native.verticalAlignment; result.wrapsText = native.wrapsText
-        result.autofit = native.autofit; result.direction = native.direction; result.columnCount = native.columnCount; result.columnSpacing = native.columnSpacing
+        result.autofit = native.autofit; result.direction = native.direction; result.columnCount = native.columnCount; result.columnSpacing = native.columnSpacing; result.levelStyles = levels(native.listStyle)
         return result
-    }
-    private func equation(_ native: NativeDetails.Equation) -> Equation {
-        .init(lexicalText: native.lexicalText, display: native.root.kind == .paragraph || native.root.attributes["display"] == "block" ? .block : .inline, sourceHash: native.identity)
     }
 
     // MARK: 図形
 
     private func path(_ native: NativeDetails.Element) -> ShapePath? {
+        // 名前で分かる図形は、同じ形を表すパスよりも名前を使う。
+        if native.enhancedGeometry != nil { if native.geometry != nil { return nil }; if let path = native.enhancedGeometry?.evaluatedPath { return path } }
         let frame = native.frame.map(\.size) ?? .init(width: 0, height: 0)
         func unmodeled() -> ShapePath { var path = ShapePath(size: frame); path.hasUnmodeledContent = true; return path }
         guard let custom = native.customGeometry else {
@@ -201,8 +206,10 @@ package struct ModelConversion {
             content = .media(media.kind == .audio || asset.contentType.hasPrefix("audio/") ? .init(audio: asset, icon: poster) : .init(video: asset, poster: poster))
         } else if let chart = native.chart, !chart.groups.isEmpty || !chart.axes.isEmpty { content = .chart(try self.chart(chart)) }
         else if let diagram = native.diagram { content = .diagram(.init(layoutName: diagram.layoutName ?? "", nodes: diagram.nodes)) }
-        else if let equation = native.equation {
-            content = .shape(.init(geometry == .inherited ? .rectangle : geometry, text: .init(paragraphs: [.init(runs: [.init(equation: self.equation(equation))])]), isTextBox: true))
+        else if let model = native.model3D, let resource = asset(path: model.model.path, external: model.model.externalTarget), let poster = asset(path: model.poster?.path, external: model.poster?.externalTarget) {
+            content = .model3D(.init(resource, poster: .init(asset: poster), rotation: .init(x: model.rotation?.latitude ?? 0, y: model.rotation?.longitude ?? 0, z: model.rotation?.revolution ?? 0)))
+        } else if let equation = native.equation {
+            content = .shape(.init(geometry == .inherited ? .rectangle : geometry, text: .init(paragraphs: [.init(runs: [.init(equation: Equation(equation))])]), isTextBox: true))
         } else {
             switch native.kind {
             case .shape: content = .shape(.init(geometry, text: native.text.map(text), isTextBox: native.isTextBox))
@@ -234,14 +241,14 @@ package struct ModelConversion {
             switch name {
             case "barChart", "bar3DChart": return group.orientation == "bar" ? .bar : .column
             case "bar": return group.orientation == "bar" ? .bar : .column
-            case "lineChart", "line3DChart": return .line
-            case "areaChart", "area3DChart": return .area
+            case "lineChart", "line3DChart", "line": return .line
+            case "areaChart", "area3DChart", "area": return .area
             case "pieChart", "pie3DChart", "circle": return .pie
             case "doughnutChart", "ring": return .doughnut
-            case "scatterChart": return .scatter
-            case "bubbleChart": return .bubble
-            case "radarChart", "filled-radar": return .radar
-            case "stockChart": return .stock
+            case "scatterChart", "scatter": return .scatter
+            case "bubbleChart", "bubble": return .bubble
+            case "radarChart", "filled-radar", "radar": return .radar
+            case "stockChart", "stock": return .stock
             case "surfaceChart", "surface3DChart": return .init(rawValue: "surface")
             case "ofPieChart": return .init(rawValue: "ofPie")
             default: return .init(rawValue: group.kind)
@@ -285,6 +292,7 @@ package struct ModelConversion {
         var result = Chart(first.map(kind) ?? .init(rawValue: "unknown"), grouping: grouping(first?.grouping), title: native.title, categories: .labels([]), isLinked: native.externalData?.externalTarget != nil)
         let source = native.groups.lazy.flatMap(\.series).first { $0.categories != nil }
         if ![.scatter, .bubble].contains(result.kind) { result.categories = try categories(source?.categories) }
+        var ordered: [(order: Int?, series: Chart.Series)] = []
         for group in native.groups {
             let groupKind = kind(group), isSecondary = !group.axisIDs.isEmpty && first.map { Set($0.axisIDs).isDisjoint(with: group.axisIDs) } == true
             for item in group.series {
@@ -302,14 +310,18 @@ package struct ModelConversion {
                 if grouping(group.grouping) != result.grouping { series.grouping = grouping(group.grouping) }
                 series.numberFormat = (item.values ?? item.yValues)?.formatCode; series.fill = fill(item.fill); series.stroke = item.stroke
                 series.isSmoothed = item.isSmoothed ?? false; series.marker = item.marker; series.labels = item.labels
-                result.series.append(series)
+                series.pointStyles = item.pointStyles ?? [:]; series.trendlines = item.trendlines ?? []; series.errorBars = item.errorBars
+                ordered.append((item.order, series))
             }
         }
+        // 組合せグラフの系列は、種類をまたいで番号の順に並ぶ。
+        result.series = Self.seriesOrder(ordered.map(\.order)).map { ordered[$0].series }
         func axis(_ native: NativeDetails.ChartAxis) -> Chart.Axis {
             var result = Chart.Axis(title: native.title, minimum: native.minimum, maximum: native.maximum, majorUnit: native.scale?.majorUnit, numberFormat: native.numberFormat, isVisible: native.isDeleted != true)
             result.minorUnit = native.scale?.minorUnit; result.logarithmBase = native.logarithmicBase; result.isReversed = native.scale?.reversed ?? false
             result.labelPosition = native.scale?.tickLabelPosition.flatMap { ["low": .low, "high": .high, "none": Chart.Axis.LabelPosition.none][$0] } ?? .nextToAxis
             result.majorGridlines = native.majorGridlines; result.minorGridlines = native.minorGridlines
+            result.titleStyle = native.titleStyle; result.labelStyle = native.labelStyle; result.stroke = native.stroke
             return result
         }
         func belongs(_ axis: NativeDetails.ChartAxis) -> Bool { first.map { $0.axisIDs.isEmpty || axis.id.map($0.axisIDs.contains) ?? true } ?? true }
@@ -319,10 +331,28 @@ package struct ModelConversion {
         else if primary.count > 1 { result.categoryAxis = axis(primary.removeFirst()) }
         if let value = primary.first { result.valueAxis = axis(value) }
         if let secondary = valueAxes.first(where: { !belongs($0) || $0.kind == "secondary-y" }) { result.secondaryValueAxis = axis(secondary) }
-        if let position = native.legendPosition { result.legend = .init(["l": .left, "t": .top, "b": .bottom, "tr": .topRight, "start": .left, "top": .top, "bottom": .bottom][position] ?? .right, overlapsPlot: native.legendOverlapsPlot ?? false) }
+        if let position = native.legendPosition { result.legend = .init(["l": .left, "t": .top, "b": .bottom, "tr": .topRight, "start": .left, "top": .top, "bottom": .bottom][position] ?? .right, overlapsPlot: native.legendOverlapsPlot ?? false); result.legend?.textStyle = native.legendStyle }
+        result.titleStyle = native.titleStyle; result.textStyle = native.textStyle; result.plotFill = native.plotFill
         result.labels = first?.labels; result.blankDisplay = ["zero": .zero, "span": .connect][native.blankDisplay ?? ""] ?? .gap
-        result.columnGap = first?.columnGap; result.columnOverlap = first?.columnOverlap; result.holeSize = first?.holeSize; result.startAngle = first?.startAngle
+        let groups = native.groups.lazy
+        result.columnGap = groups.compactMap(\.columnGap).first; result.columnOverlap = groups.compactMap(\.columnOverlap).first; result.holeSize = groups.compactMap(\.holeSize).first; result.startAngle = groups.compactMap(\.startAngle).first
         return result
+    }
+    /// 番号がそろっていれば番号の順、欠けや重複があれば元の順。
+    package static func seriesOrder(_ orders: [Int?]) -> [Int] {
+        let values = orders.compactMap(\.self)
+        guard values.count == orders.count, Set(values).count == values.count else { return Array(orders.indices) }
+        return orders.indices.sorted { orders[$0]! < orders[$1]! }
+    }
+    /// 日付のシリアル値。1900年方式の架空の2月29日を数える。
+    package static func serial(_ date: Chart.CalendarDate, uses1904: Bool) throws -> Double {
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let parts = DateComponents(year: date.year, month: date.month, day: date.day), start = DateComponents(year: uses1904 ? 1904 : 1899, month: uses1904 ? 1 : 12, day: uses1904 ? 1 : 30)
+        guard let value = calendar.date(from: parts), let epoch = calendar.date(from: start), calendar.dateComponents([.year, .month, .day], from: value) == parts,
+              let days = calendar.dateComponents([.day], from: epoch, to: value).day else { throw SlideError.invalidModel("チャート: 日付が不正です") }
+        let serial = !uses1904 && days < 61 ? days - 1 : days
+        guard serial >= (uses1904 ? 0 : 1) else { throw SlideError.invalidModel("チャート: 1900年より前の日付は保存できません") }
+        return Double(serial)
     }
     private static func dates(_ serials: [Double], uses1904: Bool) -> [Chart.CalendarDate]? {
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -345,11 +375,16 @@ package struct ModelConversion {
         result.isHidden = native.isHidden; result.showsMasterShapes = native.showsMasterShapes; result.layoutID = native.layoutPath
         result.transition = native.transition.map(transition)
         result.animations = native.timing.map(animations) ?? []
-        result.comments = comments(native)
+        result.comments = comments(native, elements: result.elements)
         return result
     }
     private func transition(_ native: NativeDetails.SlideTransition) -> SlideTransition {
-        .init(.init(name: native.effect ?? "none", options: native.effectAttributes ?? [:]), duration: native.durationMilliseconds.map { .milliseconds(Int64($0)) }, advancesOnClick: native.advancesOnClick ?? true,
+        // 省略した指定は、書式の既定値で補う。
+        var options = native.effectAttributes ?? [:]
+        if ["0", "false"].contains(options["thruBlk"]) { options["thruBlk"] = nil }
+        if ["push", "wipe", "cover", "pull"].contains(native.effect), options["dir"] == nil { options["dir"] = "l" }
+        if native.effect == "morph", options["option"] == nil { options["option"] = "byObject" }
+        return .init(.init(name: native.effect ?? "none", options: options), duration: native.durationMilliseconds.map { .milliseconds(Int64($0)) }, advancesOnClick: native.advancesOnClick ?? true,
               advancesAfter: native.advanceAfterMilliseconds.map { .milliseconds(Int64($0)) }, sound: native.sound.flatMap { asset(path: $0.path, external: $0.externalTarget) })
     }
     /// 効果を一項目ずつ、元の順で返す。意味は解釈しない。
@@ -367,6 +402,7 @@ package struct ModelConversion {
             if let range = first(shape, "pRg"), let start = range.attributes["st"].flatMap(Int.init), let end = range.attributes["end"].flatMap(Int.init), start >= 0, start <= end { return .paragraphs(start...end, of: id) }
             return .element(id)
         }
+        func value(_ node: Node, _ name: String) -> String? { node.attributes.first { $0.key.hasSuffix("|" + name) }?.value }
         func visit(_ node: Node, trigger: String?, depth: Int) {
             guard depth < 256 else { return }
             var trigger = trigger
@@ -385,6 +421,13 @@ package struct ModelConversion {
                 func seconds(_ key: String) -> Duration { node.attributes[key].flatMap(Double.init).flatMap { $0.isFinite && abs($0) < 1e9 ? .seconds($0) : nil } ?? .zero }
                 result.append(.init(id: id, .unmodeled(name: node.attributes["effect"] ?? ""), target: .element(node.attributes["target"] ?? ""), start: node.attributes["automatic"] == "1" ? .afterPrevious : .onClick, duration: seconds("duration"), delay: seconds("delay")))
                 return
+            } else if node.namespace.contains("opendocument"), let name = value(node, "preset-id"), value(node, "preset-class") != nil {
+                // 一つの効果を作る複数の時間指定は、一項目にまとめる。
+                func target(_ node: Node) -> String? { value(node, "targetElement") ?? node.children.lazy.compactMap(target).first }
+                func seconds(_ raw: String?) -> Duration? { raw.flatMap { $0.hasSuffix("s") ? Double($0.dropLast()) : nil }.flatMap { $0.isFinite && abs($0) < 1e9 ? .seconds($0) : nil } }
+                func longest(_ node: Node) -> Duration { node.children.map(longest).reduce(seconds(value(node, "dur")) ?? .zero, max) }
+                let start: SlideAnimation.Start = switch value(node, "node-type") { case "with-previous": .withPrevious; case "after-previous": .afterPrevious; default: .onClick }
+                result.append(.init(id: "timing-\(result.count)", .unmodeled(name: name), target: .element(target(node) ?? ""), start: start, duration: longest(node), delay: seconds(value(node, "begin")) ?? .zero)); return
             } else if node.namespace.contains("opendocument"), let id = node.attributes.first(where: { $0.key.hasSuffix("|targetElement") })?.value {
                 result.append(.init(id: "timing-\(result.count)", .unmodeled(name: node.name), target: .element(id), start: .onClick, duration: .zero, delay: .zero)); return
             }
@@ -393,21 +436,27 @@ package struct ModelConversion {
         visit(timing.root, trigger: nil, depth: 0)
         return result
     }
-    private func comments(_ native: NativeDetails.Slide) -> [SlideComment] {
+    private func comments(_ native: NativeDetails.Slide, elements: [Element]) -> [SlideComment] {
         func point(_ x: Double?, _ y: Double?) -> Point? { x.flatMap { x in y.map { .init(x: x, y: $0) } } }
         func author(_ name: String?, _ initials: String?, _ id: String?) -> SlideComment.Author { .init(name ?? id ?? "", initials: initials) }
         var result: [SlideComment] = []
         for (index, comment) in (native.comments ?? []).enumerated() {
             let id = [comment.authorID, comment.id].compactMap(\.self).joined(separator: "-")
-            result.append(.init(id: id.isEmpty ? "comment-\(index)" : id, text: .init(comment.text), author: author(comment.authorName, comment.authorInitials, comment.authorID), created: Self.date(comment.dateTime), anchor: .slide, position: point(comment.x, comment.y)))
+            result.append(.init(id: id.isEmpty ? "comment-\(index)" : id, text: .init(comment.text), author: author(comment.authorName, comment.authorInitials, comment.authorID), created: Self.date(comment.dateTime), anchor: .slide, position: comment.x == 0 && comment.y == 0 ? nil : point(comment.x, comment.y)))
         }
         for thread in native.commentThreads ?? [] {
-            func shape(_ node: SourceXMLNode) -> String? {
-                if ["spMk", "graphicFrameMk", "picMk", "cxnSpMk", "grpSpMk"].contains(node.name), let id = node.attributes["id"] { return id }
-                return node.children.lazy.compactMap(shape).first
+            func all(_ node: SourceXMLNode) -> [SourceXMLNode] { [node] + node.children.flatMap(all) }
+            func find(_ id: String, _ list: [Element]) -> Element? { list.lazy.compactMap { $0.id == id ? $0 : find(id, $0.children) }.first }
+            /// スライドにない図形を指すコメントは、スライドのコメントとして読む。
+            func anchor() -> SlideComment.Anchor {
+                let nodes = thread.anchors.first.map(all) ?? []
+                guard let id = nodes.last(where: { ["spMk", "graphicFrameMk", "picMk", "cxnSpMk", "grpSpMk"].contains($0.name) })?.attributes["id"], let element = find(id, elements) else { return .slide }
+                if let mark = nodes.first(where: { $0.name == "txMk" }), let start = mark.attributes["cp"].flatMap(Int.init), let length = mark.attributes["len"].flatMap(Int.init), start >= 0, (1..<Int(Int32.max)).contains(length),
+                   let range = element.text?.textRange(utf16: start..<start + length) { return .text(range, of: id) }
+                return .element(id)
             }
-            result.append(.init(id: thread.id, text: text(thread.text), author: author(thread.authorName, thread.authorInitials, thread.authorID), created: Self.date(thread.created), anchor: thread.anchors.lazy.compactMap(shape).first.map { .element($0) } ?? .slide,
-                position: point(thread.x, thread.y), isResolved: thread.status == "resolved", replies: thread.replies.map { .init(id: $0.id, text: text($0.text), author: author($0.authorName, $0.authorInitials, $0.authorID), created: Self.date($0.created)) }))
+            result.append(.init(id: thread.id, text: text(thread.text), author: author(thread.authorName, thread.authorInitials, thread.authorID), created: Self.date(thread.created), anchor: anchor(),
+                position: point(thread.x, thread.y), isResolved: ["resolved", "closed"].contains(thread.status), replies: thread.replies.map { .init(id: $0.id, text: text($0.text), author: author($0.authorName, $0.authorInitials, $0.authorID), created: Self.date($0.created)) }))
         }
         return result
     }
@@ -428,16 +477,18 @@ package struct ModelConversion {
         .init(id: native.path, name: native.name, kind: native.layoutType.map(SlideLayout.Kind.init(rawValue:)), elements: try elements(native.elements), background: fill(native.background), showsMasterShapes: native.showsMasterShapes)
     }
     package mutating func master(_ native: NativeDetails.SlideMasterPart, theme: Theme, layouts: [SlideLayout]) throws -> SlideMaster {
-        func levels(_ key: String) -> [TextLevelStyle] {
-            guard let levels = native.textStyles[key]?.levels, let last = levels.keys.max(), last >= 0 else { return [] }
-            return (0...last).map { index in levels[index].map { .init(paragraph: $0.paragraph, text: style($0.text)) } ?? .init() }
-        }
+        func levels(_ key: String) -> [TextLevelStyle] { self.levels(native.textStyles[key]) }
         return .init(id: native.path, name: native.name, theme: theme, background: fill(native.background), elements: try elements(native.elements), titleStyles: levels("titleStyle"), bodyStyles: levels("bodyStyle"), otherStyles: levels("otherStyle"), layouts: layouts)
     }
     package static func theme(_ native: NativeDetails.ThemePart) -> Theme {
         var colors = ThemeColors()
         for (name, slot) in ThemeColors.slots { if let color = native.colors[name] { colors[keyPath: slot] = color } }
-        return .init(name: native.name, titleFont: native.titleFont, bodyFont: native.bodyFont, colors: colors)
+        // テーマの空のフォント名は、指定がないことを表す。
+        func font(_ native: Font) -> Font {
+            func name(_ value: String?) -> String? { value.flatMap { $0.isEmpty ? nil : $0 } }
+            return .init(family: name(native.family), eastAsianFamily: name(native.eastAsianFamily), complexScriptFamily: name(native.complexScriptFamily), supplementalFamilies: native.supplementalFamilies)
+        }
+        return .init(name: native.name, titleFont: font(native.titleFont), bodyFont: font(native.bodyFont), colors: colors)
     }
 }
 extension NativeDetails.Element {

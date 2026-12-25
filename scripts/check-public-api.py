@@ -53,6 +53,26 @@ precondition(flow.elements.last?.id == joined && flow.elements.last?.frame == Re
 do { try flow.addConnector(from: .edge(.right, of: first), to: .site(0, of: "missing")); fatalError("missing element") } catch SlideError.elementNotFound(id: "missing") {}
 var secured = Presentation(); secured.macroProject = Asset(data: Data(), contentType: "application/vnd.ms-office.vbaProject"); secured.removeSignatures()
 precondition(secured.signatureStatus == .unsigned && secured.macroProject != nil)
+var figures = Chart(.column, title: "Sales", categories: ["Q1", "Q2"]); figures.addSeries(values: [1, nil], name: "A"); figures.addSeries(values: [0.1, 0.2], kind: .line, axis: .secondary)
+figures.series[0].pointStyles = [0: Chart.PointStyle(fill: .solid(.black))]; figures.series[1].marker = Chart.Marker(.circle, size: 7); figures.legend = Chart.Legend(.bottom); try figures.validate()
+var board = Slide(); let chartID = board.addChart(figures, frame: Rect(x: 0, y: 0, width: 300, height: 200), alternativeText: "Sales"); try board.editElement(id: chartID) { try $0.editChart { $0.kind = .bar; $0.series[1].kind = .bar } }
+precondition(board.elements[0].chart?.kind == .bar && Chart.Kind.stock.isAuthorable && !Chart.Kind.waterfall.isAuthorable)
+var planned = Presentation(); let coverID = try planned.addSlide(layout: .title) { try $0.setText("Plan", in: .title); try $0.setText("2027", in: .subtitle) }
+try planned.addSlide(layout: .titleAndContent) { try $0.setContent(.chart(figures), in: .content) }; try planned.changeLayout(ofSlide: coverID, to: .titleOnly)
+try planned.editLayout(.blank) { $0.addPlaceholder(Placeholder(.picture, index: 20), frame: Rect(x: 0, y: 0, width: 10, height: 10), prompt: "Photo") }; planned.masters[0].bodyStyles[0].text.bold = true
+precondition(planned.slides.count == 2 && planned.masters[0].layouts.count == 6 && TextBody().levelStyles.isEmpty)
+var moving = Slide(); let heading = moving.addText("Plan", frame: Rect(x: 0, y: 0, width: 100, height: 40)); moving.transition = SlideTransition(.push(from: .right), duration: .milliseconds(600))
+moving.addAnimation(.entrance(.fade), to: heading, start: .afterPrevious); moving.addAnimation(SlideAnimation(.emphasis(.pulse), target: .element(heading)))
+var playback = Media.Playback(start: .automatically, volume: 0.6); playback.trimStart = .seconds(2)
+let clip = moving.addMedia(Media(video: Asset(data: Data([0]), contentType: "video/mp4"), playback: playback), frame: Rect(x: 0, y: 50, width: 160, height: 90)); moving.addAnimation(.exit(.fade), to: clip)
+try moving.removeElement(id: clip); precondition(moving.animations.count == 2 && moving.transition?.effect.isAuthorable == true)
+var reviewed = Slide(); let target = reviewed.addText("Plan", frame: Rect(x: 0, y: 0, width: 100, height: 40)); let note = reviewed.addComment("Check", author: "Fictional", created: Date(timeIntervalSince1970: 0), on: .element(target))
+try reviewed.editComment(id: note) { $0.replies.append(.init("Done", author: .init("Other", initials: "O"), created: Date(timeIntervalSince1970: 60))); $0.isResolved = true }
+reviewed.addEquation(try Equation(latex: "\\\\frac{1}{2}"), frame: Rect(x: 0, y: 50, width: 100, height: 40)); reviewed.addEquation(Equation(.fraction(.number("1"), .number("2"))), frame: Rect(x: 0, y: 90, width: 100, height: 40))
+try reviewed.addShapeDiagram(ShapeDiagram(.process, nodes: [.init("A"), .init("B", children: [.init("C")])]), frame: Rect(x: 0, y: 140, width: 400, height: 100))
+func modelAPI(_ data: Data, _ poster: Image, _ slide: inout Slide) { slide.addModel3D(Model3D(Asset(data: data, contentType: "model/gltf-binary"), poster: poster, rotation: .init(x: 10)), frame: Rect(x: 0, y: 0, width: 10, height: 10)) }
+try reviewed.editElement(id: target) { $0.shape3D = Shape3D(topBevel: .init(.softRound), depth: 10, material: .metal); $0.scene3D = Scene3D(camera: .isometricTopUp); $0.isDecorative = true; $0.link = .external("https://example.com") }
+precondition(reviewed.comments[0].isResolved && WriteOptions(commentStyle: .classic).commentStyle == .classic && Equation.supportedLaTeXCommands.contains("\\\\frac"))
 let policies: [LossPolicy] = [.reject, .report, .allow(["TXT-003"])]
 precondition(WriteOptions().losses == policies[0])
 func nativeValues(_ p: Presentation, slide: String, element: String) throws -> (NativeDetails.Element?, SourceXMLNode?) {
@@ -126,9 +146,11 @@ var p = try codecs.read(data, format: .odp).presentation
 let metadata = p.metadata
 let reader = try codecs.slideReader(data, format: .odp, options: .init(includesNotes: false))
 precondition(reader.summary.format == .odp && !reader.slideDescriptors.isEmpty)
-do { _ = try codecs.transaction(&p) { $0.metadata.title = "refuse" }; fatalError("ODP write") }
-catch SlideError.unsafeEdit(_) {}
-precondition(p.metadata == metadata)
+let saved = try codecs.transaction(&p) { $0.metadata.title = "ODP title" }
+precondition(try p.metadata != metadata && codecs.read(saved.data).presentation.metadata.title == "ODP title")
+do { _ = try codecs.transaction(&p) { $0.metadata.title = "refuse"; $0.slides[0].elements[0].frame = Rect(x: 0, y: 0, width: -1, height: 1) }; fatalError("ODP size") }
+catch SlideError.invalidModel(_) {}
+precondition(p.metadata.title == "ODP title")
 let semantic = try codecs.read(contentsOf: URL(fileURLWithPath: CommandLine.arguments[5])).presentation
 let details = try semantic.nativeDetails(ofSlide: semantic.slides[0].id)!
 let geometry = details.element(id: "enhanced")!.enhancedGeometry!
@@ -173,6 +195,13 @@ func asyncAPIs(_ p: Presentation, _ bytes: Data, _ url: URL) async throws {
     let saved = try await p.write(to: url, using: plan)
     print(read.warnings, summary.slideCount, reader.summary.slideCount, result.warnings, saved.warnings)
 }
+func convertAPI(_ source: URL, _ output: URL) async throws -> [SlideWarning] {
+    _ = try await CodecSet.all.convert(source, to: output, as: .pptx)
+    return try await Presentation.convert(source, to: output, as: .odp, writeOptions: .init(losses: .allow(["ANI-005"]))).warnings
+}
+var converted = Slide(); converted.addText("Plan", frame: Rect(x: 0, y: 0, width: 100, height: 40))
+let odpBytes = try Presentation(slides: [converted]).write(as: .odp, options: .init(losses: .report)).data
+precondition(try CodecSet.all.capabilities(for: .odp)[.convert] == .partial && Presentation(data: odpBytes).slides.count == 1)
 '''
 
 KEYNOTE = '''
@@ -180,6 +209,8 @@ let bytes = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))
 let set = CodecSet([.keynote])
 let read = try set.read(bytes)
 precondition(read.presentation.sourceFormat == .keynote && !read.presentation.slides.isEmpty)
+let interchange = try CodecSet([.keynote, .keyx]).write(read.presentation, as: .keyx, options: .init(losses: .report))
+precondition(interchange.data.starts(with: [0x50, 0x4B, 0x03, 0x04]))
 let inventory = try read.presentation.readKeynoteObjects()
 precondition(!inventory.objects.isEmpty)
 precondition(read.presentation.plainText.contains("Fictional"))
@@ -317,7 +348,7 @@ def main():
         (directory / 'Package.swift').write_text('''// swift-tools-version: 6.4
 import PackageDescription
 let package = Package(name: "APIClient", platforms: [.macOS(.v14)],
-    dependencies: [.package(path: %s)], targets: [%s])
+    dependencies: [.package(name: "SwiftSlides", path: %s)], targets: [%s])
 ''' % (json.dumps(str(ROOT)), targets))
         for name, products, body in CONFIGURATIONS:
             source = directory / 'Sources' / name / 'main.swift'

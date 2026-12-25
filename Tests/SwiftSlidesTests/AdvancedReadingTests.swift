@@ -69,19 +69,15 @@ func advancedProjectionPreservesUnrelatedEditsAndRefusesMutations(_ name: String
     func index(_ name: String) throws -> Int { try #require(p.slides[0].elements.firstIndex { $0.name == name }) }
     let gradient = try index("Gradient"), pattern = try index("Pattern"), picture = try index("Picture fill"), poster = try index("Audio poster")
     let image = try #require(p.slides[0].elements.firstIndex { if case .image = $0.content { true } else { false } })
-    // まだ保存できない項目は、値だけ変えて黙って捨てることをしない。
-    let mutations: [(inout Presentation) throws -> Void] = [
-        { $0.slides[0].transition?.advancesOnClick = false; $0.slides[0].transition?.duration = .seconds(9) },
-        { $0.slides[0].transition = nil },
-        { $0.slides[0].comments[0].text = .init("changed") },
-        { $0.slides[0].comments = [] },
-        { try $0.slides[0].elements[poster].editMedia { $0.playback.volume = 0.25 } }
-    ]
-    for (number, mutate) in mutations.enumerated() {
-        var candidate = p; try mutate(&candidate)
-        guard candidate.slides != p.slides else { Issue.record("変更\(number)がモデルに反映されていません"); continue }
-        #expect(throws:SlideError.self, "変更\(number)") { try candidate.write().data }
-    }
+    // コメントは変更と削除ができる。
+    var commented = p; commented.slides[0].comments[0].text = .init("changed")
+    #expect(try Presentation(data: commented.write().data).slides[0].comments.map(\.text.plainText) == ["changed"])
+    commented.slides[0].comments = []; #expect(try Presentation(data: commented.write().data).slides[0].comments.isEmpty)
+    // 再生設定は、解釈しない時間構造を残して書き足す。
+    var played = p; try played.slides[0].elements[poster].editMedia { $0.playback.volume = 0.25 }
+    let quiet = try Presentation(data: played.write().data)
+    #expect(quiet.slides[0].elements[poster].media?.playback.volume == 0.25)
+    #expect(quiet.native.slides[0].timing?.root.children.first?.children.first?.children.first?.children.first?.children.contains { $0.name == "par" } == true)
     // 別の種類の塗りと、継承への置き換えは保存できる。
     for (i, fill) in [(gradient, Fill.solid(.white)), (gradient, .pattern(.init(.percent50, foreground: .white, background: .black))), (pattern, nil), (picture, Fill.none)] {
         var candidate = p; candidate.slides[0].elements[i].fill = fill

@@ -1,8 +1,8 @@
 import Foundation
 import SlideCore
 
-private let diagramNamespaces = ["http://schemas.openxmlformats.org/drawingml/2006/diagram", "http://purl.oclc.org/ooxml/drawingml/diagram"]
-private let drawingNamespace = "http://schemas.microsoft.com/office/drawing/2008/diagram"
+let diagramNamespaces = ["http://schemas.openxmlformats.org/drawingml/2006/diagram", "http://purl.oclc.org/ooxml/drawingml/diagram"]
+let diagramDrawingNamespace = "http://schemas.microsoft.com/office/drawing/2008/diagram"
 extension PPTXReader {
     func diagram(_ graphic: MarkupNode?, rels: [String:Relationship], part: String) throws -> Diagram? {
         guard let node = graphic?.children.first(where:{ diagramNamespaces.contains($0.namespace) && $0.name == "relIds" }) else { return nil }
@@ -19,24 +19,30 @@ extension PPTXReader {
             if collectsDetails { dataXML = root.xml }
             nodes = try diagramNodes(root,part:path); texts = root.descendants("t").map(\.text)
             let dataRels = try relationships(from:path)
-            let extensions = root.descendants("dataModelExt",ns:drawingNamespace)
+            let extensions = root.descendants("dataModelExt",ns:diagramDrawingNamespace)
             if extensions.count > 1 { warn(path,root,.unsupportedContent,"複数のdiagram drawing参照を解決できません",feature:"OBJ-001") }
             else if let ext = extensions.first, let id = ext.attr("relId") ?? ext.rel("id") {
-                drawing = try partReference(id,rels:dataRels,part:path)
+                // PowerPointは、表示用の図形への関連をスライドのパーツに置く。
+                let isOnSlide = rels[id]?.type.hasSuffix("diagramDrawing") == true
+                drawing = isOnSlide ? try partReference(id,rels:rels,part:part) : try partReference(id,rels:dataRels,part:path)
                 if let target = drawing?.path {
                     guard target != path, target != part else { throw SlideError.corruptedPackage("循環したdiagram drawing参照") }
                     let saved = try tree(target)
-                    guard saved.namespace == drawingNamespace, saved.name == "drawing", let tree = saved.child("spTree",ns:drawingNamespace) else { throw SlideError.corruptedPackage("不正なdiagram drawing: \(target)") }
+                    guard saved.namespace == diagramDrawingNamespace, saved.name == "drawing", let tree = saved.child("spTree",ns:diagramDrawingNamespace) else { throw SlideError.corruptedPackage("不正なdiagram drawing: \(target)") }
                     // Office diagramのshape要素だけを共通parserへ投影。未知のgraphicFrame等はopaqueのまま。
                     let shapeNames: Set<String> = ["spTree","sp","grpSp","cxnSp","nvSpPr","nvGrpSpPr","nvCxnSpPr","cNvPr","cNvSpPr","cNvGrpSpPr","cNvCxnSpPr","nvPr","spPr","grpSpPr","txBody","style"]
                     func normalize(_ source: MarkupNode) throws -> MarkupNode {
                         try Task.checkCancellation()
-                        let convert = source.namespace == drawingNamespace && shapeNames.contains(source.name)
+                        let convert = source.namespace == diagramDrawingNamespace && shapeNames.contains(source.name)
                         let n = MarkupNode(name:source.name,namespace:convert ? NS.p : source.namespace,qualifiedName:convert ? "p:" + source.name : source.qualifiedName,attributes:source.attributes,attributeNames:source.attributeNames,namespaces:source.namespaces)
                         if convert { n.namespaces["p"] = NS.p }
                         n.content = try source.content.map { item in switch item { case .text(let text): return .text(text); case .node(let child): return .node(try normalize(child)) } }; return n
                     }
-                    let normalized = try normalize(tree), transform = normalized.child("grpSpPr")?.child("xfrm")
+                    let normalized = try normalize(tree)
+                    // 表示用の図形のIDはスライドの図形とは別で、0や重複がありうる。モデルでは区別できるように番号を付ける。
+                    var used: Set<String> = [], serial = 0; let common = normalized.descendants("cNvPr"), known = Set(common.compactMap { $0.attr("id") })
+                    for node in common { if let id = node.attr("id"), id == "0" || !used.insert(id).inserted { repeat { serial += 1 } while known.contains(String(serial)); node.set("id",String(serial)) } }
+                    let transform = normalized.child("grpSpPr")?.child("xfrm")
                     frame = rect(transform); childFrame = rect(transform,offset:"chOff",extent:"chExt")
                     var ids: Set<String> = []
                     projected = try elements(normalized,rels:relationships(from:target),part:target,slideID:nil,ids:&ids)

@@ -19,18 +19,21 @@ extension ODPPageParser {
             for child in node.children { try visit(child) }
         }
         try visit(node)
-        return .init(part:"content.xml",name:node.name,namespace:node.namespace,xml:node.xml,references:references)
+        return .init(part:part,name:node.name,namespace:node.namespace,xml:node.xml,references:references)
     }
     func media(_ node: MarkupNode) throws -> [MediaReference]? {
         var values:[MediaReference]=[]
         func visit(_ node: MarkupNode) throws {
             try Task.checkCancellation()
             if (node.namespace == ODF.draw && node.name == "plugin") || (node.namespace == ODF.anim && node.name == "audio") || (node.namespace == ODF.presentation && node.name == "sound") {
-                guard let href=node.odf(ODF.xlink,"href") else { throw SlideError.corruptedPackage("ODP media参照なし") }
+                guard let href=node.odf(ODF.xlink,"href") else {
+                    // 時間指定の音は、対象の要素が持つ資源を鳴らすことがある。
+                    if node.namespace == ODF.anim { return }
+                    throw SlideError.corruptedPackage("ODP media参照なし")
+                }
                 let ref=try reference(href),mime=node.odf(ODF.draw,"mime-type") ?? ref.path.flatMap { contentTypes[$0] }
                 let kind:MediaReference.Kind = node.name == "audio" || node.name == "sound" || mime?.hasPrefix("audio/") == true ? .audio : mime?.hasPrefix("video/") == true ? .video : .media
                 values.append(.init(kind:kind,reference:ref,contentType:mime,rawXML:node.xml))
-                warn(node,"媒体参照を読みます。外部取得・再生は行いません")
             }
             for child in node.children { try visit(child) }
         }
@@ -49,14 +52,15 @@ extension ODPPageParser {
             }
             let children=try timeNodes.map(time)
             slide.timing = .init(root:.init(name:"pageTiming",namespace:ODF.anim,children:children),targetElementIDs:targets,rawXML:timeNodes.map(\.xml).joined())
-            for n in timeNodes { warn(n,"ODPの時間値・trigger・対象を字句値で保持します。再生評価は行いません") }
+            if !targets.isEmpty { for n in timeNodes { warn(n,"ODPの動きは名前だけを共通モデルに入れます",code:.uninterpretedFormatting,feature:"ANI-005") } }
         }
-        let annotations=node.descendants("annotation",ns:ODF.office)
+        let annotations = node.children(ODF.office, "annotation")
         if !annotations.isEmpty {
-            slide.comments=try annotations.map { n in
-                let paragraphs=try n.children.filter { $0.namespace == ODF.text && ["p","h"].contains($0.name) }.map(paragraph)
-                return .init(id:n.odf(ODF.office,"name"),authorName:n.child("creator",ns:NS.dc)?.text,dateTime:n.child("date",ns:NS.dc)?.text,
-                    text:paragraphs.map(\.plainText).joined(separator:"\n"),part:"content.xml",rawXML:n.xml)
+            slide.comments = try annotations.enumerated().map { index, n in
+                if flag(n.odf(ODF.loext, "resolved")) == true { resolvedComments.insert(index) }
+                let paragraphs = try n.children.filter { $0.namespace == ODF.text && ["p", "h", "list"].contains($0.name) }.flatMap { try $0.name == "list" ? $0.descendants("p", ns: ODF.text).map { try paragraph($0) } : [paragraph($0)] }
+                return .init(id: n.odf(ODF.office, "name"), authorName: n.child("creator", ns: NS.dc)?.text, authorInitials: n.child("creator-initials", ns: ODF.meta)?.text ?? n.child("sender-initials", ns: ODF.loext)?.text, dateTime: n.child("date", ns: NS.dc)?.text,
+                    x: try points(n.odf(ODF.svg, "x")), y: try points(n.odf(ODF.svg, "y")), text: paragraphs.map(\.plainText).joined(separator: "\n"), part: part, rawXML: n.xml)
             }
         }
         // ページ時間構造の音を、図形のpluginと重複させず返す。

@@ -14,6 +14,11 @@ package enum ODF {
     static let fo = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
     static let xlink = "http://www.w3.org/1999/xlink"
     static let manifest = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"
+    static let loext = "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0"
+    static let drawooo = "http://openoffice.org/2010/draw"
+    static let meta = "urn:oasis:names:tc:opendocument:xmlns:meta:1.0"
+    static let dr3d = "urn:oasis:names:tc:opendocument:xmlns:dr3d:1.0"
+    static let number = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0"
     static let mime = "application/vnd.oasis.opendocument.presentation"
     static func key(_ ns: String, _ name: String) -> String { "\(ns)|\(name)" }
     static func length(_ value: String) throws -> Double {
@@ -44,6 +49,16 @@ public struct ODPResolvedStyle: Sendable, Equatable, Codable {
     public let origins: [String: ODPStyleOrigin]
     public let unresolved: [String]
 }
+/// 一つの書式が持つ値と、`style:columns`のような子要素。
+struct ODPProperties: Sendable, Equatable {
+    var values: [String: String] = [:]
+    var children: [String: ODFNode] = [:]
+    subscript(_ name: String) -> String? { values[ODFNode.key(name)] }
+    var isEmpty: Bool { values.isEmpty && children.isEmpty }
+    mutating func merge(_ other: ODPProperties) { values.merge(other.values) { $1 }; children.merge(other.children) { $1 } }
+    /// 受け継ぐ値と同じ値を除く。
+    func removing(_ base: ODPProperties) -> ODPProperties { .init(values: values.filter { base.values[$0.key] != $0.value }, children: children.filter { base.children[$0.key] != $0.value }) }
+}
 /// content/stylesのautomatic scope、family、named parentを分離した不変索引。
 public struct ODPStyleIndex: Sendable {
     public init(data: Data, limits: PackageLimits = .init()) throws {
@@ -57,31 +72,43 @@ public struct ODPStyleIndex: Sendable {
         let name: String
         let family: String
         let parent: String?
-        let properties: [String: String]
+        let properties: ODPProperties
         let origin: ODPStyleOrigin
+        let dataStyle: String?
     }
     private struct Master: Sendable { let style: String?; let layout: String? }
     private var named: [String: Record] = [:]
     private var automatic: [String: Record] = [:]
     private var defaults: [String: Record] = [:]
     private var masters: [String: Master] = [:]
+    private var masterNodes: [String: ODFNode] = [:]
     private let inheritanceLimit: Int
     private var layouts: [String: [String: String]] = [:]
+    /// グラデーション・破線・矢印・塗りの画像と、箇条書き・数値の書式。
+    private var definitions: [String: ODFNode] = [:]
+    private var fonts: [String: String] = [:]
     private static func key(_ family: String, _ name: String) -> String { "\(family)|\(name)" }
     package init(content: MarkupNode, styles: MarkupNode, limits: PackageLimits) throws {
         inheritanceLimit = limits.maxXMLDepth
         for (root, part) in [(styles,"styles.xml"),(content,"content.xml")] {
+            for face in root.child("font-face-decls",ns:ODF.office)?.children(ODF.style,"font-face") ?? [] {
+                if let name = face.odf(ODF.style,"name"), let family = face.odf(ODF.svg,"font-family") { fonts[name] = Self.unquoted(family) }
+            }
             for container in root.children where container.namespace == ODF.office && ["styles","automatic-styles"].contains(container.name) {
+                for node in container.children where [ODF.draw,ODF.text,ODF.number].contains(node.namespace) {
+                    guard let name = node.odf(ODF.draw,"name") ?? node.odf(ODF.style,"name") else { continue }
+                    definitions["\(node.namespace == ODF.draw ? "" : part)|\(node.namespace == ODF.number ? "data" : node.name)|\(name)"] = ODFNode(node)
+                }
                 for node in container.children where node.namespace == ODF.style {
                     if node.name == "page-layout", let name = node.odf(ODF.style,"name") {
                         guard layouts[name] == nil else { throw SlideError.corruptedPackage("重複page-layout: \(name)") }
-                        layouts[name] = Self.properties(node)
+                        layouts[name] = Self.properties(node).values
                         continue
                     }
                     guard ["style","default-style"].contains(node.name), let family = node.odf(ODF.style,"family") else { continue }
                     let name = node.odf(ODF.style,"name") ?? ""
                     let kind: ODPStyleOrigin.Kind = node.name == "default-style" ? .defaultStyle : container.name == "automatic-styles" ? .automatic : .named
-                    let record = Record(name:name,family:family,parent:node.odf(ODF.style,"parent-style-name"),properties:Self.properties(node),origin:.init(kind:kind,part:part,name:name.isEmpty ? nil : name))
+                    let record = Record(name:name,family:family,parent:node.odf(ODF.style,"parent-style-name"),properties:Self.properties(node),origin:.init(kind:kind,part:part,name:name.isEmpty ? nil : name),dataStyle:node.odf(ODF.style,"data-style-name"))
                     let key = Self.key(family,name)
                     switch kind {
                     case .defaultStyle:
@@ -97,23 +124,67 @@ public struct ODPStyleIndex: Sendable {
         }
         for node in styles.child("master-styles",ns:ODF.office)?.children(ODF.style,"master-page") ?? [] {
             guard let name = node.odf(ODF.style,"name"), masters[name] == nil else { throw SlideError.corruptedPackage("不正または重複master-page") }
+            masterNodes[name] = ODFNode(node)
             masters[name] = .init(style:node.odf(ODF.draw,"style-name"),layout:node.odf(ODF.style,"page-layout-name"))
         }
         // 使用されない循環も壊れたstyle graphとして拒否する。
         for record in named.values { _ = try resolve(name:record.name,family:record.family) }
     }
-    private static func properties(_ node: MarkupNode) -> [String:String] {
-        var result: [String:String] = [:]
-        for child in node.children where child.namespace == ODF.style && child.name.hasSuffix("-properties") {
-            result.merge(child.attributes) { _, new in new }
+    private static func properties(_ node: MarkupNode) -> ODPProperties {
+        var result = ODPProperties()
+        for child in node.children where [ODF.style,ODF.loext].contains(child.namespace) && child.name.hasSuffix("-properties") {
+            result.values.merge(child.attributes) { _, new in new }
+            for item in child.children { result.children[item.name] = ODFNode(item) }
         }
         return result
     }
+    static func unquoted(_ family: String) -> String {
+        let first = family.split(separator:",").first.map(String.init) ?? family
+        return first.trimmingCharacters(in:CharacterSet(charactersIn:"'\" "))
+    }
+    func font(_ name: String) -> String? { fonts[name] }
+    /// `draw:gradient`などの定義。
+    func definition(_ kind: String, _ name: String?) -> ODFNode? { name.flatMap { definitions["|\(kind)|\($0)"] } }
+    func dataStyle(ofStyle name: String?, family: String, part: String) -> MarkupNode? {
+        guard let name, let style = (automatic["\(part)|\(Self.key(family,name))"] ?? named[Self.key(family,name)])?.dataStyle else { return nil }
+        return (definitions["\(part)|data|\(style)"] ?? definitions["styles.xml|data|\(style)"])?.markup
+    }
+    func list(_ name: String?, part: String) -> ODFNode? {
+        guard let name else { return nil }
+        return definitions["\(part)|list-style|\(name)"] ?? definitions["styles.xml|list-style|\(name)"]
+    }
+    /// 自動スタイルに直接書かれた値。
+    func own(_ name: String?, family: String, part: String) -> ODPProperties { name.flatMap { automatic["\(part)|\(Self.key(family,$0))"]?.properties } ?? .init() }
+    /// 既定・親・自動スタイルを重ねた値。`includesOwn`をfalseにすると、自動スタイル自身の値を除く。
+    func inherited(_ name: String?, family: String, part: String, includesDefault: Bool = true, includesOwn: Bool = true) -> ODPProperties {
+        var result = ODPProperties(), records: [Record] = []
+        if includesDefault { result = defaults[family]?.properties ?? (family == "presentation" ? defaults["graphic"]?.properties : nil) ?? result }
+        guard let name else { return result }
+        var current = automatic["\(part)|\(Self.key(family,name))"]
+        if let record = current { if includesOwn { records.append(record) }; current = record.parent.flatMap { named[Self.key(family,$0)] } } else { current = named[Self.key(family,name)] }
+        // 循環は索引を作るときに拒否している。
+        while let record = current, records.count < inheritanceLimit { records.append(record); current = record.parent.flatMap { named[Self.key(family,$0)] } }
+        for record in records.reversed() { result.merge(record.properties) }
+        return result
+    }
+    /// 自動スタイルの親。名前つきのスタイルを直接指していればそれ自身。
+    func namedParent(_ name: String?, family: String, part: String) -> String? {
+        guard let name else { return nil }
+        if let record = automatic["\(part)|\(Self.key(family,name))"] { return record.parent }
+        return named[Self.key(family,name)] == nil ? nil : name
+    }
+    func hasNamed(_ name: String, family: String) -> Bool { named[Self.key(family,name)] != nil }
+    /// 既存の名前。新しい書式の名前と重ねない。
+    var allNames: Set<String> { Set(named.values.map(\.name) + automatic.values.map(\.name) + definitions.keys.map { String($0.split(separator:"|").last ?? "") }).union(layouts.keys) }
+    /// ページの用紙の書式。
+    func layoutValue(master: String?, _ key: String) -> String? { master.flatMap { masters[$0]?.layout }.flatMap { layouts[$0]?[ODFNode.key(key)] } }
+    func masterPage(_ name: String) -> MarkupNode? { masterNodes[name]?.markup }
+    func masterStyle(_ name: String) -> String? { masters[name]?.style }
     /// masterはdrawing-pageだけに適用する。directPropertiesは最優先。
     public func resolve(name: String? = nil, family: String, part: String = "content.xml", masterPage: String? = nil, directProperties: [String:String] = [:]) throws -> ODPResolvedStyle {
         var values: [String:String] = [:], origins: [String:ODPStyleOrigin] = [:], unresolved: [String] = []
         func apply(_ record: Record, master: String? = nil) {
-            for (key,value) in record.properties {
+            for (key,value) in record.properties.values {
                 values[key] = value
                 origins[key] = master.map { .init(kind:.master,part:"styles.xml",name:$0) } ?? record.origin
             }
@@ -149,7 +220,7 @@ public struct ODPStyleIndex: Sendable {
         return .init(properties:values,origins:origins,unresolved:unresolved)
     }
     package func direct(name: String?, family: String, part: String = "content.xml") -> [String:String] {
-        guard let name else { return [:] }; return automatic["\(part)|\(Self.key(family,name))"]?.properties ?? [:]
+        guard let name else { return [:] }; return automatic["\(part)|\(Self.key(family,name))"]?.properties.values ?? [:]
     }
     package func pageSize(master: String?) throws -> Size {
         guard let master, let layoutName = masters[master]?.layout, let props = layouts[layoutName],

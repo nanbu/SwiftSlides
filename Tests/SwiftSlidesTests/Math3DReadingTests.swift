@@ -84,8 +84,6 @@ func mathAnd3DPreservePositionEditsAndRejectDestructiveRewrites(_ name: String) 
     let tableIndex = try #require(p.slides[0].elements.firstIndex { $0.table != nil })
     let equation = try #require(p.slides[0].elements[index].text?.paragraphs[0].runs[1])
     let mutations: [(inout Presentation) throws -> Void] = [
-        { $0.slides[0].elements[index].scene3D = nil },
-        { $0.slides[0].elements[index].shape3D = nil },
         { try $0.slides[0].elements[index].editText { $0.paragraphs.append(.init(runs: [equation])) } },
         { try $0.slides[0].elements[tableIndex].editTable { $0.rows[0][0].text = .init(paragraphs: [.init(runs: [equation, equation])]) } }
     ]
@@ -96,7 +94,7 @@ func mathAnd3DPreservePositionEditsAndRejectDestructiveRewrites(_ name: String) 
     var newShape = Element(content: .shape(.init(text: p.slides[0].elements[index].text)), frame: .init(x: 0, y: 0, width: 100, height: 100))
     #expect(throws: SlideError.self) { try Presentation(slides: [Slide(elements: [newShape])]).write().data }
     newShape.content = .shape(.init()); newShape.scene3D = p.slides[0].elements[index].scene3D
-    #expect(throws: SlideError.self) { try Presentation(slides: [Slide(elements: [newShape])]).write().data }
+    #expect(try Presentation(data: Presentation(slides: [Slide(elements: [newShape])]).write().data).slides[0].elements[0].scene3D == newShape.scene3D)
     // セル寸法だけの変更では原式を維持する。
     var wider = p; try wider.slides[0].elements[tableIndex].editTable { $0.columnWidths[0] = 160 }
     let widened = try wider.write()

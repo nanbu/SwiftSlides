@@ -134,3 +134,37 @@ extension TextBody {
         return text.utf16.distance(from: text.startIndex, to: index)
     }
 }
+
+extension TextBody {
+    /// 段落の終わりを1文字と数えた、UTF-16での位置。
+    package func utf16Range(of range: Range<TextPosition>) throws -> Range<Int> {
+        guard !paragraphs.contains(where: { $0.runs.contains { $0.field != nil || $0.equation != nil } }) else { throw SlideError.unsafeEdit("フィールドか数式のある文字の範囲は指定できません") }
+        func offset(_ position: TextPosition) throws -> Int {
+            guard paragraphs.indices.contains(position.paragraph) else { throw SlideError.invalidModel("文字の位置が範囲外です") }
+            let text = paragraphs[position.paragraph].plainText
+            guard position.offset >= 0, let index = text.index(text.startIndex, offsetBy: position.offset, limitedBy: text.endIndex) else { throw SlideError.invalidModel("文字の位置が範囲外です") }
+            return paragraphs[..<position.paragraph].reduce(0) { $0 + $1.plainText.utf16.count + 1 } + text.utf16.distance(from: text.startIndex, to: index)
+        }
+        let start = try offset(range.lowerBound), end = try offset(range.upperBound)
+        guard start < end else { throw SlideError.invalidModel("文字の範囲が空です") }
+        return start..<end
+    }
+    /// UTF-16での位置を、段落と文字の番号に直す。文字の途中や範囲外ではnil。
+    package func textRange(utf16 range: Range<Int>) -> Range<TextPosition>? {
+        guard !range.isEmpty, !paragraphs.contains(where: { $0.runs.contains { $0.field != nil || $0.equation != nil } }) else { return nil }
+        func position(_ offset: Int) -> TextPosition? {
+            var rest = offset
+            for (index, paragraph) in paragraphs.enumerated() {
+                let text = paragraph.plainText, count = text.utf16.count
+                if rest <= count {
+                    guard rest >= 0, let end = text.utf16.index(text.startIndex, offsetBy: rest).samePosition(in: text) else { return nil }
+                    return .init(paragraph: index, offset: text.distance(from: text.startIndex, to: end))
+                }
+                rest -= count + 1
+            }
+            return nil
+        }
+        guard let start = position(range.lowerBound), let end = position(range.upperBound), start < end else { return nil }
+        return start..<end
+    }
+}

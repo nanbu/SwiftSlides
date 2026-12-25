@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OPERATIONS = {"inspect", "read", "create", "edit", "preserve", "convert", "render", "play"}
 STATUSES = {"supported", "partial", "preserveOnly", "unsupported", "notApplicable", "unverified"}
-PROFILES_BY_FORMAT = {"pptx": {"ooxmlTransitional", "ooxmlStrict", "ooxmlAgile", "ooxmlStandard"}, "pptm": {"ooxmlTransitional", "ooxmlStrict"}, "odp": {"odf12", "odf13", "odf14"}, "keynote": {"keynoteIWA"}, "ppt": {"pptBinary"}, "keynoteLegacy": {"keynoteXML"}, "sxi": {"impressXML"}}
+PROFILES_BY_FORMAT = {"pptx": {"ooxmlTransitional", "ooxmlStrict", "ooxmlAgile", "ooxmlStandard"}, "pptm": {"ooxmlTransitional", "ooxmlStrict"}, "odp": {"odf12", "odf13", "odf14"}, "keynote": {"keynoteIWA"}, "keyx": {"keynoteInterchange"}, "ppt": {"pptBinary"}, "keynoteLegacy": {"keynoteXML"}, "sxi": {"impressXML"}}
 FORMATS = set(PROFILES_BY_FORMAT)
 
 
@@ -149,7 +149,7 @@ def main():
     fixtures = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                 for p in (ROOT / "Tests/SwiftSlidesTests/Fixtures").iterdir() if p.is_file()}
     validate(data, features, tests, fixtures)
-    for module, formats in [("PPTX", ("pptm", "pptx")), ("ODP", ("odp",)), ("Keynote", ("keynote",)), ("Legacy", ("ppt", "keynoteLegacy", "sxi")), ("Decrypt", ("pptx", "odp", "keynote"))]:
+    for module, formats in [("PPTX", ("pptm", "pptx")), ("ODP", ("odp",)), ("Keynote", ("keynote", "keyx")), ("Legacy", ("ppt", "keynoteLegacy", "sxi")), ("Decrypt", ("pptx", "odp", "keynote"))]:
         output = render(data, formats, module, "SlideDecrypt" if module == "Decrypt" else None)
         target = ROOT / ("Sources/Slide" + module + "/FeatureCapabilities.swift")
         if args.check:

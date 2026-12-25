@@ -63,6 +63,7 @@ public struct SlideReader: Sendable {
         if let format { detected = format }
         else if archive.entries["mimetype"] != nil, String(data: try archive.read("mimetype"), encoding: .utf8) == "application/vnd.oasis.opendocument.presentation" { detected = .odp }
         else if archive.entries["Index/Document.iwa"] != nil || archive.entries["Index.zip"] != nil { detected = .keynote }
+        else if try PresentationFormat.isInterchange(archive) { detected = .keyx }
         else { detected = try OPCPackage(archive: archive, limits: options.limits).format }
         guard let codec = try codecs.codec(detected) as? any FileSlideReadingCodec else { throw SlideError.unsupportedContainer("file-backed codecなし") }
         let opened = try codec.openSlides(contentsOf: url, options: options, cacheBytes: cacheBytes)

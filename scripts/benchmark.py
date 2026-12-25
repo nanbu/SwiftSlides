@@ -53,7 +53,7 @@ print("{\"milliseconds\":\(ms),\"bytes\":\(bytes)}")
 '''
 with tempfile.TemporaryDirectory(prefix='swiftslides-benchmark-') as folder:
  p=Path(folder);(p/'Sources/Measure').mkdir(parents=True)
- (p/'Package.swift').write_text('// swift-tools-version: 6.4\nimport PackageDescription\nlet package = Package(name:"Measure",platforms:[.macOS(.v14)],dependencies:[.package(path:'+json.dumps(str(root))+')],targets:[.executableTarget(name:"Measure",dependencies:[.product(name:"SwiftSlides",package:"SwiftSlides")])],swiftLanguageModes:[.v6])')
+ (p/'Package.swift').write_text('// swift-tools-version: 6.4\nimport PackageDescription\nlet package = Package(name:"Measure",platforms:[.macOS(.v14)],dependencies:[.package(name:"SwiftSlides",path:'+json.dumps(str(root))+')],targets:[.executableTarget(name:"Measure",dependencies:[.product(name:"SwiftSlides",package:"SwiftSlides")])],swiftLanguageModes:[.v6])')
  (p/'Sources/Measure/main.swift').write_text(source)
  subprocess.run(['swift','build','-c','release','--package-path',str(p)],check=True,stdout=sys.stderr)
  binary=subprocess.check_output(['swift','build','-c','release','--package-path',str(p),'--show-bin-path'],text=True).strip()+'/Measure'

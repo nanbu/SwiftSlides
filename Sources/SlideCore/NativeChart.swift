@@ -38,6 +38,11 @@ extension NativeDetails {
         public var isSmoothed: Bool?
         public var marker: SlideCore.Chart.Marker?
         public var labels: SlideCore.Chart.DataLabels?
+        /// 点の番号ごとの塗り・線・ずらし。
+        public var pointStyles: [Int: SlideCore.Chart.PointStyle]?
+        public var trendlines: [SlideCore.Chart.Trendline]?
+        /// 両側に同じ大きさを持つ誤差範囲。ほかの形は`properties`にある。
+        public var errorBars: SlideCore.Chart.ErrorBars?
         /// 点別書式・ラベル・マーカーなども原本を保持する。
         public var rawXML: String
         public init(index: Int?, order: Int?, title: String?, titleData: ChartData?, categories: ChartData?, values: ChartData?, fill: Fill?, stroke: Stroke?, rawXML: String) { self.index = index; self.order = order; self.title = title; self.titleData = titleData; self.categories = categories; self.values = values; self.fill = fill; self.stroke = stroke; self.rawXML = rawXML }
@@ -63,6 +68,9 @@ extension NativeDetails {
         public var scale: ChartAxisScale?
         public var nativeProperties: [String: String]?
         public var title: String?
+        public var titleStyle: SlideCore.TextStyle?
+        public var labelStyle: SlideCore.TextStyle?
+        public var stroke: Stroke?
         public var scaleType: String?
         public var properties: SourceXMLNode?
         public var kind: String
@@ -89,6 +97,10 @@ extension NativeDetails {
         public var groups: [ChartGroup]
         public var axes: [ChartAxis]
         public var title: String?
+        public var titleStyle: SlideCore.TextStyle?
+        public var textStyle: SlideCore.TextStyle?
+        public var legendStyle: SlideCore.TextStyle?
+        public var plotFill: SlideCore.Fill?
         public var legendPosition: String?
         public var legendOverlapsPlot: Bool?
         public var blankDisplay: String?

@@ -26,6 +26,10 @@ func content(_ p: Presentation) throws -> [Slide] {
             var content = e.content
             if case .group(var group) = content { group.children = try elements(group.children, id); content = .group(group) }
             if case .image(let image) = content { content = .image(try plain(image, p)) }
+            if case .media(let media) = content {
+                let asset = try Asset(data: p.data(for: media.asset), contentType: media.asset.contentType), poster = try media.poster.map { try plain($0, p) }
+                content = .media(media.kind == .video ? .init(video: asset, poster: poster, playback: media.playback) : .init(audio: asset, icon: poster, playback: media.playback))
+            }
             if case .shape(var shape) = content { shape.text = try shape.text.map { try plain($0, p) }; content = .shape(shape) }
             if case .table(var table) = content {
                 for i in table.rows.indices { for j in table.rows[i].indices { table.rows[i][j].fill = try fill(table.rows[i][j].fill, p); table.rows[i][j].text = try plain(table.rows[i][j].text, p) } }
@@ -34,13 +38,31 @@ func content(_ p: Presentation) throws -> [Slide] {
             var result = Element(id: id, name: e.name, content: content, frame: e.frame)
             result.rotation = e.rotation; result.isFlippedHorizontally = e.isFlippedHorizontally; result.isFlippedVertically = e.isFlippedVertically
             result.isHidden = e.isHidden; result.fill = try fill(e.fill, p); result.stroke = e.stroke; result.alternativeText = e.alternativeText
-            result.effects = e.effects; result.link = e.link; result.isDecorative = e.isDecorative
+            result.effects = e.effects; result.link = e.link; result.isDecorative = e.isDecorative; result.placeholder = e.placeholder
             return result
         }
     }
     return try p.slides.enumerated().map { index, slide in
         var result = Slide(id: "\(index)", name: slide.name, elements: try elements(slide.elements, "\(index)"), notes: slide.notes, background: try fill(slide.background, p))
-        result.isHidden = slide.isHidden; return result
+        result.isHidden = slide.isHidden; result.showsMasterShapes = slide.showsMasterShapes; result.transition = slide.transition
+        if let sound = slide.transition?.sound { result.transition?.sound = .init(data: try p.data(for: sound), contentType: sound.contentType) }
+        var places: [String: String] = [:]
+        func visit(_ elements: [Element], _ prefix: String) { for (i, e) in elements.enumerated() { places[e.id] = "\(prefix).\(i)"; visit(e.children, "\(prefix).\(i)") } }
+        visit(slide.elements, "\(index)")
+        result.animations = slide.animations.enumerated().map { number, item in
+            func place(_ id: String) -> String { places[id] ?? "?\(id)" }
+            let target: SlideAnimation.Target = switch item.target { case .element(let id): .element(place(id)); case .paragraphs(let range, let id): .paragraphs(range, of: place(id)); case .chart(let build, let id): .chart(build, of: place(id)) }
+            var start = item.start; if case .onClickOf(let id) = start { start = .onClickOf(place(id)) }
+            var copy = SlideAnimation(id: "\(number)", item.effect, target: target, start: start, duration: item.duration, delay: item.delay)
+            copy.textBuild = item.textBuild; copy.repeats = item.repeats; copy.autoreverses = item.autoreverses; return copy
+        }
+        result.comments = slide.comments.enumerated().map { number, item in
+            let anchor: SlideComment.Anchor = switch item.anchor { case .slide: .slide; case .element(let id): .element(places[id] ?? "?\(id)"); case .text(let range, let id): .text(range, of: places[id] ?? "?\(id)") }
+            // 新しいRunの書式の既定値は、アニメーション以外の比較と同じく、そのまま比べる。
+            return .init(id: "\(number)", text: item.text, author: item.author, created: item.created, anchor: anchor, position: item.position, isResolved: item.isResolved,
+                replies: item.replies.enumerated().map { .init(id: "\($0)", text: $1.text, author: $1.author, created: $1.created) })
+        }
+        return result
     }
 }
 func slideRoot(_ data: Data, _ path: String = "ppt/slides/slide1.xml") throws -> MarkupNode {
@@ -94,7 +116,7 @@ private func richPresentation() throws -> Presentation {
         #expect(a.elements.count == b.elements.count)
         for (x, y) in zip(a.elements, b.elements) { #expect(x == y) }
     }
-    #expect(q.metadata.title == "架空の資料" && q.masters.count == 1 && q.slides[0].layoutID == q.masters[0].layouts[0].id)
+    #expect(q.metadata.title == "架空の資料" && q.masters.count == 1 && q.slides.allSatisfy { $0.layoutID == q.masters[0].layouts.last?.id } && q.masters[0].layouts.last?.kind == .blank)
     // 色の計算だけは提供しない。値はすべて読める。
     #expect(q.readWarnings.allSatisfy { $0.feature == "PNT-002" })
     #expect(try q.write().data == data)
@@ -292,8 +314,6 @@ private func marks(_ data: Data) throws -> [[String]] {
     let base = try Presentation(data: fixture()), image = try Image(data: fixture("fixture.png"))
     let shape = try #require(base.slides[0].elements.firstIndex { $0.preset == "roundRect" }), picture = try #require(base.slides[0].elements.firstIndex { $0.image != nil })
     let changes: [(String, Int, (inout Element) throws -> Void)] = [
-        ("link", shape, { $0.link = .external("https://example.com") }),
-        ("decorative", shape, { $0.isDecorative = true }),
         ("kind", picture, { $0.content = .shape(.init()) })
     ]
     for (name, index, change) in changes {
@@ -306,9 +326,8 @@ private func marks(_ data: Data) throws -> [[String]] {
         #expect(throws: SlideError.self, "新規: \(name)") { try Presentation(slides: [Slide(elements: [element])]).write(options: .init(losses: .report)) }
     }
     let slides: [(String, (inout Slide) -> Void)] = [
-        ("transition", { $0.transition = .init(.fade) }), ("layout", { $0.layoutID = "ppt/slideLayouts/missing.xml" }),
-        ("animation", { $0.animations.append(.init(.entrance(.fade), target: .element($0.elements[0].id))) }), ("comment", { $0.comments.append(.init("確認", author: "架空", created: .init(timeIntervalSince1970: 0))) }),
-        ("master shapes", { $0.showsMasterShapes = false })
+        ("layout", { $0.layoutID = "ppt/slideLayouts/missing.xml" }),
+        ("comment", { $0.comments.append(.init("確認", author: "架空", created: .init(timeIntervalSince1970: 0), anchor: .element("missing"))) })
     ]
     for (name, change) in slides {
         var p = base; change(&p.slides[0])
@@ -351,15 +370,12 @@ private func marks(_ data: Data) throws -> [[String]] {
     ]
     for (name, document) in documents { #expect(throws: SlideError.self, "\(name)") { try document.write(options: .init(losses: .report)) } }
     let slides: [(String, (inout Slide) -> Void)] = [
-        ("transition", { $0.transition = .init(.fade) }), ("master shapes", { $0.showsMasterShapes = false }),
-        ("comment", { $0.comments = [.init("確認", author: "架空", created: .init(timeIntervalSince1970: 0))] })
+        ("comment", { $0.comments = [.init("確認", author: "", created: .init(timeIntervalSince1970: 0))] })
     ]
     for (name, change) in slides {
         var slide = Slide(); change(&slide)
         #expect(throws: SlideError.self, "新規スライド: \(name)") { try Presentation(slides: [slide]).write(options: .init(losses: .report)) }
     }
-    var strict = try Presentation(data: fixture("strict.pptx")); strict.slides.append(Slide())
-    #expect(throws: SlideError.self) { try strict.write() }
     // 本文の置き場所が二つあるノートのマスターでは、どちらに書くか決められない。
     var notes = try Presentation(data: changedFixture { parts in
         let path = try #require(parts.keys.first { $0.hasPrefix("ppt/notesMasters/notesMaster") }), root = try MarkupNode.parse(parts[path]!, part: path, limits: .init())
@@ -444,4 +460,31 @@ private func marks(_ data: Data) throws -> [[String]] {
     #expect(q.slides[0].elements[0].plainText == p.slides[0].elements[0].plainText && !q.slides[0].elements[0].plainText.contains("複製") && q.slides[index].elements[0].plainText.contains("複製だけ変更"))
     let path = try #require(parts(p.write().data).keys.first { $0.contains("slides/ssclone") && !$0.contains("_rels") })
     #expect(try String(decoding: #require(parts(p.write().data)[path]), as: UTF8.self).contains("smtClean=\"0\""))
+}
+
+@Test func elementsRefuseWhatPPTXCanNotHold() throws {
+    let frame = Rect(x: 0, y: 0, width: 100, height: 50), shadow = { var e = Effects(); e.shadow = Shadow(color: .black); return e }()
+    var chart = Chart(.column, categories: ["A"]); chart.series = [.init(.values([1]))]
+    let table = Element(id: "e", content: .table(.init(columnWidths: [100], rowHeights: [50], rows: [[.init("1")]])), frame: frame), graph = Element(id: "e", content: .chart(chart), frame: frame)
+    let group = Element(id: "e", content: .group(.init(children: [Element(id: "c", content: .shape(.init(.rectangle)), frame: frame)], childFrame: frame)), frame: frame)
+    let picture = Element(id: "e", content: .image(try Image(data: fixture("fixture.png"))), frame: frame)
+    func deck(_ element: Element, _ change: (inout Element) -> Void = { _ in }) -> Presentation { var e = element; change(&e); return Presentation(slides: [Slide(elements: [e])]) }
+    let created: [(String, Element, (inout Element) -> Void)] = [
+        ("表の効果", table, { $0.effects = shadow }), ("チャートの塗り", graph, { $0.fill = .solid(.black) }), ("チャートの線", graph, { $0.stroke = .init(color: .black, width: 1) }), ("チャートの効果", graph, { $0.effects = shadow }), ("グループの厚み", group, { $0.shape3D = .init() })
+    ]
+    for (name, element, change) in created { _ = try deck(element).write(); #expect(throws: SlideError.self, "\(name)") { try deck(element, change).write() } }
+    // 保存済みの要素を変えるとき。
+    func refuses(_ name: String, _ element: Element, _ change: (inout Element) throws -> Void) throws {
+        var p = try saved(deck(element)); try change(&p.slides[0].elements[0]); #expect(throws: SlideError.self, "\(name)") { try p.write(options: .init(losses: .report)) }
+    }
+    var changed = try saved(deck(picture)); changed.slides[0].elements[0].content = table.content; #expect(throws: SlideError.unsafeEdit("要素の種類の変更は未対応です")) { try changed.write() }
+    try refuses("切り抜く形", picture) { e in guard case .image(var image) = e.content else { return }; image.mask = .inherited; e.content = .image(image) }
+    var model = Slide(); model.addModel3D(.init(.init(data: try box([-1, -1, -1], [1, 1, 1]), contentType: "model/gltf-binary"), poster: try Image(data: fixture("fixture.png"))), frame: frame)
+    try refuses("3Dモデルの回転", model.elements[0]) { $0.rotation = 5 }; try refuses("3Dモデルの反転", model.elements[0]) { $0.isFlippedVertically = true }
+    // 未解釈の要素は、触らない限り残る。
+    var opaque = try Presentation(data: changedFixture { parts in
+        let path = "ppt/slides/slide1.xml"; parts[path] = parts[path]!.replacingUTF8("</p:spTree>", "<u:future xmlns:u=\"urn:fictional\"/></p:spTree>")
+    })
+    guard case .opaque(let value) = opaque.slides[0].elements.last?.content else { Issue.record("未解釈の要素になっていません"); return }
+    opaque.slides[0].elements[opaque.slides[0].elements.count - 1].content = .opaque(.init(kind: value.kind, summary: value.summary + "変更")); #expect(throws: SlideError.self) { try opaque.write(options: .init(losses: .report)) }
 }

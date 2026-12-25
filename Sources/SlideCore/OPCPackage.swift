@@ -111,6 +111,12 @@ extension OPCPackage {
     }
 }
 extension PresentationFormat {
+    /// `main.json`がスライドを持つ、Keynoteの交換用の形式か。
+    package static func isInterchange(_ archive: PackageArchive) throws -> Bool {
+        guard archive.entries["main.json"] != nil, archive.entries["[Content_Types].xml"] == nil else { return false }
+        guard let root = try? JSONSerialization.jsonObject(with: archive.read("main.json")) as? [String: Any], root["slides"] is [Any] else { return false }
+        return (root["type_identifier"] as? String).map { $0 == "com.apple.apps.content-language.presentation" } ?? true
+    }
     /// 内容から形式を検出する。拡張子を信用せずKeynoteをZIPマーカーだけで推測しない。
     public static func detect(_ data: Data, limits: PackageLimits = .init()) throws -> Self {
         if data.starts(with: [0xD0,0xCF,0x11,0xE0,0xA1,0xB1,0x1A,0xE1]) { let compound = try CompoundFile(data: data, limits: limits)
@@ -144,6 +150,7 @@ extension PresentationFormat {
             let index = try PackageArchive(archive.read("Index.zip"), limits: limits)
             if let path = ["Index/Document.iwa", "Document.iwa"].first(where: { index.entries[$0] != nil }), try isKeynote(index.read(path)) { return .keynote }
         }
+        if try isInterchange(archive) { return .keyx }
         guard archive.entries["[Content_Types].xml"] != nil else { throw SlideError.unknownFormat }
         return try OPCPackage(data, limits: limits).format
     }

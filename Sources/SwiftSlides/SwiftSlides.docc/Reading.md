@@ -62,7 +62,7 @@ URL保存は明示形式→元形式→PPTXで選び、拡張子によって変�
 自由曲線・効果・チャート・図解の変更と新規生成は、保存を拒否します。位置を変えたときは元のXMLを残します。マスターとレイアウトの要素のIDは、パーツのパスと組にして識別します。描画順、色の対応付け、themeOverrideの適用、文字の計測は呼出側の責務です。
 
 
-グラデーション・模様・画像の塗り、画像の切り抜き、画面切り替え、アニメーション、メディア、コメントは読み取り専用です。ODPのセルの値と式は`NativeDetails.Element.table`で読めます。詳しくは<doc:display-values>を参照してください。
+塗り・切り抜き・チャート・レイアウト・画面切り替え・アニメーション・音声と動画は、変更して保存できます。コメントは読み取り専用です。ODPのセルの値と式は`NativeDetails.Element.table`で読めます。詳しくは<doc:display-values>を参照してください。
 
 ODPの埋込MathMLは`NativeDetails.Element.equation`、段落内は`NativeDetails.TextRun.equation`から読みます。annotationは字句連結に含めません。custom-shapeの`NativeDetails.Element.enhancedGeometry`はviewBox、modifier、guide式、16種類のパス命令と数値/参照を返します。未知命令は原本と診断へ残し、GeometryEvaluator.evaluateでguide/path/text area/handleの式を元の座標領域で評価できます。外部参照取得・保存は提供しません。
 

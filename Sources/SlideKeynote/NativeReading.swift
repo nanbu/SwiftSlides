@@ -45,6 +45,8 @@ extension KeynoteSource {
         return f.isEmpty ? Fill.none : nil
     }
     func nativeStroke(_ f:[KeynoteField]) throws -> Stroke? {
+        // 模様の種類2は「空の模様」。色と幅が残っていても、線は見えない。
+        if let pattern=try child(f,6),try Self.optionalInteger(pattern,1) == 2 { return Stroke.none }
         guard let c=try child(f,1),let color=try nativeColor(c),let width=try number(f,2) else { return nil }
         guard width >= 0 else { throw SlideError.corruptedPackage("Keynote負の線幅") }
         return .init(color:color,width:width)

@@ -22,7 +22,14 @@ public struct SlideTransition: Sendable, Equatable, Codable {
         public static func uncover(from edge: SlideEdge) -> Self { moving("pull", from: edge) }
         public static func morph(by unit: MorphUnit = .object) -> Self { .init(name: "morph", options: ["option": [MorphUnit.object: "byObject", .word: "byWord", .character: "byChar"][unit]!]) }
         /// 新しく作れる効果か。falseでも、読んだものは元のまま保存できる。
-        public var isAuthorable: Bool { false }
+        public var isAuthorable: Bool {
+            switch name {
+            case "cut", "fade", "dissolve": options.isEmpty
+            case "push", "wipe", "cover", "pull": options.count == 1 && ["l", "r", "u", "d"].contains(options["dir"])
+            case "morph": options.count == 1 && ["byObject", "byWord", "byChar"].contains(options["option"])
+            default: false
+            }
+        }
     }
     public var effect: Effect
     public var duration: Duration?
@@ -93,5 +100,64 @@ public struct SlideAnimation: Sendable, Equatable, Codable, Identifiable {
     }
     package init(id: String, _ effect: Effect, target: Target, start: Start, duration: Duration, delay: Duration) {
         self.id = id; self.effect = effect; self.target = target; self.start = start; self.duration = duration; self.delay = delay; textBuild = .allAtOnce; repeats = nil; autoreverses = false
+    }
+}
+
+extension Slide {
+    @discardableResult public mutating func addAnimation(_ effect: SlideAnimation.Effect, to elementID: String, start: SlideAnimation.Start = .onClick, duration: Duration = .milliseconds(500), delay: Duration = .zero, textBuild: SlideAnimation.TextBuild = .allAtOnce) -> String {
+        addAnimation(.init(effect, target: .element(elementID), start: start, duration: duration, delay: delay, textBuild: textBuild))
+    }
+    /// 並べ替えと細かな指定は`animations`を直接編集する。
+    @discardableResult public mutating func addAnimation(_ animation: SlideAnimation) -> String { animations.append(animation); return animation.id }
+
+    /// 「直前の動作の後」に再生するものは、一覧の末尾に位置を加える。
+    @discardableResult public mutating func addMedia(_ media: Media, frame: Rect, alternativeText: String? = nil) -> String {
+        var element = Element(content: .media(media), frame: frame)
+        element.alternativeText = alternativeText; elements.append(element)
+        if media.playback.start == .afterPrevious { addAnimation(.unmodeled(name: "media"), to: element.id, start: .afterPrevious, duration: .zero) }
+        return element.id
+    }
+
+    /// 要素と、それを指すアニメーション・コメント・接続を一緒に取り除く。未解釈の参照があればthrowする。
+    public mutating func removeElement(id: String) throws {
+        func ids(_ element: Element) -> Set<String> { element.children.reduce(into: [element.id]) { $0.formUnion(ids($1)) } }
+        var removed: Set<String>?
+        func detached(_ elements: [Element]) -> [Element] {
+            elements.compactMap { element in
+                if element.id == id { removed = ids(element); return nil }
+                guard case .group(var group) = element.content else { return element }
+                let children = detached(group.children); guard children != group.children else { return element }
+                var result = element; group.children = children; result.content = .group(group); return result
+            }
+        }
+        var kept = detached(elements)
+        guard let removed else { throw SlideError.elementNotFound(id: id) }
+        func disconnect(_ elements: inout [Element]) {
+            for index in elements.indices {
+                switch elements[index].content {
+                case .group(var group):
+                    let before = group.children; disconnect(&group.children)
+                    if group.children != before { elements[index].content = .group(group) }
+                case .connector(var connector):
+                    let element = elements[index], frame = element.frame ?? .init(x: 0, y: 0, width: 0, height: 0)
+                    /// 線の見た目は変えず、端点だけを外す。
+                    func released(_ end: Connector.End, _ corner: Point) -> Connector.End? {
+                        switch end { case .edge(_, let target), .site(_, let target): removed.contains(target) ? .point(element.placed(corner, in: frame)) : nil; case .point: nil }
+                    }
+                    let start = released(connector.start, .init(x: 0, y: 0)), end = released(connector.end, .init(x: 1, y: 1))
+                    guard start != nil || end != nil else { continue }
+                    connector.start = start ?? connector.start; connector.end = end ?? connector.end
+                    elements[index].content = .connector(connector); elements[index].frame = element.frame
+                default: break
+                }
+            }
+        }
+        disconnect(&kept)
+        let isKept = { (animation: SlideAnimation) -> Bool in
+            if case .onClickOf(let trigger) = animation.start, removed.contains(trigger) { return false }
+            switch animation.target { case .element(let target), .paragraphs(_, let target), .chart(_, let target): return !removed.contains(target) }
+        }
+        elements = kept; animations.removeAll { !isKept($0) }
+        comments.removeAll { switch $0.anchor { case .element(let target), .text(_, let target): removed.contains(target); case .slide: false } }
     }
 }

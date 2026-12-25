@@ -226,24 +226,24 @@
           "name": "Keynote ZIP/ディレクトリ/入れ子",
           "phase": "P6",
           "model": "KeynoteContainer",
-          "baseline": "notApplicable",
-          "acceptance": "実測した世代の外側・Index形態を独立試験"
+          "baseline": "partial",
+          "acceptance": "実測した世代の外側・Index形態を読む。書き出しは公開の交換形式（.keyx）だけで、スキーマで検査"
         },
         {
           "id": "PKG-010",
           "name": "IWA framingとSnappy",
           "phase": "P6",
           "model": "IWAStore",
-          "baseline": "notApplicable",
-          "acceptance": "chunk長・展開量・切断・不正圧縮を検査"
+          "baseline": "partial",
+          "acceptance": "chunk長・展開量・切断・不正圧縮を検査。読み取りだけ"
         },
         {
           "id": "PKG-011",
           "name": "Protobuf未知fieldとtype registry",
           "phase": "P6",
           "model": "KeynoteRegistry",
-          "baseline": "notApplicable",
-          "acceptance": "世代ごとの型ID、wire値、未知fieldを保持"
+          "baseline": "partial",
+          "acceptance": "世代ごとの型ID、wire値、未知fieldを索引に保持。読み取りだけ"
         },
         {
           "id": "PKG-012",
@@ -326,7 +326,7 @@
           "name": "セクション・グループ構造",
           "phase": "P3",
           "model": "Section",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "所属・順序・空グループとUI意味を保持"
         },
         {
@@ -350,7 +350,7 @@
           "name": "ヘッダー・フッター・日付・番号",
           "phase": "P3",
           "model": "HeaderFooter/Field",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "表示フラグ・更新規則・配置を分離"
         },
         {
@@ -374,7 +374,7 @@
           "name": "テンプレートからの文書作成",
           "phase": "P3",
           "model": "Template",
-          "baseline": "none",
+          "baseline": "partial",
           "acceptance": "placeholderと共有資源を正しく実体化"
         },
         {
@@ -410,7 +410,7 @@
           "name": "マスター・レイアウトの読取と編集",
           "phase": "P3",
           "model": "Master/Layout",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "所有・参照・共有・削除影響を検査"
         },
         {
@@ -426,7 +426,7 @@
           "name": "プレースホルダー継承と実効値",
           "phase": "P3",
           "model": "StyleResolver",
-          "baseline": "none",
+          "baseline": "partial",
           "acceptance": "位置・文字・背景の継承出典を返す"
         },
         {
@@ -490,7 +490,7 @@
           "name": "styleの実体化・テーマ変更",
           "phase": "P3",
           "model": "MaterializeStyle",
-          "baseline": "refused",
+          "baseline": "partial",
           "acceptance": "影響範囲と外観差を計画に出す"
         },
         {
@@ -613,7 +613,7 @@
           "name": "3D scene・camera・light・bevel",
           "phase": "P5",
           "model": "Scene3D",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "2Dにflattenするとき外観差を診断"
         }
       ]
@@ -906,7 +906,7 @@
           "name": "inline図形・数式・アンカー",
           "phase": "P5",
           "model": "InlineObject",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "anchor/rangeと表示対象を再接続"
         },
         {
@@ -1161,7 +1161,7 @@
           "name": "column/bar/line/area/pie/doughnut",
           "phase": "P4",
           "model": "ChartKind",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "全kind・stacking・series書式を詳細台帳で追う"
         },
         {
@@ -1169,7 +1169,7 @@
           "name": "scatter/bubble/radar/stock/surface",
           "phase": "P4",
           "model": "ChartKind",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "x/y/sizeと欠損・scaleを維持"
         },
         {
@@ -1185,7 +1185,7 @@
           "name": "series/category/pointとcache",
           "phase": "P4",
           "model": "ChartData",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "index・欠損・空・値型・表示cacheを区別"
         },
         {
@@ -1193,7 +1193,7 @@
           "name": "埋込Workbook/外部データsource",
           "phase": "P4",
           "model": "ChartDataSource",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "workbook・URI・参照式を整合させる"
         },
         {
@@ -1201,7 +1201,7 @@
           "name": "axes・log/date scale・secondary",
           "phase": "P4",
           "model": "ChartAxis",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "cross・bounds・unitと自動値を区別"
         },
         {
@@ -1209,7 +1209,7 @@
           "name": "legend/title/data labels",
           "phase": "P4",
           "model": "ChartLabels",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "rich text・位置・format・point overrideを維持"
         },
         {
@@ -1217,7 +1217,7 @@
           "name": "trendline/error bars/markers",
           "phase": "P4",
           "model": "ChartStatistics",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "計算指定と元系列への参照を保持"
         },
         {
@@ -1225,7 +1225,7 @@
           "name": "chart layout/style/color schemes",
           "phase": "P4",
           "model": "ChartStyle",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "auto/manual・theme参照・style partsを照合"
         },
         {
@@ -1277,7 +1277,7 @@
           "name": "SmartArt/diagramデータとlayout",
           "phase": "P5",
           "model": "Diagram",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "data/layout/style/colors/描画cacheの依存を保全"
         },
         {
@@ -1309,7 +1309,7 @@
           "name": "OMML/MathML/LaTeX数式",
           "phase": "P5",
           "model": "Equation",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "原式と表示資源、各方言を分離"
         },
         {
@@ -1325,7 +1325,7 @@
           "name": "3D model資源と配置",
           "phase": "P5",
           "model": "Model3D",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "model format・poster・cameraを別に保持"
         },
         {
@@ -1385,7 +1385,7 @@
           "name": "埋込/linked audio・video",
           "phase": "P5",
           "model": "Media",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "binary・URI・media type・関係を維持"
         },
         {
@@ -1393,7 +1393,7 @@
           "name": "poster・thumbnail・preview",
           "phase": "P5",
           "model": "MediaPoster",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "表示画像と本体参照を分離"
         },
         {
@@ -1401,7 +1401,7 @@
           "name": "trim・volume・mute・loop",
           "phase": "P5",
           "model": "MediaPlayback",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "時間単位と再生範囲を再読で照合"
         },
         {
@@ -1409,7 +1409,7 @@
           "name": "start trigger・クリック動作",
           "phase": "P5",
           "model": "MediaCue",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "timelineとmediaの参照を一致"
         },
         {
@@ -1417,7 +1417,7 @@
           "name": "bookmark/cue points",
           "phase": "P5",
           "model": "MediaBookmark",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "cue削除やtrim時の影響を診断"
         },
         {
@@ -1425,7 +1425,7 @@
           "name": "soundtrack・複数枚の継続再生",
           "phase": "P5",
           "model": "Soundtrack",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "スライドlocal/globalの適用範囲を区別"
         },
         {
@@ -1484,7 +1484,7 @@
           "name": "slide transitionの種類・方向",
           "phase": "P5",
           "model": "Transition",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "全effect enumと未知拡張を台帳へ"
         },
         {
@@ -1492,7 +1492,7 @@
           "name": "transition durationとadvance",
           "phase": "P5",
           "model": "TransitionTiming",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "クリック/自動・delay・soundを保持"
         },
         {
@@ -1500,7 +1500,7 @@
           "name": "Morph/Magic Moveのobject対応",
           "phase": "P6",
           "model": "ObjectMatching",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "slide跨ぎidentityと文字対応を版別に検証"
         },
         {
@@ -1508,7 +1508,7 @@
           "name": "build in/out/emphasis/action",
           "phase": "P5",
           "model": "Animation",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "入退場とaction、未知effectを区別"
         },
         {
@@ -1516,7 +1516,7 @@
           "name": "sequence/parallelとtrigger graph",
           "phase": "P5",
           "model": "Timeline",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "click/with/after・条件・参照を維持"
         },
         {
@@ -1524,7 +1524,7 @@
           "name": "keyframes・motion path・transform",
           "phase": "P5",
           "model": "KeyframeTrack",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "座標系・easing・value型・pathを照合"
         },
         {
@@ -1532,7 +1532,7 @@
           "name": "repeat/reverse/acceleration/fill",
           "phase": "P5",
           "model": "TimingProperties",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "無限repeatと終了状態を保持"
         },
         {
@@ -1540,7 +1540,7 @@
           "name": "paragraph/word/character builds",
           "phase": "P5",
           "model": "TextBuild",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "target rangeと順序をtext編集時に検査"
         },
         {
@@ -1548,7 +1548,7 @@
           "name": "chart/diagram/group builds",
           "phase": "P5",
           "model": "ObjectBuild",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "series/point/childへの参照を維持"
         },
         {
@@ -1556,7 +1556,7 @@
           "name": "interactive triggers・bookmark同期",
           "phase": "P5",
           "model": "EventTrigger",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "target削除・media trimの影響を診断"
         },
         {
@@ -1564,7 +1564,7 @@
           "name": "effect presetsと固有パラメータ",
           "phase": "P5",
           "model": "EffectDescriptor",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "共通化できない指定をopaqueで保持"
         },
         {
@@ -1689,7 +1689,7 @@
           "name": "コメント本文・著者・日時・位置",
           "phase": "P5",
           "model": "Comment",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "ID・time zone・anchorを保持"
         },
         {
@@ -2085,7 +2085,7 @@
           "name": "read/write両段階の変換診断",
           "phase": "P4",
           "model": "ConversionResult",
-          "baseline": "none",
+          "baseline": "partial",
           "acceptance": "sourceで未解釈だった情報も失わず報告"
         },
         {
@@ -2141,8 +2141,8 @@
           "name": "PPTX↔ODP↔Keynoteの全方向",
           "phase": "P6",
           "model": "ConversionMatrix",
-          "baseline": "refused",
-          "acceptance": "6方向を元producer×dest profileで検証"
+          "baseline": "partial",
+          "acceptance": "PPTX・ODP・Keynoteから、PPTX・ODP・.keyxへの変換を元producer×dest profileで検証。.keyへは書かない"
         }
       ]
     },

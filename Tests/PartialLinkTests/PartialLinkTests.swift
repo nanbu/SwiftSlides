@@ -48,13 +48,15 @@ import SlideODP
     #expect(try codecs.read(codecs.write(p, using: plan).data).presentation.slides.count == 2)
 }
 
-@Test func independentODPProductAndReaderStayReadOnly() throws {
+@Test func independentODPProductWritesAndReads() throws {
     let set = CodecSet([.odp])
     let capabilities = try set.capabilities(for: .odp)
-    #expect(try set.capabilities(for:.odp)[.create] == .unsupported)
+    #expect(capabilities[.create] == .partial && capabilities[.edit] == .partial && capabilities[.render] == .unsupported)
     #expect(capabilities.capability(for:"TXT-001",operation:.read,profile:.odf13).status == .partial)
     #expect(capabilities.capability(for:"TXT-001",operation:.read,profile:.odf12).status == .unverified)
     #expect(throws:SlideError.self) { try set.write(Presentation(),as:.odp) }
+    #expect(throws:SlideError.self) { try set.write(Presentation(slides:[Slide()]),as:.pptx) }
+    #expect(try set.read(set.write(Presentation(slides:[Slide(name:"Fictional")]),as:.odp).data).presentation.slides.count == 1)
     let bytes = try CodecSet([.pptx]).write(Presentation(slides:[Slide()])).data
     let reader = try SlideReader(data:bytes,codecs:CodecSet([.pptx]))
     #expect(reader.summary.slideCount == 1)

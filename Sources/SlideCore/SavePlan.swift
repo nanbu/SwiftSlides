@@ -79,14 +79,19 @@ extension CodecSet {
         }
         var actions: [SavePartAction] = []
         var profile: CapabilityProfile?
-        if let result, destination == .pptx || destination == .pptm {
+        let isPPTX = [.pptx, .pptm].contains(destination)
+        if let result, isPPTX || [.odp, .keyx].contains(destination) {
             // Comparison uses exact compressed payloads, never CRC alone, and does not inflate untouched assets.
             let limits = PackageLimits(maxEntries: Int.max, maxExpandedBytes: Int.max, maxPartBytes: Int.max)
             let output = try PackageArchive(result.data, limits: limits)
-            let package = try OPCPackage(archive: output, limits: limits)
-            let root = try MarkupNode.parse(output.read(package.mainPart), part: package.mainPart, limits: limits)
-            profile = root.namespace == NS.strictP ? .ooxmlStrict : .ooxmlTransitional
-            let original = presentation.storage?.archive
+            if isPPTX {
+                let package = try OPCPackage(archive: output, limits: limits)
+                let root = try MarkupNode.parse(output.read(package.mainPart), part: package.mainPart, limits: limits)
+                profile = root.namespace == NS.strictP ? .ooxmlStrict : .ooxmlTransitional
+            }
+            // 形式を変えるときは、元のパーツを引き継がない。
+            let isSameFamily = isPPTX ? [.pptx, .pptm].contains(presentation.sourceFormat) : destination == .odp && presentation.sourceFormat == .odp
+            let original = isSameFamily ? presentation.storage?.archive : nil
             for path in Set(output.paths).union(original?.paths ?? []).sorted() where !path.hasSuffix("/") {
                 try Task.checkCancellation()
                 let kind: SavePartAction.Kind

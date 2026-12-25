@@ -195,7 +195,7 @@ public struct Slide: Sendable, Equatable, Codable, Identifiable {
     public var animations: [SlideAnimation]
     public var comments: [SlideComment]
     public var showsMasterShapes: Bool?
-    /// 読み取ったレイアウトのID。`Presentation.masters`のレイアウトを指す。
+    /// `Presentation.masters`のレイアウトを指すID。nilなら白紙のレイアウトに結び付く。変えるには`changeLayout(ofSlide:to:)`を使う。
     public package(set) var layoutID: String?
     public init(id: String = UUID().uuidString, name: String = "", elements: [Element] = [], notes: TextBody? = nil, background: Fill? = nil) {
         self.id = id; self.name = name; self.elements = elements; self.notes = notes; self.background = background
@@ -205,6 +205,11 @@ public struct Slide: Sendable, Equatable, Codable, Identifiable {
     /// テキストボックスを末尾へ追加し、そのIDを返す。
     @discardableResult public mutating func addText(_ text: String, frame: Rect, style: TextStyle = .init(), alignment: TextAlignment? = nil, name: String = "") -> String {
         add(.init(name: name, content: .shape(.init(text: .init(text, style: style, alignment: alignment), isTextBox: true)), frame: frame))
+    }
+    /// 数式だけを入れたテキストボックスを末尾へ追加し、そのIDを返す。大きさと色は`style`で指定する。
+    @discardableResult public mutating func addEquation(_ equation: Equation, frame: Rect, style: TextStyle = .init()) -> String {
+        var run = TextRun(equation: equation); run.style = style
+        return add(.init(content: .shape(.init(text: .init(paragraphs: [.init(runs: [run])]), isTextBox: true)), frame: frame))
     }
     @discardableResult public mutating func addShape(_ geometry: ShapeGeometry = .rectangle, frame: Rect, fill: Fill? = nil, stroke: Stroke? = nil, text: TextBody? = nil, name: String = "") -> String {
         var element = Element(name: name, content: .shape(.init(geometry, text: text)), frame: frame)
@@ -229,8 +234,18 @@ public struct Slide: Sendable, Equatable, Codable, Identifiable {
         var element = Element(content: .image(image), frame: frame)
         element.alternativeText = alternativeText; return add(element)
     }
+    /// GLBの3Dモデル。形が読めない・別のファイルを参照するモデルは、保存でthrowする。
+    /// `poster`は描かないので、向きを変えたら差し替える。
+    @discardableResult public mutating func addModel3D(_ model: Model3D, frame: Rect, alternativeText: String? = nil) -> String {
+        var element = Element(content: .model3D(model), frame: frame)
+        element.alternativeText = alternativeText; return add(element)
+    }
+    @discardableResult public mutating func addChart(_ chart: Chart, frame: Rect, alternativeText: String? = nil) -> String {
+        var element = Element(content: .chart(chart), frame: frame)
+        element.alternativeText = alternativeText; return add(element)
+    }
     @discardableResult public mutating func addTable(_ table: Table, frame: Rect) -> String { add(.init(content: .table(table), frame: frame)) }
-    private mutating func add(_ element: Element) -> String { elements.append(element); return element.id }
+    mutating func add(_ element: Element) -> String { elements.append(element); return element.id }
 
     /// 図形・グループ・表の文字を置き換え、件数を返す。書式は維持する。ノートは対象外。
     @discardableResult public mutating func replaceText(_ target: String, with replacement: String) -> Int {
@@ -290,7 +305,7 @@ public struct Presentation: Sendable {
     /// 先頭のマスターのテーマ。マスターがなければ既定のテーマを返す。
     public var theme: Theme {
         get { masters.first?.theme ?? .init() }
-        set { if masters.isEmpty { masters = [.blank(theme: newValue)] } else { masters[0].theme = newValue } }
+        set { if masters.isEmpty { masters = [.standard(theme: newValue, size: size)] } else { masters[0].theme = newValue } }
     }
     public var metadata: Metadata
     public var firstSlideNumber: Int?
@@ -304,8 +319,9 @@ public struct Presentation: Sendable {
     package var storage: Preservation?
     package var slideClones: [String: SlideClone] = [:]
     package var detailSource: NativeDetailSource?
+    /// 標準の6レイアウトを持つマスターを作る。レイアウトの位置は`size`から決まる。
     public init(size: Size = .widescreen, theme: Theme = .init(), slides: [Slide] = [], metadata: Metadata = .init()) {
-        self.size = size; self.slides = slides; masters = [.blank(theme: theme)]; self.metadata = metadata
+        self.size = size; self.slides = slides; masters = [.standard(theme: theme, size: size)]; self.metadata = metadata
         firstSlideNumber = nil; macroProject = nil; sourceFormat = nil; readWarnings = []; packageParts = []; storage = nil
     }
     public var plainText: String { slides.map(\.plainText).joined(separator: "\n\n") }
@@ -334,14 +350,16 @@ public struct Presentation: Sendable {
         /// 有効性は検証していない。
         case signed(count: Int)
     }
-    /// PPTX・PPTMの署名の状態。ほかの形式の署名は`readWarnings`で確かめる。
+    /// PPTX・PPTM・ODPの署名の状態。ほかの形式の署名は`readWarnings`で確かめる。
     public var signatureStatus: SignatureStatus {
         guard !removesSignatures else { return .unsigned }
         let parts = signatureParts
         return parts.isEmpty ? .unsigned : .signed(count: max(1, parts.filter { $0.hasSuffix(".xml") }.count))
     }
     package var signatureParts: [String] {
-        guard sourceFormat == .pptx || sourceFormat == .pptm, let storage else { return [] }
+        guard let storage else { return [] }
+        if sourceFormat == .odp { return storage.archive.paths.filter { $0.hasPrefix("META-INF/") && $0.hasSuffix("signatures.xml") } }
+        guard sourceFormat == .pptx || sourceFormat == .pptm else { return [] }
         return storage.archive.paths.filter { $0.hasPrefix("_xmlsignatures/") && !$0.hasSuffix("/") }
     }
     /// 署名を取り除く。以後の編集保存ができるようになる。署名がなければ何もしない。
