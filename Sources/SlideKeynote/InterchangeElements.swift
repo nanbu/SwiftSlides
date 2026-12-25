@@ -231,7 +231,12 @@ extension KIFContext {
         let p = media.playback
         guard p.volume >= 0, p.volume.isFinite, p.trimStart >= .zero, p.trimEnd >= .zero else { throw SlideError.invalidModel("再生の設定が不正です: \(element.id)") }
         if p.trimEnd != .zero || p.fadeIn != .zero || p.fadeOut != .zero || p.hidesWhenStopped || p.playsFullScreen { lose("MED-003", "末尾の切り出し・フェード・全画面・停止中に隠す指定は残りません", element: element.id) }
-        if p.start != .onClick { lose("MED-004", "自動で始める指定は残りません", element: element.id) }
+        // 始め方を書く場所はなく、Keynoteはスライドを開くと再生を始める。
+        switch p.start {
+        case .automatically: break
+        case .onClick: note("クリックを待たず、スライドを開くと再生が始まります", feature: "MED-004", element: element.id)
+        case .afterPrevious: lose("MED-004", "直前の動きの後に始める指定は残らず、スライドを開くと再生が始まります", element: element.id)
+        }
         if !p.bookmarks.isEmpty { lose("MED-005", "ブックマークは残りません", element: element.id) }
         if p.isMuted, p.volume > 0 { note("消音を、音量0にします", feature: "MED-003", element: element.id) }
         if p.slideCount > 1 { note("続けて再生するスライドの数は残らず、最後まで再生します", feature: "MED-003", element: element.id) }

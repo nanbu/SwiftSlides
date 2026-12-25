@@ -143,7 +143,7 @@
     "feature": "Keynote交換形式（`.keyx`）",
     "read": "非対応",
     "write": "書き出しだけ。文字・図形・画像・表・チャート・音声と動画・ノート",
-    "boundary": "SlideKeynote、write(as: .keyx)、Keynote Interchange Format 1.0、切り替えと動きとコメントは残らない、Keynote 16で未確認",
+    "boundary": "SlideKeynote、write(as: .keyx)、Keynote Interchange Format 1.0、切り替えと動きとコメントは残らない、Keynote 16.0で作例の表示を確認",
     "test": "keyxConversionKeepsTheContents"
   },
   {

@@ -64,7 +64,10 @@ struct KIFWriter {
     }
     private static func element(of role: KIFRole, in slide: Slide) -> Element? { slide.elements.first { KIFRole($0) == role } }
     private static func entry(_ object: KIFValue, role: KIFRole? = nil, isVisible: Bool = true, source: KIFValue = "user") -> KIFValue {
-        .make(["object": object, "source_kind": role == nil ? source : "placeholder", "placeholder_info": role?.information(isVisible: isVisible)])
+        var object = object
+        // Keynoteのスライド番号の枠は題名と説明を持たない。表示しないと書いても、読み込みで警告が出る。
+        if role == .slideNumber { object = .object(object.members.mapValues { .object($0.members.filter { !["title", "caption"].contains($0.key) }) }) }
+        return .make(["object": object, "source_kind": role == nil ? source : "placeholder", "placeholder_info": role?.information(isVisible: isVisible)])
     }
 
     private func layout(_ page: Page, _ inheritance: SlideInheritance, names: inout Set<String>, _ context: KIFContext) throws -> KIFValue {
@@ -130,7 +133,7 @@ package struct KeynoteInterchangeCodec: PresentationCodec {
     package init() {}
     package var capabilities: CodecCapabilities {
         .init(format: .keyx, operations: [.inspect: .unsupported, .read: .unsupported, .create: .partial, .edit: .unsupported, .preserve: .unsupported, .convert: .partial, .render: .unsupported, .play: .unsupported],
-              notes: "Keynote Interchange Format 1.0の書き出し専用。Keynote 16では未確認。画面切り替え・アニメーション・コメントなど、書式に置き場所のない内容は損失として報告します", features: KeynoteFeatureCapabilities.features(for: .keyx))
+              notes: "Keynote Interchange Format 1.0の書き出し専用。画面切り替え・アニメーション・コメントなど、書式に置き場所のない内容は損失として報告します", features: KeynoteFeatureCapabilities.features(for: .keyx))
     }
     private var readingError: SlideError { .unsupportedContainer("Keynote Interchange Format（.keyx）は書き出し専用です。読み取りには対応していません") }
     package func inspect(_ data: Data, options: InspectOptions = .init()) throws -> PresentationSummary { throw readingError }

@@ -5572,7 +5572,7 @@
       "evidence": [
         "keyx-create-slides"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5583,7 +5583,7 @@
       "evidence": [
         "keyx-create-slides"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5594,7 +5594,7 @@
       "evidence": [
         "keyx-create-slides"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5605,7 +5605,7 @@
       "evidence": [
         "keyx-create-slides"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5616,7 +5616,7 @@
       "evidence": [
         "keyx-create-slides"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5627,7 +5627,7 @@
       "evidence": [
         "keyx-create-shapes"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5638,7 +5638,7 @@
       "evidence": [
         "keyx-create-shapes"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5649,7 +5649,7 @@
       "evidence": [
         "keyx-create-paths"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5660,7 +5660,7 @@
       "evidence": [
         "keyx-create-paths"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5671,7 +5671,7 @@
       "evidence": [
         "keyx-create-lines"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5682,7 +5682,7 @@
       "evidence": [
         "keyx-create-paints"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5693,7 +5693,7 @@
       "evidence": [
         "keyx-create-paints"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5704,7 +5704,7 @@
       "evidence": [
         "keyx-create-paints"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5715,7 +5715,7 @@
       "evidence": [
         "keyx-create-paints"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5726,7 +5726,7 @@
       "evidence": [
         "keyx-create-paints"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5737,7 +5737,7 @@
       "evidence": [
         "keyx-create-text"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5748,7 +5748,7 @@
       "evidence": [
         "keyx-create-text"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5759,7 +5759,7 @@
       "evidence": [
         "keyx-create-text"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5770,7 +5770,7 @@
       "evidence": [
         "keyx-create-text"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5781,7 +5781,7 @@
       "evidence": [
         "keyx-create-text"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5792,7 +5792,7 @@
       "evidence": [
         "keyx-create-text"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5803,7 +5803,7 @@
       "evidence": [
         "keyx-create-text"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5814,7 +5814,7 @@
       "evidence": [
         "keyx-create-text"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5825,7 +5825,7 @@
       "evidence": [
         "keyx-create-text"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5836,7 +5836,7 @@
       "evidence": [
         "keyx-create-tables"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5847,7 +5847,7 @@
       "evidence": [
         "keyx-create-tables"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5858,7 +5858,7 @@
       "evidence": [
         "keyx-create-tables"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5869,7 +5869,7 @@
       "evidence": [
         "keyx-create-media"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5880,7 +5880,7 @@
       "evidence": [
         "keyx-create-media"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5891,7 +5891,7 @@
       "evidence": [
         "keyx-create-media"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5902,7 +5902,7 @@
       "evidence": [
         "keyx-create-media"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5913,7 +5913,7 @@
       "evidence": [
         "keyx-create-charts"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5924,7 +5924,7 @@
       "evidence": [
         "keyx-create-charts"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5935,7 +5935,7 @@
       "evidence": [
         "keyx-create-charts"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5946,7 +5946,7 @@
       "evidence": [
         "keyx-create-chart-look"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5957,7 +5957,7 @@
       "evidence": [
         "keyx-create-chart-look"
       ],
-      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+      "notes": "Keynote 16.0で確かめた範囲は検証記録にある。書式に置き場所のない値は、機能番号付きの損失として返す。"
     },
     {
       "format": "keyx",
@@ -5968,7 +5968,7 @@
       "evidence": [
         "keyx-create-slides"
       ],
-      "notes": "ZIPのパッケージに`main.json`・`manifest.json`・`presets.json`・`Data`を書く。Keynote 16では未確認。"
+      "notes": "ZIPのパッケージに`main.json`・`manifest.json`・`presets.json`・`Data`を書く。Keynote 16.0で確かめた範囲は検証記録にある。"
     },
     {
       "format": "keyx",
@@ -5979,7 +5979,7 @@
       "evidence": [
         "keyx-convert"
       ],
-      "notes": "PPTX・ODP・Keynote・旧形式からの変換。表せない内容を一覧で返す。外観の一致は保証しない。Keynote 16では未確認。"
+      "notes": "PPTX・ODP・Keynote・旧形式からの変換。表せない内容を一覧で返す。外観の一致は保証しない。Keynote 16.0で確かめた範囲は検証記録にある。"
     },
     {
       "format": "keyx",

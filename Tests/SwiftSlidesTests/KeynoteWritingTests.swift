@@ -278,6 +278,10 @@ private func losses(_ warnings: [SlideWarning]) -> [SlideWarning] { warnings.fil
     let movie = objects[5]["movie"]; #expect(movie["playback_options.volume"].number == 0.5 && movie["playback_options.start_time.seconds"].number == 1.5 && movie["poster_time.seconds"].number == 1.5 && movie["poster_image.indirect.identifier"].text == "asset-1.png")
     #expect(objects[6]["audio"].keys.contains("title") == false && objects[6]["audio.resource.indirect.identifier"].text?.hasSuffix(".mp3") == true)
     #expect(result.warnings.contains { $0.code == .posterSubstituted } && losses(result.warnings).isEmpty)
+    // Keynoteはスライドを開くと再生を始める。クリックを待つ指定だけを知らせる。
+    #expect(result.warnings.filter { $0.feature == "MED-004" }.map(\.code) == [.rewrittenContent, .rewrittenContent])
+    var automatic = Slide(); automatic.addMedia(.init(audio: .init(data: Data([4]), contentType: "audio/mpeg"), playback: .init(start: .automatically)), frame: frame)
+    #expect(try !written(.init(slides: [automatic])).warnings.contains { $0.feature == "MED-004" })
     // 同じ画像は一度だけ格納する。
     #expect(result.archive.entries.keys.filter { $0.hasPrefix("Data/") }.count == 5)
     for (path, data) in ["Data/asset-1.png": try fixture("fixture.png"), "Data/asset-2.gif": gif(frames: 2)] { #expect(try result.archive.read(path) == data) }
@@ -325,11 +329,70 @@ private func chart(_ chart: Chart) throws -> (kind: String, value: JSON, warning
     let axis = value["value_axis"]
     #expect(axis["min.number"].number == 0 && axis["max.number"].number == 100 && axis["number_of_major_gridlines"].number == 4 && axis["number_of_minor_gridlines"].number == 5 && axis["show_major_gridlines"].flag == true && axis["title"].text == "円" && axis["show_title"].flag == true)
     #expect(axis["label_number_format.decimal_places"].number == 1 && axis["label_number_format.use_thousands_separator"].flag == true && value["value_axis_secondary.label_format_type"].text == "percentage")
-    #expect(value["category_axis.show_labels"].flag == false && value["category_axis.show_axis"].flag == false && value["show_legend"].flag == true && value["title"].all("string").map(\.text) == ["売上", "2027"] && value["geometry"].place == [40, 50, 400, 300, 0])
-    #expect(losses(warnings).map(\.feature) == ["CHT-007"])
+    #expect(value["category_axis.show_labels"].flag == false && value["category_axis.show_axis"].flag == false && value["show_legend"].flag == true && value["title"].all("string").map(\.text) == ["売上", "2027"])
+    #expect(losses(warnings).isEmpty)
     var mixed = c; mixed.series[1].axis = .primary; #expect(try chart(mixed).kind == "mixed")
     var log = Chart(.column, categories: ["A"]); log.series = [.init(.values([1]))]; log.valueAxis.logarithmBase = 10; log.valueAxis.numberFormat = "yyyy"
     let result = try chart(log); #expect(result.value["value_axis.scale"].text == "log" && losses(result.warnings).map(\.feature) == ["CHT-007"] && result.value["value_axis.label_number_format.decimal_places"].number == 253)
+}
+
+/// Keynoteのグラフの枠は目盛の内側だけを指し、題名・凡例・軸の文字はその外に描かれる。
+@Test func keyxChartsFitTheirFrame() throws {
+    func make(_ kind: Chart.Kind = .column) -> Chart { var c = Chart(kind, categories: ["A", "B"]); c.series = [.init(.values([10, 20]), name: "棒")]; return c }
+    // 左は「20.0」の4文字ぶん24と6、下は文字の高さ12と6、上は目盛の文字の半分。
+    #expect(try chart(make()).value["geometry"].place == [70, 55, 370, 277, 0])
+    var hidden = make(); hidden.valueAxis.isVisible = false; hidden.categoryAxis.isVisible = false
+    #expect(try chart(hidden).value["geometry"].place == [40, 50, 400, 300, 0] && chart(make(.pie)).value["geometry"].place == [40, 50, 400, 300, 0])
+    // 題名は18ポイントの1行ぶん21.6と、上下の6ずつ。
+    var titled = hidden; titled.title = "題名"; #expect(try chart(titled).value["geometry"].place == [40, 83.6, 400, 266.4, 0])
+    // 横棒では、左に分類の名前、下に値が並ぶ。
+    #expect(try chart(make(.bar)).value["geometry"].place == [52, 50, 378, 282, 0])
+
+    // 割合の軸の文字は24ポイントで見積もる。4文字ぶん57.6と6。
+    var percent = make(); percent.grouping = .percentStacked; #expect(try chart(percent).value["geometry"].place == [103.6, 55, 336.4, 277, 0])
+
+    // レーダーは四方に分類の名前18ずつ。軸の題名は、左と下に18ずつ加わる。
+    #expect(try chart(make(.radar)).value["geometry"].place == [58, 68, 364, 264, 0])
+    var named = make(); named.valueAxis.title = "円"; named.categoryAxis.title = "月"; #expect(try chart(named).value["geometry"].place == [88, 55, 352, 259, 0])
+    // 第2軸の目盛は右側に並ぶ。
+    var two = make(); two.series.append(.init(.values([0.1, 0.2]), name: "線", kind: .line, axis: .secondary)); two.secondaryValueAxis.numberFormat = "0%"
+    let both = try chart(two); #expect(both.kind == "two_axis" && both.value["geometry"].place == [70, 55, 340, 277, 0])
+
+    let frame = Rect(x: 40, y: 50, width: 400, height: 300)
+    for position in [Chart.Legend.Position.right, .left, .top, .bottom, .topRight] { for overlaps in [false, true] {
+        var c = titled; c.legend = .init(position, overlapsPlot: overlaps); let value = try chart(c).value, plot = value["geometry"].place, own = value["legend.geometry"].place
+        // 凡例の位置は、目盛の内側の中心から左上までの距離。
+        let x = plot[0] + plot[2] / 2 + own[0], y = plot[1] + plot[3] / 2 + own[1], name = Comment("\(position) \(overlaps)")
+        #expect(own[2] == 50 && own[3] == 15 && x >= frame.x - 0.01 && y >= frame.y - 0.01 && x + own[2] <= frame.maxX + 0.01 && y + own[3] <= frame.maxY + 0.01, name)
+        let isApart = x >= plot[0] + plot[2] || x + own[2] <= plot[0] || y >= plot[1] + plot[3] || y + own[3] <= plot[1]
+        #expect(isApart != overlaps, name)
+        switch position {
+        case .right, .topRight: #expect(abs(x + own[2] - frame.maxX) < 0.01, name)
+        case .left: #expect(abs(x - frame.x) < 0.01, name)
+        case .top: #expect(overlaps ? abs(y - plot[1]) < 0.01 : abs(y - frame.y) < 0.01, name)
+        case .bottom: #expect(abs(y + own[3] - frame.maxY) < 0.01, name)
+        }
+    } }
+    // 文字が大きすぎる枠でも、目盛の内側は残る。
+    var large = titled; large.legend = .init(.bottom); large.titleStyle = .init(font: .init(size: 400)); let left = try chart(large).value["geometry"].place
+    #expect(abs(left[3] - 120) < 0.01 && left[1] >= 50)
+    // 回したグラフでも、縮めた枠は元の枠の中にある。
+    var slide = Slide(); slide.addChart(titled, frame: frame); slide.elements[0].rotation = 180
+    #expect(try written(.init(slides: [slide])).objects()[0]["chart.column.geometry"].place == [40, 50, 400, 266.4, 180])
+}
+/// Keynote 16で開いたときに、見えないか警告が出た書き方。
+@Test func keyxAvoidsWhatKeynoteIgnores() throws {
+    var bubble = Chart(.bubble); bubble.series = [.init(.points([.init(x: 1, y: 2, size: 9)]), name: "甲")]; bubble.series[0].fill = .solid(.rgb("FF0000"))
+    let bubbles = try chart(bubble).value["series.0"]; #expect(bubbles["symbol_fill.color.rgba.red"].number == 1 && !bubbles.keys.contains("fill"))
+    var stock = Chart(.stock, categories: ["A", "B"]); for name in ["高値", "安値", "終値"] { stock.addSeries(values: [1, 2], name: name) }
+    #expect(stock.series.allSatisfy { $0.stroke == Stroke.none })
+    let lines = try chart(stock).value["series"].items; #expect(lines.count == 3 && lines.allSatisfy { $0["connection_line_type"].text == "straight" && $0["stroke.line.width"].number == 1.5 })
+    var p = Presentation(); try p.addSlide(layout: .titleAndContent) { try $0.setText("題名", in: .title); try $0.setText("1", in: .slideNumber) }
+    let main = try written(p).main
+    for part in [main["theme.slide_layouts.0"], main["slides.0"]] {
+        let boxes = Dictionary(uniqueKeysWithValues: part["contents"].items.map { ($0["placeholder_info.defined.kind"].text ?? "", $0["object.textbox"].keys) })
+        #expect(boxes["slide_number"]?.isDisjoint(with: ["title", "caption"]) == true && boxes["title"]?.isSuperset(of: ["title", "caption"]) == true)
+    }
 }
 
 // MARK: 損失と拒否
@@ -365,12 +428,12 @@ private func chart(_ chart: Chart) throws -> (kind: String, value: JSON, warning
         ("表の式", "TBL-010", cell { $0.rows[0][0].formula = "=1" }), ("系列の種類", "CHT-003", graph(.radar) { $0.series[1].kind = .line }), ("レーダーの第2軸", "CHT-006", graph(.radar) { $0.series[1].axis = .secondary }), ("組み合わせの積み上げ", "CHT-003", graph { $0.grouping = .stacked; $0.series[1].kind = .line }), ("系列の積み上げ", "CHT-003", graph { $0.series[1].grouping = .stacked }), ("目盛の文字の位置", "CHT-006", graph { $0.valueAxis.labelPosition = .high }), ("分類の軸の間隔", "CHT-006", graph { $0.categoryAxis.majorUnit = 2 }),
         ("画像の色調", "IMG-005", image { $0.adjustments.isGrayscale = true }), ("動く画像の切り抜き", "IMG-003", { p in var i = try Image(data: gif(frames: 2)); i.mask = .ellipse; p.slides[0].addImage(i, frame: .init(x: 0, y: 0, width: 50, height: 50)) }),
         ("外の動画", "MED-001", { $0.slides[0].addMedia(.init(video: .init(link: URL(string: "https://example.com/a.mp4")!, contentType: "video/mp4"), poster: try picture()), frame: .init(x: 0, y: 0, width: 50, height: 50)) }),
-        ("末尾の切り出し", "MED-003", media { $0.trimEnd = .seconds(1) }), ("自動で開始", "MED-004", media { $0.start = .afterPrevious }), ("ブックマーク", "MED-005", media { $0.bookmarks = [.init("印", at: .seconds(1))] }),
+        ("末尾の切り出し", "MED-003", media { $0.trimEnd = .seconds(1) }), ("直前の動きの後", "MED-004", media { $0.start = .afterPrevious }), ("ブックマーク", "MED-005", media { $0.bookmarks = [.init("印", at: .seconds(1))] }),
         ("表のスタイル", "STY-009", cell { $0.style = .init(rawValue: "{073A0DAA-6AF3-43AB-8588-CEC1D06C72B9}") }), ("斜めの罫線", "TBL-004", cell { $0.rows[0][0].borders.diagonalUp = line }), ("表の値", "TBL-009", cell { $0.rows[0][0].value = .init(type: "date", lexicalValue: "2027-01-01") }), ("表の縦書き", "TXT-015", cell { $0.rows[0][0].textDirection = .rotated90 }), ("表の回転", "GEO-001", { p in p.slides[0].addTable(.init(columnWidths: [50], rowHeights: [20], rows: [[.init("1")]]), frame: .init(x: 0, y: 0, width: 50, height: 20)); p.slides[0].elements[1].rotation = 5 }),
         ("株価", "CHT-002", graph(.stock) { $0.series.append(.init(.values([1, 1]))) }), ("積み上げの折れ線", "CHT-003", graph(.line) { $0.grouping = .stacked }), ("組み合わせの横棒", "CHT-003", graph(.bar) { $0.series[1].kind = .line }), ("ドーナツの2系列", "CHT-001", graph(.doughnut) { _ in }), ("階層の分類", "CHT-004", graph { $0.categories = .nested([["1", "a"], ["1", "b"]]) }),
         ("棒の間隔", "CHT-009", graph { $0.columnGap = 0.5 }), ("棒の重なり", "CHT-009", graph { $0.columnOverlap = 0.3 }), ("背景", "CHT-009", graph { $0.plotFill = .solid(.black) }), ("点の書式", "CHT-009", graph { $0.series[0].pointStyles[0] = .init(fill: .solid(.black)) }), ("離した扇", "CHT-009", graph(.pie) { $0.series.removeLast(); $0.series[0].pointStyles[0] = .init(explosion: 0.2) }), ("穴", "CHT-009", graph(.doughnut) { $0.series.removeLast(); $0.holeSize = 0.7 }), ("開始の角度", "CHT-009", graph(.pie) { $0.series.removeLast(); $0.startAngle = 90 }), ("線の色", "CHT-009", graph { $0.valueAxis.stroke = line }), ("欠けた値", "CHT-009", graph(.line) { $0.series[0].data = .values([1, nil]); $0.blankDisplay = .connect }),
         ("近似線", "CHT-008", graph { $0.series[0].trendlines = [.init(.linear)] }), ("星の記号", "CHT-008", graph(.line) { $0.series[0].marker = .init(.star) }), ("逆の軸", "CHT-006", graph { $0.valueAxis.isReversed = true }), ("対数の底", "CHT-006", graph { $0.valueAxis.logarithmBase = 2 }), ("目盛の間隔", "CHT-006", graph { $0.valueAxis.majorUnit = 1 }), ("割り切れない間隔", "CHT-006", graph { $0.valueAxis.minimum = 0; $0.valueAxis.maximum = 10; $0.valueAxis.majorUnit = 3 }), ("補助目盛", "CHT-006", graph { $0.valueAxis.minimum = 0; $0.valueAxis.maximum = 10; $0.valueAxis.majorUnit = 5; $0.valueAxis.minorUnit = 2 }), ("分類の目盛線", "CHT-006", graph { $0.categoryAxis.minorGridlines = line }),
-        ("凡例", "CHT-007", graph { $0.legend = .init() }), ("分類のラベル", "CHT-007", graph { $0.labels = .init(showsCategory: true) }), ("割合のラベル", "CHT-007", graph(.pie) { $0.series.removeLast(); $0.labels = .init(showsPercentage: true) }), ("書式", "CHT-007", graph { $0.valueAxis.numberFormat = "[Red]0" })
+        ("分類のラベル", "CHT-007", graph { $0.labels = .init(showsCategory: true) }), ("割合のラベル", "CHT-007", graph(.pie) { $0.series.removeLast(); $0.labels = .init(showsPercentage: true) }), ("書式", "CHT-007", graph { $0.valueAxis.numberFormat = "[Red]0" })
     ]
     for (name, feature, change) in cases {
         var p = deck(shape("a")); #expect(try losses(written(p).warnings).isEmpty); try change(&p)

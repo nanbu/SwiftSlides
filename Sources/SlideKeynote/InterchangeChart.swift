@@ -41,11 +41,11 @@ struct KIFChartWriter {
         if chart.series.contains(where: { $0.grouping != nil && $0.grouping != chart.grouping }) { lose("CHT-003", "系列ごとの積み上げの違いは残りません") }
         decorations(chart)
 
-        var value = KIFValue.object(["show_legend": .bool(chart.legend != nil), "geometry": try context.geometry(element), "caption": Self.hidden,
+        let (geometry, legendFrame) = try layout(chart, name: name)
+        var value = KIFValue.object(["show_legend": .bool(chart.legend != nil), "geometry": geometry, "caption": Self.hidden,
                                      "title": try title(chart.title, chart.titleStyle, size: 18), "data": isRound ? wedges(chart) : isPoints ? points(chart) : grid(chart)])
         if let legend = chart.legend {
-            lose("CHT-007", "凡例の位置は残りません")
-            value = value.adding(["legend": .object(["label_text_style": try textStyle(chart, legend.textStyle)])])
+            value = value.adding(["legend": .make(["label_text_style": try textStyle(chart, legend.textStyle), "geometry": legendFrame])])
         }
         value = value.adding(["series": .array(isRound ? try wedgeSeries(chart) : try series(chart, combines: isTwoAxis || isMixed))])
         if isPoints { value = value.adding(["value_axis_x": try valueAxis(chart.categoryAxis, chart, group: nil), "value_axis_y": try valueAxis(chart.valueAxis, chart, group: .primary)]) }
@@ -66,6 +66,82 @@ struct KIFChartWriter {
         if chart.series.contains(where: { !$0.pointStyles.isEmpty }), !isRound || chart.series.contains(where: { $0.pointStyles.values.contains { ($0.explosion ?? 0) != 0 } }) { lose("CHT-009", "点ごとの書式と、扇を離す指定は残りません") }
         let hasBlanks = chart.series.contains { if case .values(let values) = $0.data { values.contains { $0 == nil } } else { false } }
         if hasBlanks, chart.blankDisplay == .connect { lose("CHT-009", "欠けた値の前後を線で結ぶ指定は残りません") }
+    }
+
+    // MARK: 位置
+
+    /// 文字の幅の見積もり。
+    private static func width(_ text: String, _ size: Double) -> Double { text.unicodeScalars.reduce(0) { $0 + ($1.value < 0x2E80 ? 0.6 : 1) } * size }
+    /// 値の軸の目盛の文字の幅の見積もり。
+    private func labelWidth(_ axis: Chart.Axis, _ values: [Double], _ size: Double, isPercentage: Bool) -> Double {
+        // 全体を100%とする軸では、Keynote 16.0は文字の指定を使わず、約24ポイントで描く。
+        if isPercentage { return Self.width("100%", max(size, 24)) }
+        let ends = [axis.minimum ?? min(values.min() ?? 0, 0), axis.maximum ?? max(values.max() ?? 1, 0)]
+        let longest = ends.map { Self.width(String(format: "%.0f", $0), size) }.max() ?? 0
+        let code = axis.numberFormat ?? "", places = code.split(separator: ".").dropFirst().first?.prefix { $0 == "0" }.count ?? 1
+        return longest + Self.width(String(repeating: "0", count: min(places, 6)) + (code.hasSuffix("%") ? ".%" : "."), size)
+    }
+    /// Keynoteのグラフの枠は、目盛の内側だけを指す。題名・凡例・軸の文字は枠の外に描かれるので、元の枠に全体が収まるように内側へ縮める。
+    /// 凡例の位置は、縮めた枠の中心から左上までの距離で書く。
+    private func layout(_ chart: Chart, name: String) throws -> (geometry: KIFValue, legend: KIFValue?) {
+        guard let frame = element.frame else { throw SlideError.invalidModel("要素の位置がありません: \(element.id)") }
+        let isRound = [.pie, .doughnut].contains(chart.kind), isPoints = [.scatter, .bubble].contains(chart.kind), base = chart.textStyle?.font.size ?? 10, gap = 6.0
+        var top = 0.0, bottom = 0.0, left = 0.0, right = 0.0
+        if !isRound {
+            func text(_ axis: Chart.Axis) -> Double { axis.isVisible && axis.labelPosition != .none ? axis.labelStyle?.font.size ?? base : 0 }
+            func title(_ axis: Chart.Axis) -> Double { axis.isVisible && axis.title?.isEmpty == false ? (axis.titleStyle?.font.size ?? 10) * 1.2 + gap : 0 }
+            func values(_ group: Chart.AxisGroup) -> [Double] {
+                chart.series.filter { $0.axis == group }.flatMap { item -> [Double] in switch item.data { case .values(let v): v.compactMap { $0 }; case .points(let v): v.compactMap(\.y) } }
+            }
+            let isPercentage = chart.grouping == .percentStacked && name.hasPrefix("stacked")
+            let size = text(chart.valueAxis), across = size > 0 ? labelWidth(chart.valueAxis, values(.primary), size, isPercentage: isPercentage) + gap : 0
+            let categorySize = text(chart.categoryAxis), along = categorySize > 0 ? categorySize * 1.2 + gap : 0
+            if chart.kind == .radar { top = along; bottom = along; left = along; right = along }
+            else if name == "bar" || name == "stacked_bar" {
+                let names: [String] = switch chart.categories { case .labels(let v): v; case .dates: ["0000/00/00"]; case .nested(let v): v.map { $0.joined(separator: " ") } }
+                left = (categorySize > 0 ? (names.map { Self.width($0, categorySize) }.max() ?? 0) + gap : 0) + title(chart.categoryAxis)
+                bottom = (size > 0 ? size * 1.2 + gap : 0) + title(chart.valueAxis); right = size
+            } else {
+                left = across + title(chart.valueAxis); bottom = along + title(chart.categoryAxis); top = size / 2; right = isPoints ? categorySize : 0
+                if name == "two_axis" { let size = text(chart.secondaryValueAxis); right += (size > 0 ? labelWidth(chart.secondaryValueAxis, values(.secondary), size, isPercentage: false) + gap : 0) + title(chart.secondaryValueAxis) }
+            }
+        }
+        if let title = chart.title, !title.isEmpty { top += Double(title.components(separatedBy: "\n").count) * (chart.titleStyle?.font.size ?? 18) * 1.2 + 2 * gap }
+        var legendSize = Size(width: 0, height: 0)
+        if let legend = chart.legend {
+            let size = legend.textStyle?.font.size ?? base
+            let names: [String] = isRound ? labels(chart) : chart.series.enumerated().map { $1.name ?? "Series \($0 + 1)" }
+            let widths = names.map { Self.width($0, size) + size * 4 }, isColumn = [.left, .right, .topRight].contains(legend.position)
+            if isColumn { legendSize = Size(width: min(widths.max() ?? 0, frame.width * 0.4), height: min(Double(names.count) * size * 1.5, frame.height)) }
+            else { legendSize = Size(width: min(widths.reduce(0, +), frame.width), height: size * 1.5) }
+            if !legend.overlapsPlot {
+                switch legend.position {
+                case .right, .topRight: right += legendSize.width + 2 * gap
+                case .left: left += legendSize.width + 2 * gap
+                case .top: top += legendSize.height + gap
+                case .bottom: bottom += legendSize.height + gap
+                }
+            }
+        }
+        // 小さい枠でも、目盛の内側を縦横とも4割は残す。
+        func fit(_ a: inout Double, _ b: inout Double, _ length: Double) { let limit = length * 0.6; if a + b > limit { let k = limit / (a + b); a *= k; b *= k } }
+        fit(&left, &right, frame.width); fit(&top, &bottom, frame.height)
+        let plot = Size(width: frame.width - left - right, height: frame.height - top - bottom)
+        let dx = (left - right) / 2, dy = (top - bottom) / 2, a = element.rotation * .pi / 180
+        let center = Point(x: frame.midX + dx * cos(a) - dy * sin(a), y: frame.midY + dx * sin(a) + dy * cos(a))
+        let geometry = try KIFContext.geometry(center: center, size: plot, rotation: element.rotation, flipH: element.isFlippedHorizontally, flipV: element.isFlippedVertically)
+        guard let legend = chart.legend else { return (geometry, nil) }
+        // 重ねる凡例は目盛の内側に、重ねない凡例は元の枠の端に置く。
+        let area = legend.overlapsPlot ? (left: 0.0, top: 0.0, right: plot.width, bottom: plot.height) : (left: -left, top: -top, right: plot.width + right, bottom: plot.height + bottom)
+        let middle = Point(x: (plot.width - legendSize.width) / 2, y: (plot.height - legendSize.height) / 2)
+        let corner: Point = switch legend.position {
+        case .right: .init(x: area.right - legendSize.width, y: middle.y)
+        case .topRight: .init(x: area.right - legendSize.width, y: area.top)
+        case .left: .init(x: area.left, y: middle.y)
+        case .top: .init(x: middle.x, y: area.top)
+        case .bottom: .init(x: middle.x, y: area.bottom - legendSize.height)
+        }
+        return (geometry, .object(["position": .point(.init(x: corner.x - plot.width / 2, y: corner.y - plot.height / 2)), "size": .size(legendSize)]))
     }
 
     // MARK: データ
@@ -180,10 +256,13 @@ struct KIFChartWriter {
             let kind = combines || chart.kind == .stock ? item.kind ?? chart.kind : chart.kind, accent = Fill.solid(.theme(Self.accents[index % 6])), isLine = [.line, .scatter, .radar, .stock].contains(kind)
             var value: [String: KIFValue?] = ["series_index": .integer(index)]
             var line = item.stroke
-            if isLine { line = item.stroke ?? (kind == .scatter ? Stroke.none : kind == .stock ? Stroke(color: .black, width: 0.75) : Stroke(fill: item.fill ?? accent, width: 2.25)) }
+            if isLine { line = item.stroke ?? (kind == .scatter ? Stroke.none : Stroke(fill: item.fill ?? accent, width: 2.25)) }
+            // 株価の系列は、高値と安値を結ぶ線で見せるので自分の線を持たない。折れ線では、線がないと何も見えない。
+            if kind == .stock, line?.fill == Fill.none { line = Stroke(fill: accent, width: 1.5) }
             let isJoined = isLine && line?.fill != Fill.none
             value["fill"] = isLine ? .null : try context.fill(item.fill ?? accent, size: size, element: id)
-            if kind == .bubble { value["symbol_stroke"] = try context.stroke(line, element: id) } else { value["stroke"] = try context.stroke(line, element: id) }
+            // バブルの丸は、データの記号として塗る。
+            if kind == .bubble { value["symbol_fill"] = value["fill"]; value["fill"] = KIFValue?.none; value["symbol_stroke"] = try context.stroke(line, element: id) } else { value["stroke"] = try context.stroke(line, element: id) }
             if isLine { value["connection_line_type"] = !isJoined ? "none" : item.isSmoothed ? "curved" : "straight" }
             if isLine || kind == .area {
                 let marker = item.marker ?? (kind == .scatter ? Chart.Marker(.circle) : Chart.Marker(.none))

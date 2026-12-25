@@ -42,7 +42,7 @@ print(result.warnings)
 .product(name: "SwiftSlides", package: "SwiftSlides")
 ```
 
-必要な形式だけリンクするなら、`SlideCore`と`SlidePPTX`で`CodecSet([.pptx, .pptm])`、`SlideCore`と`SlideODP`で`CodecSet([.odp])`を使えます。Keynoteの`.key`は読み取り専用です。PPTXかODPへ変換するか、`write(as: .keyx)`でKeynoteの交換用の形式（`.keyx`）に書き出せます。`.keyx`を開くには、Mac版ではKeynote 16以降が必要です。実際のKeynoteで開く確認は、まだしていません。Keynoteだけなら`SlideCore`と`SlideKeynote`で`CodecSet([.keynote])`を使います。暗号文書は`SlideDecrypt`を追加して`Presentation(data: bytes, password: password)`で開きます。通常の`SwiftSlides`は復号製品をリンクしません。
+必要な形式だけリンクするなら、`SlideCore`と`SlidePPTX`で`CodecSet([.pptx, .pptm])`、`SlideCore`と`SlideODP`で`CodecSet([.odp])`を使えます。Keynoteの`.key`は読み取り専用です。PPTXかODPへ変換するか、`write(as: .keyx)`でKeynoteの交換用の形式（`.keyx`）に書き出せます。`.keyx`を開くには、Mac版ではKeynote 16以降が必要です。Keynote 16.0で作例が開くことを確かめています。Keynoteだけなら`SlideCore`と`SlideKeynote`で`CodecSet([.keynote])`を使います。暗号文書は`SlideDecrypt`を追加して`Presentation(data: bytes, password: password)`で開きます。通常の`SwiftSlides`は復号製品をリンクしません。
 モデルはSendableで、値型と不変の共有storageを使います。同期APIとasync/awaitの入口を提供し、非同期の実処理は`@concurrent`で呼出元Actorから移します。
 
 ## 読み取りと保存
@@ -115,7 +115,7 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | 署名付きパッケージ | 未検証として警告 | 未変更保存、署名を取り除けば編集可 | signatureStatus / removeSignatures、検証・再署名なし |
 | ODPの作成・編集 | ODF 1.2/1.3/1.4・Flat ODPの基本値・原本保持 | 新規作成と、変えた部分だけの編集。未変更は原本のまま | SlideODP、write(as: .odp)、ODF 1.3で書く、レイアウトとテーマの編集・Flat ODPの保存なし |
 | 形式間の変換 | PPTX・ODP・Keynote・旧形式 | PPTX・PPTM・ODP・`.keyx`へ保存、失う内容を一覧で返す | Presentation.convert / write(as:)、外観の一致は保証しない、`.key`と旧形式への保存なし |
-| Keynote交換形式（`.keyx`） | 非対応 | 書き出しだけ。文字・図形・画像・表・チャート・音声と動画・ノート | SlideKeynote、write(as: .keyx)、Keynote Interchange Format 1.0、切り替えと動きとコメントは残らない、Keynote 16で未確認 |
+| Keynote交換形式（`.keyx`） | 非対応 | 書き出しだけ。文字・図形・画像・表・チャート・音声と動画・ノート | SlideKeynote、write(as: .keyx)、Keynote Interchange Format 1.0、切り替えと動きとコメントは残らない、Keynote 16.0で作例の表示を確認 |
 | async/await・協調キャンセル | 対応 | atomic確定直前まで確認 | @concurrent / CancellationError |
 | 上限付き一括読取 | 入力順・TaskGroup | 対象外 | 同時文書数の上限、全体RSS予算ではない |
 | 機能別能力・保持概要 | profile・操作別、fixture証拠付き | SavePlanで別途判定 | FeatureCapability / PreservationSummary |
