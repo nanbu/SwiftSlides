@@ -195,7 +195,7 @@ public struct Slide: Sendable, Equatable, Codable, Identifiable {
     public var animations: [SlideAnimation]
     public var comments: [SlideComment]
     public var showsMasterShapes: Bool?
-    /// 読み取ったレイアウトのID。`Presentation.masters`のレイアウトを指す。
+    /// `Presentation.masters`のレイアウトを指すID。nilなら白紙のレイアウトに結び付く。変えるには`changeLayout(ofSlide:to:)`を使う。
     public package(set) var layoutID: String?
     public init(id: String = UUID().uuidString, name: String = "", elements: [Element] = [], notes: TextBody? = nil, background: Fill? = nil) {
         self.id = id; self.name = name; self.elements = elements; self.notes = notes; self.background = background
@@ -294,7 +294,7 @@ public struct Presentation: Sendable {
     /// 先頭のマスターのテーマ。マスターがなければ既定のテーマを返す。
     public var theme: Theme {
         get { masters.first?.theme ?? .init() }
-        set { if masters.isEmpty { masters = [.blank(theme: newValue)] } else { masters[0].theme = newValue } }
+        set { if masters.isEmpty { masters = [.standard(theme: newValue, size: size)] } else { masters[0].theme = newValue } }
     }
     public var metadata: Metadata
     public var firstSlideNumber: Int?
@@ -308,8 +308,9 @@ public struct Presentation: Sendable {
     package var storage: Preservation?
     package var slideClones: [String: SlideClone] = [:]
     package var detailSource: NativeDetailSource?
+    /// 標準の6レイアウトを持つマスターを作る。レイアウトの位置は`size`から決まる。
     public init(size: Size = .widescreen, theme: Theme = .init(), slides: [Slide] = [], metadata: Metadata = .init()) {
-        self.size = size; self.slides = slides; masters = [.blank(theme: theme)]; self.metadata = metadata
+        self.size = size; self.slides = slides; masters = [.standard(theme: theme, size: size)]; self.metadata = metadata
         firstSlideNumber = nil; macroProject = nil; sourceFormat = nil; readWarnings = []; packageParts = []; storage = nil
     }
     public var plainText: String { slides.map(\.plainText).joined(separator: "\n\n") }

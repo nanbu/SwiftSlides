@@ -107,8 +107,6 @@ public struct SlideMaster: Sendable, Equatable, Codable, Identifiable {
     package init(id: String, name: String = "", theme: Theme, background: Fill? = nil, elements: [Element] = [], titleStyles: [TextLevelStyle] = [], bodyStyles: [TextLevelStyle] = [], otherStyles: [TextLevelStyle] = [], layouts: [SlideLayout]) {
         self.id = id; self.name = name; self.theme = theme; self.background = background; self.elements = elements; self.titleStyles = titleStyles; self.bodyStyles = bodyStyles; self.otherStyles = otherStyles; self.layouts = layouts
     }
-    /// 新しい文書のマスター。白紙のレイアウトを一つ持つ。
-    package static func blank(theme: Theme) -> SlideMaster { .init(id: "master", theme: theme, layouts: [.init(id: "blank", name: "Blank", kind: .blank, elements: [])]) }
     @discardableResult public mutating func editElement<R>(id: String, _ body: (inout Element) throws -> R) throws -> R { try elements.edit(id: id, body) }
 }
 public enum LayoutSelector: Sendable, Equatable {

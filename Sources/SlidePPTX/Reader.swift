@@ -283,15 +283,18 @@ struct PPTXReader {
             e.isTextBox = on(node.child("nvSpPr")?.child("cNvSpPr")?.attr("txBox"))
             e.rotation = (xfrm?.attr("rot").flatMap(Double.init) ?? 0) / 60_000
             e.isFlippedHorizontally = on(xfrm?.attr("flipH")); e.isFlippedVertically = on(xfrm?.attr("flipV"))
-            if let ph = node.child(nvName)?.child("nvPr")?.child("ph") { e.placeholder = .init(kind: ph.attr("type") ?? "obj", index: ph.attr("idx").flatMap(Int.init)); warnings.add(.uninterpretedFormatting, part: part, element: "ph", message: "プレースホルダーのmaster/layout継承値は計算しません") }
+            if let ph = node.child(nvName)?.child("nvPr")?.child("ph") { e.placeholder = .init(kind: ph.attr("type") ?? "obj", index: ph.attr("idx").flatMap(Int.init)); if slideID != nil { warnings.add(.uninterpretedFormatting, part: part, element: "ph", message: "プレースホルダーのmaster/layout継承値は計算しません") } }
             if let body = node.child("txBody") { e.text = try text(body, rels: rels, part: part) }
             if kind == .image {
                 guard let blip = node.child("blipFill")?.child("blip") else { throw SlideError.corruptedPackage("画像参照がありません") }
                 if let embed = blip.rel("embed"), let imageRel = rels[embed], imageRel.type == "image", let path = imageRel.path { e.image = .init(path: path, contentType: contentType(path), alternativeText: cnv?.attr("descr") ?? "") }
                 else if let link = blip.rel("link"), let rel = rels[link], rel.isExternal { e.image = .init(externalTarget: rel.target); warn(part, blip, .unsupportedContent, "外部画像の参照を保持し、取得しません") }
-                else { throw SlideError.corruptedPackage("画像relationshipが不正です") }
+                else if blip.rel("embed") == nil, blip.rel("link") == nil, let id = blip.descendants("svgBlip", ns: "http://schemas.microsoft.com/office/drawing/2016/SVG/main").first?.rel("embed"), let path = rels[id]?.path {
+                    // 代替画像のないSVG。
+                    e.image = .init(path: path, contentType: contentType(path), alternativeText: cnv?.attr("descr") ?? "")
+                } else { throw SlideError.corruptedPackage("画像relationshipが不正です") }
                 e.image?.adjustments = imageAdjustments(blip, part: part)
-                if let vector = blip.descendants("svgBlip", ns: "http://schemas.microsoft.com/office/drawing/2016/SVG/main").first, let id = vector.rel("embed") { e.image?.vectorPath = rels[id]?.path }
+                if let vector = blip.descendants("svgBlip", ns: "http://schemas.microsoft.com/office/drawing/2016/SVG/main").first, let id = vector.rel("embed"), let path = rels[id]?.path, path != e.image?.path { e.image?.vectorPath = path }
                 e.image?.crop = try imageCrop(drawingChild(node.child("blipFill"),"srcRect"), part: part)
             }
             if kind == .table, let tbl = node.child("graphic")?.child("graphicData")?.child("tbl") { e.table = try table(tbl, rels: rels, part: part) }

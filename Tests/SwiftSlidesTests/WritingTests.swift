@@ -36,7 +36,7 @@ func noOpIsByteIdentical(_ name: String) throws { let data = try fixture(name); 
 @Test func editedImageRetainsPackage() throws { var p = try Presentation(data:fixture()); p.slides[0].elements[5].content = .image(try .init(data:fixture("fixture.png"))); p.slides[0].elements[5].alternativeText = "Updated"; let q = try Presentation(data:p.write().data); #expect(q.slides[0].elements[5].alternativeText == "Updated") }
 @Test func notesAndMetadataEditing() throws { var p = try Presentation(data:fixture()); p.slides[0].notes = .init("Updated notes"); p.metadata.title = "New & <Title>"; let q = try Presentation(data:p.write().data); #expect(q.metadata.title == "New & <Title>"); #expect(q.slides[0].notes?.plainText == "Updated notes") }
 @Test func duplicateSlideIdentityRefused() throws { var p = textPresentation(); p.slides.append(p.slides[0]); #expect(throws:SlideError.self) { try p.write().data } }
-@Test func chartMovesWithoutRewritingAndTheThemeStaysReadOnly() throws {
+@Test func chartMovesWithoutRewriting() throws {
     let data = try fixture(); var p = try Presentation(data:data)
     p.slides[1].elements[0].frame?.x = 123
     let moved = try p.write().data
@@ -44,8 +44,6 @@ func noOpIsByteIdentical(_ name: String) throws { let data = try fixture(name); 
     #expect(try parts(moved)["ppt/charts/chart1.xml"] == parts(data)["ppt/charts/chart1.xml"])
     try p.slides[1].elements[0].editChart { $0.title = "Changed" }
     #expect(try Presentation(data:p.write().data).slides[1].elements[0].chart?.title == "Changed")
-    p = try Presentation(data:data); p.theme.name = "Changed"; #expect(throws:SlideError.self) { try p.write().data }
-    p = try Presentation(data:data); p.masters[0].background = .solid(.blue); #expect(throws:SlideError.self) { try p.write().data }
 }
 @Test func signedPackageOnlyNoOpAllowed() throws { let d = try changedFixture { $0["_xmlsignatures/sig1.xml"] = Data("fake signature".utf8) }; var p = try Presentation(data:d); #expect(try p.write().data == d); p.metadata.title = "Change"; #expect(throws:SlideError.self) { try p.write().data } }
 @Test func invalidModelsRefused() throws {

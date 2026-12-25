@@ -46,6 +46,11 @@ struct TextPatcher {
     func patch(_ node: MarkupNode, from old: TextBody, to new: TextBody) throws {
         if let properties = node.child("bodyPr") { try xml.patchBody(properties, from: old, to: new) }
         else { let properties = xml.a("bodyPr"); try xml.patchBody(properties, from: old, to: new); node.content.insert(.node(properties), at: 0) }
+        if old.levelStyles != new.levelStyles {
+            let order = ["bodyPr", "lstStyle", "p"]
+            if node.child("lstStyle") == nil { node.insert(xml.a("lstStyle"), order: order) }
+            try xml.patchLevels(node.child("lstStyle")!, from: old.levelStyles, to: new.levelStyles)
+        }
         guard old.paragraphs != new.paragraphs || node.child("p") == nil else { return }
         let nodes = node.named("p")
         // 原本の空の領域は、段落なしのモデルとして渡されることがある。

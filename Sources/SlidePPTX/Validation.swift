@@ -23,10 +23,11 @@ enum ModelValidation {
         if case .character(let c) = s.bullet { guard c.count == 1 else { throw SlideError.invalidModel("箇条書きの記号は1文字です") }; try string(c) }
         if case .numbered(let type, let start) = s.bullet { guard numberings.contains(type), (1...32767).contains(start) else { throw SlideError.invalidModel("箇条書き番号の種類・開始値が不正です") } }
     }
+    static func levels(_ list: [TextLevelStyle]) throws { for level in list { try paragraphStyle(level.paragraph); try style(level.text) } }
     static func text(_ t: TextBody?) throws {
         try Task.checkCancellation()
         guard let t else { return }
-        try insets(t.insets)
+        try insets(t.insets); try levels(t.levelStyles)
         for p in t.paragraphs {
             try paragraphStyle(p.style); try style(p.defaultTextStyle); try style(p.endTextStyle)
             for run in p.runs {
@@ -56,7 +57,15 @@ enum ModelValidation {
         try number(p.size.width); try number(p.size.height); guard p.size.width > 0, p.size.height > 0 else { throw SlideError.invalidModel("スライド寸法は正です") }
         if let number = p.firstSlideNumber, !(Int(Int32.min)...Int(Int32.max)).contains(number) { throw SlideError.invalidModel("最初のスライド番号が範囲外です") }
         for value in [p.metadata.title, p.metadata.subject, p.metadata.creator, p.metadata.description, p.metadata.keywords] { if let value { try string(value) } }
-        let theme = p.theme; try string(theme.name); try font(theme.titleFont, allowSupplemental: true); try font(theme.bodyFont, allowSupplemental: true)
+        for master in p.masters {
+            try string(master.name); try string(master.theme.name); try font(master.theme.titleFont, allowSupplemental: true); try font(master.theme.bodyFont, allowSupplemental: true)
+            for list in [master.titleStyles, master.bodyStyles, master.otherStyles] { try levels(list) }
+            var ids: Set<String> = []; for e in master.elements { try element(e, ids: &ids, depth: 0) }
+            for layout in master.layouts {
+                try string(layout.name)
+                var ids: Set<String> = []; for e in layout.elements { try element(e, ids: &ids, depth: 0) }
+            }
+        }
         var slideIDs: Set<String> = []
         for slide in p.slides {
             guard !slide.id.isEmpty, slideIDs.insert(slide.id).inserted else { throw SlideError.invalidModel("スライドIDが重複しています") }

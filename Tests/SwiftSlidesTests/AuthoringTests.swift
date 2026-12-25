@@ -34,13 +34,13 @@ func content(_ p: Presentation) throws -> [Slide] {
             var result = Element(id: id, name: e.name, content: content, frame: e.frame)
             result.rotation = e.rotation; result.isFlippedHorizontally = e.isFlippedHorizontally; result.isFlippedVertically = e.isFlippedVertically
             result.isHidden = e.isHidden; result.fill = try fill(e.fill, p); result.stroke = e.stroke; result.alternativeText = e.alternativeText
-            result.effects = e.effects; result.link = e.link; result.isDecorative = e.isDecorative
+            result.effects = e.effects; result.link = e.link; result.isDecorative = e.isDecorative; result.placeholder = e.placeholder
             return result
         }
     }
     return try p.slides.enumerated().map { index, slide in
         var result = Slide(id: "\(index)", name: slide.name, elements: try elements(slide.elements, "\(index)"), notes: slide.notes, background: try fill(slide.background, p))
-        result.isHidden = slide.isHidden; return result
+        result.isHidden = slide.isHidden; result.showsMasterShapes = slide.showsMasterShapes; return result
     }
 }
 func slideRoot(_ data: Data, _ path: String = "ppt/slides/slide1.xml") throws -> MarkupNode {
@@ -94,7 +94,7 @@ private func richPresentation() throws -> Presentation {
         #expect(a.elements.count == b.elements.count)
         for (x, y) in zip(a.elements, b.elements) { #expect(x == y) }
     }
-    #expect(q.metadata.title == "架空の資料" && q.masters.count == 1 && q.slides[0].layoutID == q.masters[0].layouts[0].id)
+    #expect(q.metadata.title == "架空の資料" && q.masters.count == 1 && q.slides.allSatisfy { $0.layoutID == q.masters[0].layouts.last?.id } && q.masters[0].layouts.last?.kind == .blank)
     // 色の計算だけは提供しない。値はすべて読める。
     #expect(q.readWarnings.allSatisfy { $0.feature == "PNT-002" })
     #expect(try q.write().data == data)
@@ -307,8 +307,7 @@ private func marks(_ data: Data) throws -> [[String]] {
     }
     let slides: [(String, (inout Slide) -> Void)] = [
         ("transition", { $0.transition = .init(.fade) }), ("layout", { $0.layoutID = "ppt/slideLayouts/missing.xml" }),
-        ("animation", { $0.animations.append(.init(.entrance(.fade), target: .element($0.elements[0].id))) }), ("comment", { $0.comments.append(.init("確認", author: "架空", created: .init(timeIntervalSince1970: 0))) }),
-        ("master shapes", { $0.showsMasterShapes = false })
+        ("animation", { $0.animations.append(.init(.entrance(.fade), target: .element($0.elements[0].id))) }), ("comment", { $0.comments.append(.init("確認", author: "架空", created: .init(timeIntervalSince1970: 0))) })
     ]
     for (name, change) in slides {
         var p = base; change(&p.slides[0])
@@ -351,15 +350,13 @@ private func marks(_ data: Data) throws -> [[String]] {
     ]
     for (name, document) in documents { #expect(throws: SlideError.self, "\(name)") { try document.write(options: .init(losses: .report)) } }
     let slides: [(String, (inout Slide) -> Void)] = [
-        ("transition", { $0.transition = .init(.fade) }), ("master shapes", { $0.showsMasterShapes = false }),
+        ("transition", { $0.transition = .init(.fade) }),
         ("comment", { $0.comments = [.init("確認", author: "架空", created: .init(timeIntervalSince1970: 0))] })
     ]
     for (name, change) in slides {
         var slide = Slide(); change(&slide)
         #expect(throws: SlideError.self, "新規スライド: \(name)") { try Presentation(slides: [slide]).write(options: .init(losses: .report)) }
     }
-    var strict = try Presentation(data: fixture("strict.pptx")); strict.slides.append(Slide())
-    #expect(throws: SlideError.self) { try strict.write() }
     // 本文の置き場所が二つあるノートのマスターでは、どちらに書くか決められない。
     var notes = try Presentation(data: changedFixture { parts in
         let path = try #require(parts.keys.first { $0.hasPrefix("ppt/notesMasters/notesMaster") }), root = try MarkupNode.parse(parts[path]!, part: path, limits: .init())

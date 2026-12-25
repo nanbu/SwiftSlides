@@ -3,12 +3,12 @@
 提案書・分析資料をSwiftで作成し、PowerPointファイルを読み書きするMITライブラリ。
 テキスト、図形、線、フォント、レイアウトを同じ価値モデルで扱います。
 
-**0.4.0** — 開発中。 API互換性は未保証。PowerPointの全仕様への完全対応を意味しません。
+**0.5.0** — 開発中。 API互換性は未保証。PowerPointの全仕様への完全対応を意味しません。
 Swift 6.4+（Swift 6言語モード）、macOS 14+、iOS 17+。Foundation/FoundationXMLとシステムzlib、外部Swift依存なし。
 
 [APIリファレンス](https://nanbu.github.io/SwiftSlides/) · [復号APIのガイド](Sources/SlideDecrypt/SlideDecrypt.docc/SlideDecrypt.md) · [作例](docs/cookbook.md) · [仕様](docs/implementation-spec.md) · [形式設計](docs/format-design.md) · [検証](docs/verification.md)
 
-設計資料: [形式調査](docs/format-research.md) · [機能台帳](docs/feature-catalog.md) · [API将来設計](docs/api-design.md) · [作成・編集APIの設計（段階3まで実装）](docs/authoring-api.md) · [0.1.0からの移行](docs/api-migration.md) · [実装計画](docs/implementation-roadmap.md) · [APIの共通規約とSwiftSheets比較](docs/api-consistency.md)。原本の参照inventory、保存計画、スライドの明示的な複製・取り込みを提供します。選択readerとODP・Keynoteの読取専用codec、独立製品SlideDecryptの復号入口を提供します。機能別の現行能力とfixtureの証拠は[詳細能力台帳](docs/capabilities.json)に記録しています。Keynoteの実アプリ確認は検証時点の最新版だけを対象にします。
+設計資料: [形式調査](docs/format-research.md) · [機能台帳](docs/feature-catalog.md) · [API将来設計](docs/api-design.md) · [作成・編集APIの設計（段階4まで実装）](docs/authoring-api.md) · [0.1.0からの移行](docs/api-migration.md) · [実装計画](docs/implementation-roadmap.md) · [APIの共通規約とSwiftSheets比較](docs/api-consistency.md)。原本の参照inventory、保存計画、スライドの明示的な複製・取り込みを提供します。選択readerとODP・Keynoteの読取専用codec、独立製品SlideDecryptの復号入口を提供します。機能別の現行能力とfixtureの証拠は[詳細能力台帳](docs/capabilities.json)に記録しています。Keynoteの実アプリ確認は検証時点の最新版だけを対象にします。
 
 ```swift
 import Foundation
@@ -37,7 +37,7 @@ print(result.warnings)
 タグ公開前はmainを参照し、再現性のためPackage.resolvedのrevisionを固定します。
 
 ```swift
-.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "0.4.0")
+.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "0.5.0")
 // target dependency:
 .product(name: "SwiftSlides", package: "SwiftSlides")
 ```
@@ -104,8 +104,8 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | 画像・代替文 | 必要時にbytesを展開 | 対応（切り抜き・形・補正・SVGと代替画像） | Image / Element.alternativeText / data(for:) |
 | 表 | 結合情報も読取 | 生成・編集・結合・行列の増減 | Table / TableCell / insertRows等、並べ替えなし |
 | ノート・メタデータ | 対応 | 対応 | notes / Metadata |
-| テーマ・script別フォント | マスターごとに読取 | 新規Themeのみ | SlideMaster.theme / Theme / Font |
-| master/layoutの型付き読取 | 直接要素・表・参照鎖・文字既定 | 原本を保持・変更を拒否 | Presentation.masters / Slide.layoutID、継承の自動適用なし |
+| テーマ・script別フォント | マスターごとに読取 | 色・フォント・名前の変更を差分で保存 | SlideMaster.theme / Theme / Font、効果・線・塗りの組は元のまま |
+| マスター・レイアウト・プレースホルダー | 直接要素・表・参照鎖・文字既定 | 標準の6レイアウト、レイアウトの追加・変更・削除・切り替え、枠への文字・画像・表・チャート | addSlide / setText / setContent / editLayout / changeLayout、マスターそのものの増減なし |
 | SmartArt/OLE | 保存済みdiagram、OLEはopaque | 原本を保持・内容の変更を拒否 | Element.diagram、描画・自動配置なし |
 | チャート | 系列・分類・軸・書式・埋込ブックの値 | 作成・変更（10種と組合せ）、キャッシュと埋込ブックを一緒に更新 | Slide.addChart / Element.editChart、立体は種類を変えない編集だけ、描画・再計算なし |
 | アニメーション・遷移・拡張XML | 効果・時刻・timing木・拡張XML | 原本を保持・変更を拒否 | Slide.transition / animations、元の時間構造はNativeDetails、再生なし |
@@ -177,7 +177,7 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 未対応要素には警告を付け、元パッケージを保持します。PPTX/PPTMの未変更保存は原本bytesそのまま。
 編集保存は変更ノードのXMLを再直列化し、未変更パーツは圧縮済payloadを転写します。ZIPヘッダーは正規化されます。
 文字と表は、変えたrun・段落・セルだけを書き換え、未対応の書式を残します。残せない内容があれば既定で保存を拒否します。
-未知要素の変更、既存テーマ・レイアウト変更、参照先のあるスライド削除などは安全性のため拒否します。
+未知要素の変更、マスターの追加・削除、参照先のあるスライド削除などは安全性のため拒否します。
 変換、レンダリング、再暗号化、フォント埋め込みは提供しません。復号したsnapshotのPPTX保存は平文になります。Keynoteの式/結合/chart軸、ODPの高度geometry/MathML/3D、追加文字外観に確認済みsubsetを提供します。未知属性・複合型は原本と診断に残します。全機能の意味解釈完了とは表示しません。
 
 ## 検証と安全性

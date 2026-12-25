@@ -1,6 +1,6 @@
 # 作成・編集APIの設計
 
-状態: **段階3（0.4.0）まで実装済み**。次は段階4（0.5.0、レイアウト・テーマ・プレースホルダー）。0.1.0で読み取り専用または保存拒否になっている機能を、作成・編集できるようにするAPIの正典。ここに書いた宣言は目標の形で、一部はまだ使えないか、使うと保存が`unsafeEdit`になる。0.4.0で動く範囲と現行の契約は[実装仕様](implementation-spec.md)、対応の現状は[README](../README.md)を参照する。
+状態: **段階4（0.5.0）まで実装済み**。次は段階5（0.6.0、画面切り替え・アニメーション・音声と動画）。0.1.0で読み取り専用または保存拒否になっている機能を、作成・編集できるようにするAPIの正典。ここに書いた宣言は目標の形で、一部はまだ使えないか、使うと保存が`unsafeEdit`になる。0.5.0で動く範囲と現行の契約は[実装仕様](implementation-spec.md)、対応の現状は[README](../README.md)を参照する。
 
 [API将来設計](api-design.md)と食い違う点は本書を優先する。実装した段階で、該当する節を実装仕様へ移す。
 
@@ -553,6 +553,8 @@ public struct TextBody: Sendable, Equatable, Codable {
     public var direction: Direction?
     public var columnCount: Int?
     public var columnSpacing: Double?
+    /// 文字領域が持つ段落レベルごとの既定。添字はレベル0〜8。
+    public var levelStyles: [TextLevelStyle]
     public init(paragraphs: [Paragraph] = [])
     public init(_ text: String, style: TextStyle = .init(), alignment: TextAlignment? = nil, insets: Insets? = nil, verticalAlignment: VerticalAlignment? = nil)
     public var plainText: String { get }

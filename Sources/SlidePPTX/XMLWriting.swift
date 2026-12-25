@@ -236,7 +236,7 @@ struct PPTXXML {
     }
 
     static func groupHeader() -> String { "<p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>" }
-    static func envelope(_ tag: String, _ body: String) -> String { "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:\(tag) xmlns:a=\"\(NS.a)\" xmlns:r=\"\(NS.r)\" xmlns:p=\"\(NS.p)\">\(body)</p:\(tag)>" }
+    static func envelope(_ tag: String, _ body: String, strict: Bool = false) -> String { "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:\(tag) xmlns:a=\"\(strict ? NS.strictA : NS.a)\" xmlns:r=\"\(strict ? NS.strictR : NS.r)\" xmlns:p=\"\(strict ? NS.strictP : NS.p)\">\(body)</p:\(tag)>" }
     static func core(_ metadata: Metadata) -> String {
         var body = ""
         for (key,value) in [("title",metadata.title),("subject",metadata.subject),("creator",metadata.creator),("description",metadata.description)] { if let value { body += "<dc:\(key)>\(escapeXML(value))</dc:\(key)>" } }
@@ -245,9 +245,7 @@ struct PPTXXML {
     }
     func theme(_ theme: Theme) throws -> String {
         let colors = try ThemeColors.slots.map { name, slot in
-            // テーマの定義からテーマの色を引くと循環する。
-            if case .scheme = theme.colors[keyPath: slot].colorValue.base { throw SlideError.invalidModel("テーマの配色にテーマ参照は使えません") }
-            return try "<a:\(name)>\(color(theme.colors[keyPath: slot]).xml)</a:\(name)>"
+            try "<a:\(name)>\(themeColor(theme.colors[keyPath: slot]).xml)</a:\(name)>"
         }.joined()
         func font(_ f: Font, _ tag: String) -> String { "<a:\(tag)><a:latin typeface=\"\(escapeXML(f.family ?? "Aptos"))\"/><a:ea typeface=\"\(escapeXML(f.eastAsianFamily ?? ""))\"/><a:cs typeface=\"\(escapeXML(f.complexScriptFamily ?? ""))\"/>\(f.supplementalFamilies.sorted(by: { $0.key < $1.key }).map { "<a:font script=\"\(escapeXML($0.key))\" typeface=\"\(escapeXML($0.value))\"/>" }.joined())</a:\(tag)>" }
         let fill = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>"

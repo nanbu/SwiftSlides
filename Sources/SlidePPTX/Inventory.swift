@@ -30,6 +30,37 @@ enum PPTXInventory {
         return node.name == "defaultImageDpi" && UInt32(value) != nil
             || node.name == "discardImageEditData" && ["0", "1", "false", "true"].contains(value)
     }
+    // MS-ODRAWXML: random creation metadata of shapes and table rows/columns.
+    static func drawingID(_ node: MarkupNode) -> Bool {
+        node.namespace == "http://schemas.microsoft.com/office/drawing/2014/main" && node.children.isEmpty
+            && (node.name == "creationId" && Set(node.attributes.keys) == ["id"] && node.attr("id").flatMap { UUID(uuidString: $0.trimmingCharacters(in: CharacterSet(charactersIn: "{}"))) } != nil
+                || ["rowId", "colId"].contains(node.name) && Set(node.attributes.keys) == ["val"] && node.attr("val").flatMap(UInt32.init) != nil)
+    }
+    /// 書式の定めにより、スライドや、ほかのパーツの図形を指すことのないパーツ。relationshipは別に調べる。
+    private static let independentTypes: Set<String> = Set(["slideLayout", "slideMaster", "notesMaster", "handoutMaster", "presProps", "viewProps", "tableStyles", "commentAuthors"].map { "application/vnd.openxmlformats-officedocument.presentationml.\($0)+xml" }
+        + ["theme+xml", "themeOverride+xml", "drawingml.diagramData+xml", "drawingml.diagramLayout+xml", "drawingml.diagramStyle+xml", "drawingml.diagramColors+xml", "drawingml.chart+xml", "extended-properties+xml", "custom-properties+xml"].map { "application/vnd.openxmlformats-officedocument.\($0)" }
+        + ["application/vnd.ms-office.drawingml.diagramDrawing+xml", "application/vnd.ms-office.chartstyle+xml", "application/vnd.ms-office.chartcolorstyle+xml", "application/vnd.ms-powerpoint.authors+xml"])
+    /// rootsからだけ参照されるパーツ。rootsを含む。
+    static func owned(by roots: Set<String>, in graph: PackageGraph) -> Set<String> {
+        var sources: [String: Set<String>] = [:], result = roots
+        for reference in graph.references where reference.kind == .relationship { if let target = reference.targetPart { sources[target, default: []].insert(reference.sourcePart) } }
+        while true {
+            let found = sources.filter { !result.contains($0.key) && $0.value.isSubset(of: result) }.map(\.key)
+            if found.isEmpty { return result }
+            result.formUnion(found)
+        }
+    }
+    /// 削除の判断を妨げる未知の箇所。partは要素を消すパーツで、スライドを消すときはnil。
+    /// ownersからだけ参照されるパーツは調べない。
+    static func ambiguousScopes(_ graph: PackageGraph, part: String?, owners: Set<String>) -> [ReferenceLocation] {
+        let owned = owned(by: owners, in: graph)
+        let types = Dictionary(graph.parts.map { ($0.path, $0.contentType ?? "") }, uniquingKeysWith: { first, _ in first })
+        return graph.unresolvedScopes.filter { scope in
+            if scope.part != part, independentTypes.contains(types[scope.part] ?? "") || scope.slideID == nil && owned.contains(scope.part) { return false }
+            // 案内線は位置だけを持つ。セクションは、スライドの並びに合わせて書き直す。
+            return !["{http://schemas.microsoft.com/office/powerpoint/2012/main}sldGuideLst", "{http://schemas.microsoft.com/office/powerpoint/2010/main}sectionLst"].contains { scope.path.contains("/" + $0 + "[") }
+        }
+    }
     static func build(_ storage: Preservation) throws -> PackageGraph {
         let package = try OPCPackage(storage.data, limits: storage.limits)
         let slides = Dictionary(uniqueKeysWithValues: storage.slidePaths.map { ($0.value, $0.key) })
@@ -46,6 +77,7 @@ enum PPTXInventory {
             identities.append(.init(slideID: slide.id, part: part, sourceID: slide.id))
             addIdentity(slide.elements, slide: slide.id, part: part)
         }
+        let designs = Dictionary(storage.originalMasters.flatMap { master in [(master.id, master.elements)] + master.layouts.map { ($0.id, $0.elements) } }, uniquingKeysWith: { first, _ in first })
         for part in package.parts.sorted(by: { $0.path < $1.path }) {
             try Task.checkCancellation()
             if let source = relationshipSource(part.path) {
@@ -73,13 +105,13 @@ enum PPTXInventory {
             }
             if let id = slides[part.path], let slide = storage.originalSlides.first(where: { $0.id == id }), let tree = root.child("cSld")?.child("spTree") {
                 try bind(slide.elements, to: tree)
-            }
+            } else if let elements = designs[part.path], let tree = root.child("cSld")?.child("spTree") { try bind(elements, to: tree) }
             func walk(_ node: MarkupNode, path: String, owner: String?) throws {
                 try Task.checkCancellation()
                 // Bind by the reader's node correspondence, including synthetic opaque IDs.
                 // Structural spTree headers and notes IDs are not model element identities.
                 let elementID = owners[ObjectIdentifier(node)] ?? owner
-                let unknown = !knownNamespace(node.namespace) && !metadataID(node) && !imageSetting(node)
+                let unknown = !knownNamespace(node.namespace) && !metadataID(node) && !imageSetting(node) && !drawingID(node)
                 let location = ReferenceLocation(part: part.path, path: path, slideID: slideID, elementID: elementID)
                 if unknown { scopes.append(location) }
                 for (key, value) in node.attributes.sorted(by: { $0.key < $1.key }) {
@@ -124,7 +156,7 @@ enum PPTXInventory {
         for reference in graph.references where reference.knowledge == .unknown && reference.targetPart == part {
             if reference.location.elementID.map(removed.contains) != true { throw SlideError.unsafeEdit("削除要素への未知参照を判断できません: \(reference.location.path)") }
         }
-        for scope in graph.unresolvedScopes where (scope.part == part || scope.slideID == nil) && scope.elementID.map(removed.contains) != true {
+        for scope in ambiguousScopes(graph, part: part, owners: Set(graph.identities.filter { $0.elementID == nil }.map(\.part)).subtracting([part])) where (scope.part == part || scope.slideID == nil) && scope.elementID.map(removed.contains) != true {
             throw SlideError.unsafeEdit("削除要素への未知参照を判断できません: \(scope.path)")
         }
     }

@@ -158,8 +158,8 @@
       "operation": "edit",
       "fixture": "python-pptx.pptx",
       "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
-      "test": "chartMovesWithoutRewritingAndTheThemeStaysReadOnly",
-      "scope": "チャートの位置だけを変えてチャートと埋込ブックのbytesを保持。題名の変更は再読で一致。テーマの変更は保存を拒否。"
+      "test": "chartMovesWithoutRewriting",
+      "scope": "チャートの位置だけを変えてチャートと埋込ブックのbytesを保持。題名の変更は再読で一致。"
     },
     {
       "id": "E17",
@@ -1220,6 +1220,66 @@
       "fixtureSHA256": "93109eabdf600d5fffcf319977e06da6c431b75a90eeb9a2e40c8d0430d0bb45",
       "test": "strictChartStaysStrict",
       "scope": "名前空間をStrictへそろえた合成資料で、値・書式・凡例を変えて再読が一致し、Transitionalの名前空間が混ざらない。"
+    },
+    {
+      "id": "layout-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "addSlideFillsPlaceholdersAndInheritsPositions",
+      "scope": "標準の6レイアウトから作ったスライドを再読し、枠・文字・画像が一致。位置を書かず、継承で決まる。実アプリ検証の証拠ではない。"
+    },
+    {
+      "id": "layout-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "layoutAndMasterEditsKeepEverythingElse",
+      "scope": "レイアウトまたはマスターの変更で、そのパーツ以外の全bytesを保持。"
+    },
+    {
+      "id": "layout-edit-strict",
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "operation": "edit",
+      "fixture": "strict.pptx",
+      "fixtureSHA256": "d2faa745a19ec87aa7e906599c6bf07357dd669fc3ca09245acec2156607d941",
+      "test": "layoutAndMasterEditsKeepEverythingElse",
+      "scope": "名前空間をStrictへそろえた合成資料で、レイアウトまたはマスターの変更だけが書かれる。"
+    },
+    {
+      "id": "theme-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "themeChangesTouchOnlyTheTheme",
+      "scope": "テーマの色・フォント・名前の変更で、テーマのパーツだけが変わり、効果の組と変えない色を保持。"
+    },
+    {
+      "id": "template-use",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "advanced-reading.pptx",
+      "fixtureSHA256": "68566f641a4c7b145c62d2931b475fa62cbde889bc0e0cd7bd39e2b51fe0707c",
+      "test": "templatesAcceptNewSlides",
+      "scope": "全スライドを取り除いて新しいスライドを加え、マスターとレイアウトのbytesを保持。"
+    },
+    {
+      "id": "sections-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "sectionsFollowTheSlides",
+      "scope": "合成したセクションの一覧が、スライドの追加・削除・並べ替えと食い違わない。セクションのAPIはない。"
     }
   ],
   "capabilities": [
@@ -4260,6 +4320,127 @@
         "chart-edit"
       ],
       "notes": "塗り・線・文字書式。手動の配置とスタイルのパーツは作れず、元のまま残す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "STY-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "layout-create"
+      ],
+      "notes": "マスター1つと標準の6レイアウト。レイアウトは追加できる。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "STY-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "layout-edit"
+      ],
+      "notes": "名前・背景・要素・段落レベルの書式と、レイアウトの追加・削除・並べ替え。マスターそのものの増減と並べ替えは拒否。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "STY-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "layout-edit-strict"
+      ],
+      "notes": "名前・背景・要素・段落レベルの書式。合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "STY-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "layout-create"
+      ],
+      "notes": "レイアウトの枠に対応するプレースホルダーを作る。対応する枠がなければ拒否。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "STY-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "layout-create"
+      ],
+      "notes": "スライドの枠の位置と書式を書かず、レイアウトとマスターから継承させる。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "STY-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "theme-edit"
+      ],
+      "notes": "テーマの色・フォント・名前。効果・線・塗りの組は元のまま。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "STY-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "theme-edit"
+      ],
+      "notes": "テーマの色・フォント・名前。効果・線・塗りの組は元のまま。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "STY-011",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "theme-edit"
+      ],
+      "notes": "テーマの色・フォント・名前。効果・線・塗りの組は元のまま。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "DOC-011",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "template-use"
+      ],
+      "notes": "既存の資料の全スライドを入れ替えて使う。POTXの保存は未対応。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "DOC-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "sections-edit"
+      ],
+      "notes": "スライドの増減に合わせて一覧を直す。セクションの名前や区切りは変えられない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "DOC-008",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "layout-create"
+      ],
+      "notes": "フッターとスライド番号の枠に文字を入れる。日付は自動で更新しない。"
     }
   ]
 }

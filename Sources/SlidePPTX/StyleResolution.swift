@@ -43,7 +43,8 @@ extension PPTXReader {
         let lp:Element?
         if let ph=direct.placeholder { lp=unique(all(layout?.elements ?? []).filter { $0.placeholder != nil && ($0.placeholder?.index ?? 0) == (ph.index ?? 0) },stage:"layout") }
         else { lp=nil }
-        func normalized(_ kind:String?) -> String { kind == "ctrTitle" ? "title" : kind ?? "obj" }
+        /// マスターの枠は題名・本文・日付・フッター・番号だけ。内容・字幕・画像などの枠は本文を継承する。
+        func normalized(_ kind:String?) -> String { switch kind { case "title","ctrTitle": "title";case "dt","ftr","sldNum","hdr": kind!;default: "body" } }
         let mp:Element?
         if let ph=lp?.placeholder ?? direct.placeholder { mp=unique(all(master?.elements ?? []).filter { normalized($0.placeholder?.kind) == normalized(ph.kind) && $0.placeholder != nil },stage:"master") }
         else { mp=nil }
@@ -165,7 +166,7 @@ extension PPTXReader {
         result.scene3D=inheritedScene; result.shape3D=inheritedShape
         if let body=direct.text {
             var resolved=body
-            let kind=direct.placeholder?.kind ?? "",styleKey=["title","ctrTitle"].contains(kind) ? "titleStyle" : kind == "body" ? "bodyStyle" : "otherStyle"
+            let styleKey=direct.placeholder == nil ? "otherStyle" : ["title":"titleStyle","body":"bodyStyle"][normalized((lp?.placeholder ?? direct.placeholder)?.kind)] ?? "otherStyle"
             func placeholderStyles(_ body:TextBody?) -> TextListStyle? {
                 guard let body else { return nil };var levels:[Int:TextStyleLevel]=[:]
                 for paragraph in body.paragraphs where levels[paragraph.style.level ?? 0] == nil { levels[paragraph.style.level ?? 0] = .init(paragraph:paragraph.style,text:paragraph.defaultTextStyle) }

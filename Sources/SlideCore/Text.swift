@@ -209,7 +209,27 @@ public struct TextBody: Sendable, Equatable, Codable {
     public var direction: Direction?
     public var columnCount: Int?
     public var columnSpacing: Double?
-    public init(paragraphs: [Paragraph] = []) { self.paragraphs = paragraphs }
+    /// この領域が持つ、段落レベルごとの既定。添字はレベル0〜8で、直接の指定がある最後のレベルまでを持つ。
+    /// レイアウトのプレースホルダーでは、スライドのプレースホルダーへ継承される。
+    public var levelStyles: [TextLevelStyle]
+    public init(paragraphs: [Paragraph] = []) { self.paragraphs = paragraphs; levelStyles = [] }
+    private enum CodingKeys: String, CodingKey { case paragraphs, insets, verticalAlignment, wrapsText, autofit, direction, columnCount, columnSpacing, levelStyles }
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        paragraphs = try c.decode([Paragraph].self, forKey: .paragraphs); insets = try c.decodeIfPresent(Insets.self, forKey: .insets)
+        verticalAlignment = try c.decodeIfPresent(VerticalAlignment.self, forKey: .verticalAlignment); wrapsText = try c.decodeIfPresent(Bool.self, forKey: .wrapsText)
+        autofit = try c.decodeIfPresent(Autofit.self, forKey: .autofit); direction = try c.decodeIfPresent(Direction.self, forKey: .direction)
+        columnCount = try c.decodeIfPresent(Int.self, forKey: .columnCount); columnSpacing = try c.decodeIfPresent(Double.self, forKey: .columnSpacing)
+        levelStyles = try c.decodeIfPresent([TextLevelStyle].self, forKey: .levelStyles) ?? []
+    }
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(paragraphs, forKey: .paragraphs); try c.encodeIfPresent(insets, forKey: .insets)
+        try c.encodeIfPresent(verticalAlignment, forKey: .verticalAlignment); try c.encodeIfPresent(wrapsText, forKey: .wrapsText)
+        try c.encodeIfPresent(autofit, forKey: .autofit); try c.encodeIfPresent(direction, forKey: .direction)
+        try c.encodeIfPresent(columnCount, forKey: .columnCount); try c.encodeIfPresent(columnSpacing, forKey: .columnSpacing)
+        if !levelStyles.isEmpty { try c.encode(levelStyles, forKey: .levelStyles) }
+    }
     /// 改行ごとに段落を分ける。
     public init(_ text: String, style: TextStyle = .init(), alignment: TextAlignment? = nil, insets: Insets? = nil, verticalAlignment: VerticalAlignment? = nil) {
         self.init(paragraphs: text.components(separatedBy: "\n").map { Paragraph($0, style: .init(alignment: alignment), textStyle: style) })

@@ -89,6 +89,12 @@ package struct ModelConversion {
         result.kerningThreshold = appearance.kerning
         return result
     }
+    private func levels(_ native: NativeDetails.TextListStyle?) -> [TextLevelStyle] {
+        guard let levels = native?.levels, let last = levels.keys.max(), last >= 0 else { return [] }
+        var result = (0...last).map { index in levels[index].map { TextLevelStyle(paragraph: $0.paragraph, text: style($0.text)) } ?? .init() }
+        while result.last == TextLevelStyle() { result.removeLast() }
+        return result
+    }
     package func text(_ native: NativeDetails.TextBody) -> TextBody {
         var result = TextBody(paragraphs: native.paragraphs.map { source in
             var paragraph = Paragraph(runs: source.runs.map { source in
@@ -101,7 +107,7 @@ package struct ModelConversion {
             return paragraph
         })
         result.insets = native.insets; result.verticalAlignment = native.verticalAlignment; result.wrapsText = native.wrapsText
-        result.autofit = native.autofit; result.direction = native.direction; result.columnCount = native.columnCount; result.columnSpacing = native.columnSpacing
+        result.autofit = native.autofit; result.direction = native.direction; result.columnCount = native.columnCount; result.columnSpacing = native.columnSpacing; result.levelStyles = levels(native.listStyle)
         return result
     }
     private func equation(_ native: NativeDetails.Equation) -> Equation {
@@ -451,16 +457,18 @@ package struct ModelConversion {
         .init(id: native.path, name: native.name, kind: native.layoutType.map(SlideLayout.Kind.init(rawValue:)), elements: try elements(native.elements), background: fill(native.background), showsMasterShapes: native.showsMasterShapes)
     }
     package mutating func master(_ native: NativeDetails.SlideMasterPart, theme: Theme, layouts: [SlideLayout]) throws -> SlideMaster {
-        func levels(_ key: String) -> [TextLevelStyle] {
-            guard let levels = native.textStyles[key]?.levels, let last = levels.keys.max(), last >= 0 else { return [] }
-            return (0...last).map { index in levels[index].map { .init(paragraph: $0.paragraph, text: style($0.text)) } ?? .init() }
-        }
+        func levels(_ key: String) -> [TextLevelStyle] { self.levels(native.textStyles[key]) }
         return .init(id: native.path, name: native.name, theme: theme, background: fill(native.background), elements: try elements(native.elements), titleStyles: levels("titleStyle"), bodyStyles: levels("bodyStyle"), otherStyles: levels("otherStyle"), layouts: layouts)
     }
     package static func theme(_ native: NativeDetails.ThemePart) -> Theme {
         var colors = ThemeColors()
         for (name, slot) in ThemeColors.slots { if let color = native.colors[name] { colors[keyPath: slot] = color } }
-        return .init(name: native.name, titleFont: native.titleFont, bodyFont: native.bodyFont, colors: colors)
+        // テーマの空のフォント名は、指定がないことを表す。
+        func font(_ native: Font) -> Font {
+            func name(_ value: String?) -> String? { value.flatMap { $0.isEmpty ? nil : $0 } }
+            return .init(family: name(native.family), eastAsianFamily: name(native.eastAsianFamily), complexScriptFamily: name(native.complexScriptFamily), supplementalFamilies: native.supplementalFamilies)
+        }
+        return .init(name: native.name, titleFont: font(native.titleFont), bodyFont: font(native.bodyFont), colors: colors)
     }
 }
 extension NativeDetails.Element {

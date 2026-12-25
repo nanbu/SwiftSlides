@@ -65,16 +65,16 @@
   {
     "feature": "テーマ・script別フォント",
     "read": "マスターごとに読取",
-    "write": "新規Themeのみ",
-    "boundary": "SlideMaster.theme / Theme / Font",
+    "write": "色・フォント・名前の変更を差分で保存",
+    "boundary": "SlideMaster.theme / Theme / Font、効果・線・塗りの組は元のまま",
     "test": "themeFontsRead"
   },
   {
-    "feature": "master/layoutの型付き読取",
+    "feature": "マスター・レイアウト・プレースホルダー",
     "read": "直接要素・表・参照鎖・文字既定",
-    "write": "原本を保持・変更を拒否",
-    "boundary": "Presentation.masters / Slide.layoutID、継承の自動適用なし",
-    "test": "inheritedPartsTablesChartsAndSavedDiagram"
+    "write": "標準の6レイアウト、レイアウトの追加・変更・削除・切り替え、枠への文字・画像・表・チャート",
+    "boundary": "addSlide / setText / setContent / editLayout / changeLayout、マスターそのものの増減なし",
+    "test": "addSlideFillsPlaceholdersAndInheritsPositions"
   },
   {
     "feature": "SmartArt/OLE",

@@ -13,15 +13,18 @@ final class PartEditor {
     private var fieldSerial = 0
     /// 編集前のスライドにあった要素のID。別のグループへ移しても、接続やアニメーションからの参照が切れないように番号を保つ。
     var originalIDs: Set<String> = []
+    /// スライドが継承するレイアウトとマスター。レイアウトとマスターのパーツではnil。
+    var inheritance: SlideInheritance?
+    var isLayout = false
     /// モデルのIDから、書いた図形のIDを引く。
     private var written: [String: String] = [:]
     /// 接続先のIDは、全要素を書いた後に決まる。
     private var connections: [(node: MarkupNode, name: String, end: Connector.End)] = []
 
     /// rootは編集する既存のパーツ。新しいパーツではnil。
-    init(_ writer: PPTXWriter, path: String, root: MarkupNode?, slideID: String?) throws {
+    init(_ writer: PPTXWriter, path: String, root: MarkupNode?, slideID: String?, strict: Bool = false) throws {
         self.writer = writer; self.path = path; self.slideID = slideID
-        strict = root?.namespace == NS.strictP; rels = try writer.relationships(path)
+        self.strict = root.map { $0.namespace == NS.strictP } ?? strict; rels = try writer.relationships(path)
         ids = Set(root?.descendants("cNvPr").compactMap { $0.attr("id") } ?? []); ids.insert("1")
         fieldIDs = Set(root?.descendants("fld").compactMap { $0.attr("id") } ?? [])
     }
@@ -52,19 +55,25 @@ final class PartEditor {
     func make(_ e: Element) throws -> MarkupNode {
         try Task.checkCancellation()
         try refuseUnsaved(e, comparedTo: nil)
-        guard e.placeholder == nil else { throw SlideError.unsafeEdit("新規プレースホルダーの作成は未対応です") }
-        guard e.frame != nil else { throw SlideError.invalidModel("新規要素にはframeが必要です") }
+        try checkPlaceholder(e)
+        let e = try inheritance.map { try e.placed(in: $0) } ?? e
+        guard e.frame != nil || e.placeholder != nil else { throw SlideError.invalidModel("新規要素にはframeが必要です") }
         let xml = xml(elementID: e.id), id = originalIDs.contains(e.id) && UInt32(e.id) != nil ? e.id : nextID(); written[e.id] = id
         let common = xml.p("cNvPr", ["id": id, "name": e.name, "descr": e.alternativeText, "hidden": e.isHidden ? "1" : nil])
         func properties(_ geometry: ShapeGeometry) throws -> MarkupNode {
-            let node = xml.p("spPr", [:], [xml.transform(e), try xml.geometry(geometry)])
+            let node = xml.p("spPr")
+            if e.frame != nil { node.content.append(.node(xml.transform(e))) }
+            if e.placeholder == nil || geometry != .inherited { node.content.append(.node(try xml.geometry(geometry))) }
             try xml.patchFill(node, from: nil, to: e.fill, order: PPTXXML.shapeOrder)
             try xml.patchStroke(in: node, named: "ln", from: nil, to: e.stroke, order: PPTXXML.shapeOrder)
             try xml.patchEffects(in: node, from: nil, to: e.effects, order: PPTXXML.shapeOrder); return node
         }
+        let holder = xml.p("nvPr"); patchPlaceholder(holder, to: e, xml: xml)
+        /// 枠はグループに入れられない。
+        func locks(_ name: String) -> [MarkupNode] { e.placeholder == nil ? [] : [xml.a(name, ["noGrp": "1"])] }
         switch e.content {
         case .shape(let shape):
-            let node = xml.p("sp", [:], [xml.p("nvSpPr", [:], [common, xml.p("cNvSpPr", ["txBox": shape.isTextBox ? "1" : nil]), xml.p("nvPr")]), try properties(shape.geometry)])
+            let node = xml.p("sp", [:], [xml.p("nvSpPr", [:], [common, xml.p("cNvSpPr", ["txBox": shape.isTextBox ? "1" : nil], locks("spLocks")), holder]), try properties(shape.geometry)])
             if let body = shape.text { node.content.append(.node(try text(elementID: e.id).make(body, p: true))) }
             return node
         case .connector(let connector):
@@ -72,13 +81,13 @@ final class PartEditor {
             return xml.p("cxnSp", [:], [xml.p("nvCxnSpPr", [:], [common, ends, xml.p("nvPr")]), try properties(connector.geometry)])
         case .image(let image):
             let picture = xml.p("blipFill", [:], [xml.a("stretch", [:], [xml.a("fillRect")])]); try xml.patchPicture(picture, from: nil, to: image)
-            return xml.p("pic", [:], [xml.p("nvPicPr", [:], [common, xml.p("cNvPicPr", [:], [xml.a("picLocks", ["noChangeAspect": "1"])]), xml.p("nvPr")]),
+            return xml.p("pic", [:], [xml.p("nvPicPr", [:], [common, xml.p("cNvPicPr", [:], [xml.a("picLocks", ["noGrp": e.placeholder == nil ? nil : "1", "noChangeAspect": "1"])]), holder]),
                 picture, try properties(image.mask)])
         case .table(let table):
             guard e.effects == nil else { throw SlideError.unsafeEdit("表の効果の保存は未対応です") }
             guard e.fill == nil, e.stroke == nil else { throw SlideError.unsafeEdit("表の塗りと線はセルに指定します") }
             let data = xml.a("graphicData", ["uri": xml.strict ? "http://purl.oclc.org/ooxml/drawingml/table" : "http://schemas.openxmlformats.org/drawingml/2006/table"], [try text(elementID: e.id).make(table)])
-            return xml.p("graphicFrame", [:], [xml.p("nvGraphicFramePr", [:], [common, xml.p("cNvGraphicFramePr"), xml.p("nvPr")]), xml.transform(e, p: true), xml.a("graphic", [:], [data])])
+            return xml.p("graphicFrame", [:], [xml.p("nvGraphicFramePr", [:], [common, xml.p("cNvGraphicFramePr", [:], locks("graphicFrameLocks")), holder]), xml.transform(e, p: true), xml.a("graphic", [:], [data])])
         case .group(let group):
             guard group.childFrame.width > 0, group.childFrame.height > 0 else { throw SlideError.invalidModel("新規グループには正のchildFrameが必要です") }
             guard e.stroke == nil else { throw SlideError.unsafeEdit("グループには線を指定できません") }
@@ -91,7 +100,7 @@ final class PartEditor {
             guard e.fill == nil, e.stroke == nil, e.effects == nil else { throw SlideError.unsafeEdit("チャートの要素の塗り・線・効果の保存は未対応です") }
             let reference = xml.c("chart"); reference.setRel("id", try ChartEditor.create(chart, for: self, elementID: e.id), strict: strict)
             let data = xml.a("graphicData", ["uri": reference.namespace], [reference])
-            return xml.p("graphicFrame", [:], [xml.p("nvGraphicFramePr", [:], [common, xml.p("cNvGraphicFramePr"), xml.p("nvPr")]), xml.transform(e, p: true), xml.a("graphic", [:], [data])])
+            return xml.p("graphicFrame", [:], [xml.p("nvGraphicFramePr", [:], [common, xml.p("cNvGraphicFramePr", [:], locks("graphicFrameLocks")), holder]), xml.transform(e, p: true), xml.a("graphic", [:], [data])])
         case .diagram, .media, .model3D: throw SlideError.unsafeEdit("\(e.content.name)の作成は未対応です")
         }
     }
@@ -100,6 +109,24 @@ final class PartEditor {
         guard e.scene3D == o?.scene3D, e.shape3D == o?.shape3D else { throw SlideError.unsafeEdit("図形の立体の保存は未対応です") }
         guard e.link == o?.link else { throw SlideError.unsafeEdit("要素のリンクの保存は未対応です") }
         guard e.isDecorative == (o?.isDecorative ?? false) else { throw SlideError.unsafeEdit("装飾の指定の保存は未対応です") }
+    }
+
+    // MARK: プレースホルダー
+
+    private func checkPlaceholder(_ e: Element) throws {
+        guard let placeholder = e.placeholder else { return }
+        guard placeholder.kind.rawValue.wholeMatch(of: /[A-Za-z]+/) != nil, Self.placeholderKinds.contains(placeholder.kind.rawValue) else { throw SlideError.invalidModel("未知の種類のプレースホルダーです") }
+        guard placeholder.index.map({ UInt32(exactly: $0) != nil }) ?? true else { throw SlideError.invalidModel("プレースホルダーの番号が範囲外です") }
+        guard placeholder.accepts(e.content) else { throw SlideError.invalidModel("この種類のプレースホルダーに\(e.content.name)は入れられません") }
+        if let inheritance { guard !inheritance.sources(of: placeholder).isEmpty else { throw SlideError.invalidModel("レイアウトに対応するプレースホルダーがありません") } }
+    }
+    private static let placeholderKinds: Set<String> = ["title", "body", "ctrTitle", "subTitle", "dt", "sldNum", "ftr", "hdr", "obj", "chart", "tbl", "clipArt", "dgm", "media", "sldImg", "pic"]
+    private func patchPlaceholder(_ parent: MarkupNode, to e: Element, xml: PPTXXML) {
+        guard let placeholder = e.placeholder else { parent.remove(["ph"]); return }
+        let node = parent.child("ph") ?? xml.p("ph")
+        node.set("type", placeholder.kind == .object ? nil : placeholder.kind.rawValue); node.set("idx", placeholder.index.map(String.init))
+        if isLayout, parent.child("ph") == nil, !placeholder.isFurniture, !e.plainText.isEmpty { node.set("hasCustomPrompt", "1") }
+        if parent.child("ph") == nil { parent.insert(node, order: ["ph", "audioCd", "wavAudioFile", "audioFile", "videoFile", "quickTimeFile", "custDataLst", "extLst"]) }
     }
 
     // MARK: 接続
@@ -134,6 +161,12 @@ final class PartEditor {
         for e in elements {
             try Task.checkCancellation()
             guard let (before, node) = old[e.id] else { result.append(try make(e)); continue }
+            // 枠の中身を入れ替えるときは、番号を保って作り直す。
+            if e.content.name != before.content.name, e.placeholder != nil, before.placeholder != nil {
+                switch before.content { case .shape, .image, .table: break; default: throw SlideError.unsafeEdit("\(before.content.name)の入ったプレースホルダーの内容の種類は変更できません") }
+                for body in node.descendants("txBody") { text(elementID: e.id).reportRemoval(body) }
+                result.append(try make(e)); continue
+            }
             if e != before { try patch(e, original: before, node: node) }
             result.append(node)
         }
@@ -142,9 +175,15 @@ final class PartEditor {
         parent.content = (parent.children.filter(isHeader) + result).map(MarkupNode.Content.node)
     }
     private func patch(_ e: Element, original o: Element, node: MarkupNode) throws {
-        guard e.content.name == o.content.name, e.placeholder == o.placeholder else { throw SlideError.unsafeEdit("要素の種類・プレースホルダーの変更は未対応です") }
+        guard e.content.name == o.content.name else { throw SlideError.unsafeEdit("要素の種類の変更は未対応です") }
         try refuseUnsaved(e, comparedTo: o)
         let xml = xml(elementID: e.id)
+        if e.placeholder != o.placeholder {
+            try checkPlaceholder(e)
+            guard let head = node.children.first(where: { $0.isP && $0.name.hasPrefix("nv") }), let holder = head.child("nvPr") else { throw SlideError.unsafeEdit("この要素のプレースホルダーの変更は未対応です") }
+            patchPlaceholder(holder, to: e, xml: xml)
+            for lock in head.children.flatMap(\.children) where lock.isA && ["spLocks", "picLocks", "graphicFrameLocks"].contains(lock.name) { lock.set("noGrp", e.placeholder == nil ? nil : "1") }
+        }
         if e.name != o.name || e.alternativeText != o.alternativeText || e.isHidden != o.isHidden {
             guard let common = node.children.first(where: { $0.isP && $0.name.hasPrefix("nv") })?.child("cNvPr") else { throw SlideError.unsafeEdit("この要素の名前・代替文・表示の変更は未対応です") }
             if e.name != o.name { common.set("name", e.name) }
@@ -166,6 +205,8 @@ final class PartEditor {
             guard new.isTextBox == old.isTextBox else { throw SlideError.unsafeEdit("図形とテキストボックスの変換は未対応です") }
             if new.geometry != old.geometry { try xml.patchGeometry(properties(of: node, e), from: old.geometry, to: new.geometry) }
             guard new.text != old.text else { break }
+            // 案内文を変えると、アプリの標準の文の代わりに表示される。
+            if isLayout, let placeholder = e.placeholder, !placeholder.isFurniture, new.text?.plainText != old.text?.plainText { node.child("nvSpPr")?.child("nvPr")?.child("ph")?.set("hasCustomPrompt", new.text?.plainText.isEmpty == false ? "1" : nil) }
             let patcher = text(elementID: e.id), existing = node.child("txBody")
             if let body = new.text {
                 if let existing { try patcher.patch(existing, from: old.text ?? .init(), to: body) }

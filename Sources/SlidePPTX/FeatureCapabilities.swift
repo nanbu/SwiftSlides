@@ -18,7 +18,7 @@ enum PPTXFeatureCapabilities {
         .init(id: "E13", fixture: "python-pptx.pptx", fixtureSHA256: "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40", test: "editedImageRetainsPackage", scope: "既存画像を架空PNG bytesと代替文へ差し替え、保存後の代替文を再読で確認。"),
         .init(id: "E14", fixture: "python-pptx.pptx", fixtureSHA256: "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40", test: "signedPackageOnlyNoOpAllowed", scope: "fixtureに架空署名パーツを追加し、未変更全bytes一致を確認。暗号署名のvalidityは未検証。"),
         .init(id: "E15", fixture: "python-pptx.pptx", fixtureSHA256: "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40", test: "signedPackageOnlyNoOpAllowed", scope: "fixtureに架空署名パーツを追加し、metadata編集保存の拒否を確認。"),
-        .init(id: "E16", fixture: "python-pptx.pptx", fixtureSHA256: "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40", test: "chartMovesWithoutRewritingAndTheThemeStaysReadOnly", scope: "チャートの位置だけを変えてチャートと埋込ブックのbytesを保持。題名の変更は再読で一致。テーマの変更は保存を拒否。"),
+        .init(id: "E16", fixture: "python-pptx.pptx", fixtureSHA256: "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40", test: "chartMovesWithoutRewriting", scope: "チャートの位置だけを変えてチャートと埋込ブックのbytesを保持。題名の変更は再読で一致。"),
         .init(id: "E17", fixture: "fixture.png", fixtureSHA256: "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9", test: "createRichPresentation", scope: "新規文字・図形・画像・非結合表・ノートを生成してSwiftSlidesで再読。画像入力は架空の1pixel PNG。実アプリ検証の証拠ではない。"),
         .init(id: "E18", fixture: "python-pptx.pptx", fixtureSHA256: "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40", test: "inventoryListsLocatedReferencesAndIdentities", scope: "fixtureにtimingと架空の未知参照を追加し、位置・原本identity・既知/未知を確認。全形式の依存解釈ではない。"),
         .init(id: "E19", fixture: "python-pptx.pptx", fixtureSHA256: "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40", test: "savePlanCopiesOriginalAndLocatesPatch", scope: "未変更計画のbyte一致とcopy actions、既存要素の位置変更のpatch計画・再読を検査。出力Dataを計画時に生成する。"),
@@ -88,6 +88,12 @@ enum PPTXFeatureCapabilities {
         .init(id: "chart-edit", fixture: "advanced-reading.pptx", fixtureSHA256: "68566f641a4c7b145c62d2931b475fa62cbde889bc0e0cd7bd39e2b51fe0707c", test: "formatEditKeepsDataAndUnmodeledContent", scope: "題名と系列の塗りだけを変え、ほかの全パーツと埋込ブックのbytesを保持。"),
         .init(id: "chart-data-edit", fixture: "python-pptx.pptx", fixtureSHA256: "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40", test: "valueEditChangesOnlyItsCellsAndCache", scope: "自作のチャートの値・系列名・分類を変え、該当セルとキャッシュだけが変わることを確認。未対応属性とほかのセルを保持。"),
         .init(id: "chart-edit-strict", fixture: "advanced-reading-strict.pptx", fixtureSHA256: "93109eabdf600d5fffcf319977e06da6c431b75a90eeb9a2e40c8d0430d0bb45", test: "strictChartStaysStrict", scope: "名前空間をStrictへそろえた合成資料で、値・書式・凡例を変えて再読が一致し、Transitionalの名前空間が混ざらない。"),
+        .init(id: "layout-create", fixture: "fixture.png", fixtureSHA256: "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9", test: "addSlideFillsPlaceholdersAndInheritsPositions", scope: "標準の6レイアウトから作ったスライドを再読し、枠・文字・画像が一致。位置を書かず、継承で決まる。実アプリ検証の証拠ではない。"),
+        .init(id: "layout-edit", fixture: "python-pptx.pptx", fixtureSHA256: "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40", test: "layoutAndMasterEditsKeepEverythingElse", scope: "レイアウトまたはマスターの変更で、そのパーツ以外の全bytesを保持。"),
+        .init(id: "layout-edit-strict", fixture: "strict.pptx", fixtureSHA256: "d2faa745a19ec87aa7e906599c6bf07357dd669fc3ca09245acec2156607d941", test: "layoutAndMasterEditsKeepEverythingElse", scope: "名前空間をStrictへそろえた合成資料で、レイアウトまたはマスターの変更だけが書かれる。"),
+        .init(id: "theme-edit", fixture: "python-pptx.pptx", fixtureSHA256: "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40", test: "themeChangesTouchOnlyTheTheme", scope: "テーマの色・フォント・名前の変更で、テーマのパーツだけが変わり、効果の組と変えない色を保持。"),
+        .init(id: "template-use", fixture: "advanced-reading.pptx", fixtureSHA256: "68566f641a4c7b145c62d2931b475fa62cbde889bc0e0cd7bd39e2b51fe0707c", test: "templatesAcceptNewSlides", scope: "全スライドを取り除いて新しいスライドを加え、マスターとレイアウトのbytesを保持。"),
+        .init(id: "sections-edit", fixture: "python-pptx.pptx", fixtureSHA256: "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40", test: "sectionsFollowTheSlides", scope: "合成したセクションの一覧が、スライドの追加・削除・並べ替えと食い違わない。セクションのAPIはない。"),
     ]
 
     static func features(for format: PresentationFormat) -> [FeatureCapability] {
@@ -303,6 +309,17 @@ enum PPTXFeatureCapabilities {
                 .init(feature: "CHT-008", profile: .ooxmlTransitional, operation: .edit, status: .partial, evidence: [evidence[82]], notes: "近似曲線6種と両側同じ大きさの誤差範囲、点の印。個別の値の誤差範囲は元のまま残す。"),
                 .init(feature: "CHT-009", profile: .ooxmlTransitional, operation: .create, status: .partial, evidence: [evidence[81]], notes: "塗り・線・文字書式。手動の配置とスタイルのパーツは作れず、元のまま残す。"),
                 .init(feature: "CHT-009", profile: .ooxmlTransitional, operation: .edit, status: .partial, evidence: [evidence[82]], notes: "塗り・線・文字書式。手動の配置とスタイルのパーツは作れず、元のまま残す。"),
+                .init(feature: "STY-001", profile: .ooxmlTransitional, operation: .create, status: .partial, evidence: [evidence[85]], notes: "マスター1つと標準の6レイアウト。レイアウトは追加できる。"),
+                .init(feature: "STY-001", profile: .ooxmlTransitional, operation: .edit, status: .partial, evidence: [evidence[86]], notes: "名前・背景・要素・段落レベルの書式と、レイアウトの追加・削除・並べ替え。マスターそのものの増減と並べ替えは拒否。"),
+                .init(feature: "STY-001", profile: .ooxmlStrict, operation: .edit, status: .partial, evidence: [evidence[87]], notes: "名前・背景・要素・段落レベルの書式。合成資料での確認。"),
+                .init(feature: "STY-002", profile: .ooxmlTransitional, operation: .create, status: .partial, evidence: [evidence[85]], notes: "レイアウトの枠に対応するプレースホルダーを作る。対応する枠がなければ拒否。"),
+                .init(feature: "STY-003", profile: .ooxmlTransitional, operation: .create, status: .partial, evidence: [evidence[85]], notes: "スライドの枠の位置と書式を書かず、レイアウトとマスターから継承させる。"),
+                .init(feature: "STY-004", profile: .ooxmlTransitional, operation: .edit, status: .partial, evidence: [evidence[88]], notes: "テーマの色・フォント・名前。効果・線・塗りの組は元のまま。"),
+                .init(feature: "STY-005", profile: .ooxmlTransitional, operation: .edit, status: .partial, evidence: [evidence[88]], notes: "テーマの色・フォント・名前。効果・線・塗りの組は元のまま。"),
+                .init(feature: "STY-011", profile: .ooxmlTransitional, operation: .edit, status: .partial, evidence: [evidence[88]], notes: "テーマの色・フォント・名前。効果・線・塗りの組は元のまま。"),
+                .init(feature: "DOC-011", profile: .ooxmlTransitional, operation: .edit, status: .partial, evidence: [evidence[89]], notes: "既存の資料の全スライドを入れ替えて使う。POTXの保存は未対応。"),
+                .init(feature: "DOC-005", profile: .ooxmlTransitional, operation: .edit, status: .partial, evidence: [evidence[90]], notes: "スライドの増減に合わせて一覧を直す。セクションの名前や区切りは変えられない。"),
+                .init(feature: "DOC-008", profile: .ooxmlTransitional, operation: .create, status: .partial, evidence: [evidence[85]], notes: "フッターとスライド番号の枠に文字を入れる。日付は自動で更新しない。"),
             ]
         default: return []
         }

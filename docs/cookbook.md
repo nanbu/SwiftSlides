@@ -419,6 +419,35 @@ let resolution = ColorResolver.resolve(translucent, theme: presentation.theme.co
 // 解決できない変換があればcolor=nilと診断。
 ```
 
+## レイアウトを使ってスライドを加える
+
+```swift
+var deck = Presentation()
+deck.theme.colors.accent1 = .rgb("1779C4")
+try deck.addSlide(layout: .title) { slide in
+    try slide.setText("2027年度の計画", in: .title)
+    try slide.setText("経営企画部", in: .subtitle)
+}
+try deck.addSlide(layout: .titleAndContent) { slide in
+    try slide.setText("要点", in: .title)
+    try slide.setText("売上を伸ばす\n費用を抑える", in: .content)
+}
+```
+
+枠の位置と書式はレイアウトから決まります。`setContent(_:in:)`で画像・表・チャートも入れられます。使わなかった日付・フッター・番号の枠は残りません。
+
+## 既存の資料をひな型にする
+
+```swift
+var deck = try Presentation(contentsOf: URL(filePath: "template.pptx"))
+deck.slides.removeAll()
+try deck.addSlide(layout: .named("表紙")) { try $0.setText("架空の提案", in: .title) }
+try deck.editLayout(.named("本文")) { $0.background = .solid(.theme(.background2)) }
+let result = try deck.write()
+```
+
+テーマ・マスター・ほかのレイアウトは元のまま残ります。取り除いたスライドのパーツは参照を外して残し、警告`orphanedParts`で知らせます。
+
 ## マスターとレイアウトを読む
 
 ```swift
@@ -430,7 +459,7 @@ let layout = presentation.masters.flatMap(\.layouts).first { $0.id == slide.layo
 print(layout?.elements.compactMap(\.placeholder) ?? [])
 ```
 
-elementsはマスター・レイアウトの直接値です。スライドへ自動で追加しません。マスターとレイアウトの変更はまだ保存できません。
+elementsはマスター・レイアウトの直接値です。スライドへ自動で追加しません。スライドの要素が継承した位置と書式は`resolveElement(slideID:elementID:)`で調べます。
 
 ## 元形式だけにある詳細な値と原本のXML
 

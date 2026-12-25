@@ -57,6 +57,10 @@ var figures = Chart(.column, title: "Sales", categories: ["Q1", "Q2"]); figures.
 figures.series[0].pointStyles = [0: Chart.PointStyle(fill: .solid(.black))]; figures.series[1].marker = Chart.Marker(.circle, size: 7); figures.legend = Chart.Legend(.bottom); try figures.validate()
 var board = Slide(); let chartID = board.addChart(figures, frame: Rect(x: 0, y: 0, width: 300, height: 200), alternativeText: "Sales"); try board.editElement(id: chartID) { try $0.editChart { $0.kind = .bar; $0.series[1].kind = .bar } }
 precondition(board.elements[0].chart?.kind == .bar && Chart.Kind.stock.isAuthorable && !Chart.Kind.waterfall.isAuthorable)
+var planned = Presentation(); let coverID = try planned.addSlide(layout: .title) { try $0.setText("Plan", in: .title); try $0.setText("2027", in: .subtitle) }
+try planned.addSlide(layout: .titleAndContent) { try $0.setContent(.chart(figures), in: .content) }; try planned.changeLayout(ofSlide: coverID, to: .titleOnly)
+try planned.editLayout(.blank) { $0.addPlaceholder(Placeholder(.picture, index: 20), frame: Rect(x: 0, y: 0, width: 10, height: 10), prompt: "Photo") }; planned.masters[0].bodyStyles[0].text.bold = true
+precondition(planned.slides.count == 2 && planned.masters[0].layouts.count == 6 && TextBody().levelStyles.isEmpty)
 let policies: [LossPolicy] = [.reject, .report, .allow(["TXT-003"])]
 precondition(WriteOptions().losses == policies[0])
 func nativeValues(_ p: Presentation, slide: String, element: String) throws -> (NativeDetails.Element?, SourceXMLNode?) {

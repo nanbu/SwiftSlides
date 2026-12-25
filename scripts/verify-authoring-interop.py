@@ -19,14 +19,14 @@ from lxml import etree
 from pptx import Presentation
 from pptx.enum.chart import XL_CHART_TYPE
 from pptx.enum.dml import MSO_FILL_TYPE
-from pptx.enum.shapes import MSO_SHAPE, MSO_SHAPE_TYPE
+from pptx.enum.shapes import MSO_SHAPE, MSO_SHAPE_TYPE, PP_PLACEHOLDER
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / 'Tests/SwiftSlidesTests/Fixtures'
 A = '{http://schemas.openxmlformats.org/drawingml/2006/main}'
 C = '{http://schemas.openxmlformats.org/drawingml/2006/chart}'
 MC = '{http://schemas.openxmlformats.org/markup-compatibility/2006}'
-OUTPUTS = ['created.pptx', 'edited.pptx', 'charts.pptx', 'chart-edited.pptx', 'charts-edited.pptx']
+OUTPUTS = ['created.pptx', 'edited.pptx', 'charts.pptx', 'chart-edited.pptx', 'charts-edited.pptx', 'layouts.pptx', 'template.pptx']
 SWIFT = r'''
 import Foundation
 import SwiftSlides
@@ -136,13 +136,44 @@ func editCharts(_ source: URL) throws -> (Presentation, Presentation) {
     try own.slides[1].elements[0].editChart { $0.kind = .line }
     return (foreign, own)
 }
+/// 標準のレイアウトへ中身を入れ、レイアウトの切り替えと、マスターの変更を加える。
+func layouts(_ image: URL) throws -> Presentation {
+    var p = Presentation(metadata: .init(title: "レイアウトの検証")); let picture = try Image(contentsOf: image)
+    p.theme.colors.accent1 = .rgb("1779C4"); p.theme.titleFont.supplementalFamilies["Jpan"] = "游ゴシック"
+    try p.addSlide(layout: .title) { try $0.setText("年間計画", in: .title); try $0.setText("架空の会社", in: .subtitle) }
+    try p.addSlide(layout: .titleAndContent) { try $0.setText("要点", in: .title); try $0.setText("一つめ\n二つめ", in: .content); try $0.setText("社外秘", in: .footer); try $0.setText("2", in: .slideNumber) }
+    try p.addSlide(layout: .sectionHeader) { try $0.setText("第1章", in: .title); try $0.setText("現状", in: .content) }
+    try p.addSlide(layout: .twoContent) { slide in
+        var chart = Chart(.column, categories: ["1Q", "2Q"]); chart.addSeries(values: [3, 5], name: "売上")
+        try slide.setText("比較", in: .title); try slide.setContent(.image(picture), in: .index(1)); try slide.setContent(.chart(chart), in: .index(2))
+    }
+    try p.addSlide(layout: .titleAndContent) { try $0.setText("表", in: .title); try $0.setContent(.table(.init(columnWidths: [200, 200], rowHeights: [30, 30], rows: [[.init("項目"), .init("値")], [.init("A"), .init("1")]])), in: .content) }
+    var photo = SlideLayout(name: "写真と説明", kind: nil); photo.background = .solid(.theme(.background2))
+    photo.addPlaceholder(.init(.title), frame: .init(x: 40, y: 30, width: 880, height: 70)); photo.addPlaceholder(.init(.picture, index: 13), frame: .init(x: 40, y: 120, width: 400, height: 360), prompt: "写真を入れる")
+    let caption = photo.addPlaceholder(.init(.body, index: 14), frame: .init(x: 480, y: 120, width: 440, height: 360), prompt: "説明")
+    for index in photo.elements.indices where photo.elements[index].id == caption { try photo.elements[index].editText { $0.levelStyles = [.init(paragraph: .init(leftMargin: 0, indent: 0, bullet: Bullet.none), text: .init(font: .init(size: 18), color: .theme(.accent1)))] } }
+    p.masters[0].layouts.append(photo)
+    try p.addSlide(layout: .named("写真と説明")) { try $0.setText("写真", in: .title); try $0.setContent(.image(picture), in: .index(13)); try $0.setText("説明の文", in: .index(14)) }
+    let moved = try p.addSlide(layout: .twoContent) { try $0.setText("移したスライド", in: .title); try $0.setText("左", in: .index(1)); try $0.setText("右", in: .index(2)) }
+    try p.changeLayout(ofSlide: moved, to: .titleAndContent)
+    try p.addSlide(); return p
+}
+/// python-pptxのひな型を使って、スライドを入れ替える。
+func template(_ source: URL) throws -> Presentation {
+    var p = try Presentation(contentsOf: source)
+    p.slides.removeAll(); p.theme.colors.accent1 = .rgb("C00000"); p.masters[0].bodyStyles[0].text.bold = true
+    try p.editLayout(.title) { $0.name = "表紙"; $0.background = .solid(.theme(.accent1).lightened(by: 0.8)) }
+    try p.addSlide(layout: .title) { try $0.setText("2027年度の計画", in: .title) }
+    try p.addSlide(layout: .titleAndContent) { try $0.setText("要点", in: .title); try $0.setText("一つめ\n二つめ", in: .content) }
+    return p
+}
 let folder = URL(filePath: CommandLine.arguments[1]), image = URL(filePath: CommandLine.arguments[3])
 let created = try create(image), edited = try edit(URL(filePath: CommandLine.arguments[2]), image)
 let (foreignChart, ownChart) = try editCharts(URL(filePath: CommandLine.arguments[2]))
-for (name, p) in [("created.pptx", created), ("edited.pptx", edited), ("charts.pptx", try charts()), ("chart-edited.pptx", foreignChart), ("charts-edited.pptx", ownChart)] {
+for (name, p) in [("created.pptx", created), ("edited.pptx", edited), ("charts.pptx", try charts()), ("chart-edited.pptx", foreignChart), ("charts-edited.pptx", ownChart), ("layouts.pptx", try layouts(image)), ("template.pptx", try template(URL(filePath: CommandLine.arguments[2])))] {
     let result = try p.write(to: folder.appending(path: name))
     // 系列を増やすと埋込ブックを作り直し、書き換えの警告だけが出る。
-    precondition(result.warnings.allSatisfy { name == "charts-edited.pptx" && $0.code == .rewrittenContent }, "\(result.warnings)")
+    precondition(result.warnings.allSatisfy { name == "charts-edited.pptx" && $0.code == .rewrittenContent || name == "template.pptx" && $0.code == .orphanedParts }, "\(result.warnings)")
 }
 var macros = edited; macros.macroProject = .init(data: Data([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) + Data("fictional".utf8), contentType: "application/vnd.ms-office.vbaProject")
 _ = try macros.write(to: folder.appending(path: "macros.pptm"), as: .pptm)
@@ -284,6 +315,43 @@ def check_edited_charts(folder, original):
         check_workbook(chart)
 
 
+def check_layouts(path, resaved=False):
+    deck = Presentation(path)
+    slides, names = list(deck.slides), [l.name for l in deck.slide_layouts]
+    assert len(slides) == 8
+    def text(index):
+        return [s.text_frame.text for s in slides[index].placeholders if s.has_text_frame]
+    assert text(0)[:2] == ['年間計画', '架空の会社'] and text(1)[:2] == ['要点', '一つめ\n二つめ'] and '第1章' in text(2)
+    assert any(s.has_chart for s in slides[3].shapes) and any(s.has_table for s in slides[4].shapes)
+    assert any(s.has_text_frame and s.text_frame.text == '右' for s in slides[6].shapes)
+    if resaved:
+        return
+    assert names == ['Title Slide', 'Title and Content', 'Section Header', 'Two Content', 'Title Only', 'Blank', '写真と説明']
+    assert [s.slide_layout.name for s in slides] == [names[i] for i in (0, 1, 2, 3, 1, 6, 1, 5)]
+    assert [p.placeholder_format.type for p in slides[0].placeholders] == [PP_PLACEHOLDER.CENTER_TITLE, PP_PLACEHOLDER.SUBTITLE]
+    # 位置は書かず、レイアウトから継承する。
+    title = slides[1].shapes.title
+    assert title._element.spPr.find(A + 'xfrm') is None and title.width == slides[1].slide_layout.placeholders[0].width
+    picture = [p for p in slides[5].placeholders if p.placeholder_format.idx == 13][0]
+    assert picture.image.blob and picture.width == slides[5].slide_layout.placeholders[1].width and picture.crop_top + picture.crop_left > 0
+    fixed = [s for s in slides[6].shapes if s.has_text_frame and s.text_frame.text == '右'][0]
+    assert not fixed.is_placeholder and fixed.width > 0
+
+
+def check_template(path, original, resaved=False):
+    deck, source = Presentation(path), Presentation(original)
+    slides = list(deck.slides)
+    assert len(slides) == 2 and slides[0].shapes.title.text == '2027年度の計画'
+    # LibreOfficeは枠の番号を振り直す。
+    assert '一つめ\n二つめ' in [p.text for p in slides[1].placeholders if resaved or p.placeholder_format.idx == 1]
+    if not resaved:
+        assert [l.name for l in deck.slide_layouts][1:] == [l.name for l in source.slide_layouts][1:] and deck.slide_layouts[0].name == '表紙'
+        with zipfile.ZipFile(path) as after, zipfile.ZipFile(original) as before:
+            for name in before.namelist():
+                if 'slideLayouts/slideLayout' in name and not name.endswith('slideLayout1.xml'):
+                    assert after.read(name) == before.read(name), name
+
+
 def check_schema(paths, directory, original):
     schemas, count = {}, 0
     for name in ('pml.xsd', 'dml-main.xsd', 'dml-chart.xsd', 'dml-diagram.xsd', 'sml.xsd'):
@@ -376,9 +444,11 @@ def main():
         check_edited(temp / 'edited.pptx', original)
         check_charts(temp / 'charts.pptx')
         check_edited_charts(temp, original)
+        check_layouts(temp / 'layouts.pptx')
+        check_template(temp / 'template.pptx', original)
         if args.schema_dir:
             check_schema([temp / name for name in OUTPUTS], args.schema_dir, original)
-        print('Authoring: python-pptx checks passed for created, edited, chart and macro-enabled decks')
+        print('Authoring: python-pptx checks passed for created, edited, chart, layout, template and macro-enabled decks')
         if args.keep:
             args.keep.mkdir(parents=True, exist_ok=True)
             for name in OUTPUTS + ['macros.pptm', 'without-macros.pptx']:
@@ -395,6 +465,8 @@ def main():
             check_appearance(out / 'created.pptx', resaved=True)
             check_edited(out / 'edited.pptx', original, resaved=True)
             check_charts(out / 'charts.pptx', resaved=True)
+            check_layouts(out / 'layouts.pptx', resaved=True)
+            check_template(out / 'template.pptx', original, resaved=True)
             print('Authoring: LibreOffice resave checks passed')
 
 

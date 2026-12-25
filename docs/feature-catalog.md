@@ -80,13 +80,13 @@
 | DOC-002 | スライド順序・名前・表示状態 | Slides/SlideID | P1 | 基本範囲あり | 同名・非表示・並替後の参照を維持 |
 | DOC-003 | 追加・削除・並べ替え | SlideEditing | P1 | 部分対応 | 既知参照を更新、未知参照への危険編集を拒否 |
 | DOC-004 | スライド複製・別資料からの取込 | ImportPlan | P1 | 拒否 | ID・layout・notes・asset・内部リンクを再接続 |
-| DOC-005 | セクション・グループ構造 | Section | P3 | 原本保持中心 | 所属・順序・空グループとUI意味を保持 |
+| DOC-005 | セクション・グループ構造 | Section | P3 | 部分対応 | 所属・順序・空グループとUI意味を保持 |
 | DOC-006 | カスタムスライドショー | CustomShow | P5 | 原本保持中心 | 重複登場・欠損参照・範囲を検査 |
 | DOC-007 | 背景の直接指定と継承 | Background | P3 | 部分対応 | master背景と明示noneを区別 |
-| DOC-008 | ヘッダー・フッター・日付・番号 | HeaderFooter/Field | P3 | 原本保持中心 | 表示フラグ・更新規則・配置を分離 |
+| DOC-008 | ヘッダー・フッター・日付・番号 | HeaderFooter/Field | P3 | 部分対応 | 表示フラグ・更新規則・配置を分離 |
 | DOC-009 | ノート本文とノートページ | NotesPage | P3 | 部分対応 | 図形・画像・rich text・共有masterを保持 |
 | DOC-010 | 配布資料ページ・master | HandoutMaster | P3 | 原本保持中心 | 印刷配置・ページ寸法・参照を維持 |
-| DOC-011 | テンプレートからの文書作成 | Template | P3 | 未実装 | placeholderと共有資源を正しく実体化 |
+| DOC-011 | テンプレートからの文書作成 | Template | P3 | 部分対応 | placeholderと共有資源を正しく実体化 |
 | DOC-012 | 文書表示設定・編集状態 | ViewSettings | P3 | 原本保持中心 | zoom・guide・選択等を意味変更なしで保持 |
 
 ## STY テーマ・レイアウト・継承
@@ -103,9 +103,9 @@
 
 | ID | 機能 | API/モデル案 | 工程 | 現行PPTX | 固有の受入条件 |
 |---|---|---|---|---|---|
-| STY-001 | マスター・レイアウトの読取と編集 | Master/Layout | P3 | 原本保持中心 | 所有・参照・共有・削除影響を検査 |
+| STY-001 | マスター・レイアウトの読取と編集 | Master/Layout | P3 | 部分対応 | 所有・参照・共有・削除影響を検査 |
 | STY-002 | プレースホルダー種類・index | Placeholder | P3 | 部分対応 | master/layoutの照合と未指定値を保持 |
-| STY-003 | プレースホルダー継承と実効値 | StyleResolver | P3 | 未実装 | 位置・文字・背景の継承出典を返す |
+| STY-003 | プレースホルダー継承と実効値 | StyleResolver | P3 | 部分対応 | 位置・文字・背景の継承出典を返す |
 | STY-004 | テーマ色schemeと色map | ThemeColors | P3 | 部分対応 | accent・hlink・scheme overrideを順序どおり解決 |
 | STY-005 | テーマフォント・言語script | ThemeFonts | P3 | 部分対応 | Latin/EA/CS/supplementalの参照を維持 |
 | STY-006 | テーマfill/line/effect matrix | ThemeStyles | P3 | 原本保持中心 | style referenceと直接overrideを区別 |
@@ -113,7 +113,7 @@
 | STY-008 | 自動styleと共有styleの管理 | StyleIndex | P3 | 未実装 | 名前衝突を解消し未編集styleを保持 |
 | STY-009 | 背景・表styleの継承 | StyleResolver | P4 | 部分対応 | 各regionとheader/banding規則を反映 |
 | STY-010 | style解決と出典情報 | ResolvedStyle | P3 | 未実装 | 未解決をnil/黒/ゼロで隠さない |
-| STY-011 | styleの実体化・テーマ変更 | MaterializeStyle | P3 | 拒否 | 影響範囲と外観差を計画に出す |
+| STY-011 | styleの実体化・テーマ変更 | MaterializeStyle | P3 | 部分対応 | 影響範囲と外観差を計画に出す |
 | STY-012 | テーマの独立入出力 | ThemeDocument | P3 | 未実装 | THMX/KTH等の有効profileを検証 |
 
 ## GEO 図形・座標・接続

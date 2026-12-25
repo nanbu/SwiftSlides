@@ -326,7 +326,7 @@
           "name": "セクション・グループ構造",
           "phase": "P3",
           "model": "Section",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "所属・順序・空グループとUI意味を保持"
         },
         {
@@ -350,7 +350,7 @@
           "name": "ヘッダー・フッター・日付・番号",
           "phase": "P3",
           "model": "HeaderFooter/Field",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "表示フラグ・更新規則・配置を分離"
         },
         {
@@ -374,7 +374,7 @@
           "name": "テンプレートからの文書作成",
           "phase": "P3",
           "model": "Template",
-          "baseline": "none",
+          "baseline": "partial",
           "acceptance": "placeholderと共有資源を正しく実体化"
         },
         {
@@ -410,7 +410,7 @@
           "name": "マスター・レイアウトの読取と編集",
           "phase": "P3",
           "model": "Master/Layout",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "所有・参照・共有・削除影響を検査"
         },
         {
@@ -426,7 +426,7 @@
           "name": "プレースホルダー継承と実効値",
           "phase": "P3",
           "model": "StyleResolver",
-          "baseline": "none",
+          "baseline": "partial",
           "acceptance": "位置・文字・背景の継承出典を返す"
         },
         {
@@ -490,7 +490,7 @@
           "name": "styleの実体化・テーマ変更",
           "phase": "P3",
           "model": "MaterializeStyle",
-          "baseline": "refused",
+          "baseline": "partial",
           "acceptance": "影響範囲と外観差を計画に出す"
         },
         {
