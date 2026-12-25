@@ -145,7 +145,6 @@ extension SlideAnimation {
     var targetID: String { switch target { case .element(let id), .paragraphs(_, let id), .chart(_, let id): id } }
     var isUnmodeled: Bool { if case .unmodeled = effect { true } else { false } }
     /// 音声・動画を、直前の動作の後に始める位置。
-    var isMediaStart: Bool { effect == .unmodeled(name: "media") }
     /// 番号と始め方のほかが同じ。
     func hasSameContent(as other: SlideAnimation) -> Bool {
         var a = renamed(""), b = other.renamed(""); a.start = .onClick; b.start = .onClick

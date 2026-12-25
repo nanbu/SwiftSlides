@@ -407,7 +407,7 @@
   },
   {
     "feature": "Keynoteの文字書式・表・chart・build",
-    "read": "UTF16 run/style・v5セル・疎なgrid・build/chunk・transition",
+    "read": "UTF16 run/style・v5セル・疎なgrid・build/chunk・transition・音声と動画の再生設定",
     "write": "`.key`は読取専用、保存を拒否",
     "boundary": "式token/結合/軸の確認済みsubset、未知属性はwire索引",
     "test": "keynoteNativeStylesTablesChartsAndBuilds"

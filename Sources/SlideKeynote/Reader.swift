@@ -17,7 +17,8 @@ package struct KeynoteCodec: SlideReadingCodec {
             func cells(_ elements:[Element]) -> Int { elements.reduce(0) { $0+($1.table?.rows.reduce(0) { $0+$1.count } ?? 0)+cells($1.children) } }
             let cellCount=cells(result.slide.elements)
             guard cellCount <= options.limits.maxTableCells-totalCells else { throw SlideError.limitExceeded("Keynote全表のセル展開量") };totalCells += cellCount
-            slides.append(try conversion.slide(result.slide));warnings += result.warnings
+            var slide=try conversion.slide(result.slide);let playback=try source.readPlayback(into:&slide,timing:result.slide.timing)
+            slides.append(slide);warnings += result.warnings+playback
         }
         var p=Presentation(size:source.summary.size,slides:slides);p.masters=[]
         p.preserve(.init(data:source.data,archive:source.archive,mainPart:"Index/Document.iwa",limits:options.limits,original:p,slidePaths:Dictionary(uniqueKeysWithValues:source.slideIDs.map { (String($0),source.index.byID[$0]![0].part) }),notesPaths:[:],notesOmitted:!options.includesNotes),format:.keynote,warnings:warnings,parts:source.summary.parts,details:.init { [options] in try KeynoteSource($0,options:options) })
@@ -165,6 +166,7 @@ struct KeynoteSource: NativeSlideSource {
                     let dataID=object.fields.contains(where:{ $0.number == 14 }) ? try ref(object.fields,14) : nil
                     let remote=try Self.string(object.fields,17),kind:MediaReference.Kind=(try Self.optionalInteger(object.fields,9)) == 1 ? .audio : .video
                     if dataID != nil || remote != nil { e.media=[.init(kind:kind,reference:.init(relationshipID:dataID.map(String.init) ?? String(id),path:dataID.flatMap { assets[$0] },externalTarget:remote))] }
+                    if object.fields.contains(where:{ $0.number == 15 }),let path=assets[try ref(object.fields,15)] { e.image = .init(path:path) }
                 }
                 f=try fields(Self.bytes(f,1))
             } else { warnings.append(.init(code:.unsupportedContent,part:object.part,element:"type \(object.type)",message:"未知drawableをobject索引に保持します",slideID:String(o.id),elementID:String(id)));return e }
@@ -192,6 +194,10 @@ struct KeynoteSource: NativeSlideSource {
         return (slide,warnings)
     }
     func asset(at path:String) throws -> Data { try archive.read(path) }
+    func slide(at index:Int) throws -> SlideReadResult {
+        let native=try nativeSlide(at:index);var conversion=conversion,slide=try conversion.slide(native.slide)
+        let playback=try readPlayback(into:&slide,timing:native.slide.timing);return .init(slide:slide,warnings:native.warnings+playback)
+    }
 }
 
 

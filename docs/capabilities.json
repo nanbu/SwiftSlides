@@ -872,6 +872,16 @@
       "scope": "Keynote 15.4作成物。AppleScriptでC2の式=A2+B2と保存済み5、A1:B1結合を取得してTSCE参照token/結合投影と比較。外観や全式を含まない。"
     },
     {
+      "id": "keynote-media-read",
+      "format": "keynote",
+      "profile": "keynoteIWA",
+      "operation": "read",
+      "fixture": "native-media.keynote.zip",
+      "fixtureSHA256": "8a9b3664e09d88de365a4e997e30ad268888c26b188b39054eb8d584205f8b1e",
+      "test": "keynoteMediaKeepsItsPlayback",
+      "scope": "架空wireの始まりの位置・音量・繰り返し・スライド間の再生・始め方・表紙を照合。番号の意味はKeynote 16.0の保存物で確認。"
+    },
+    {
       "id": "completion-content-mathml",
       "format": "odp",
       "profile": "odf13",
@@ -3736,6 +3746,50 @@
         "R86"
       ],
       "notes": "ZIP/Keynote directoryの不変入力、ODP XML/Keynote IWA位置索引、圧縮+展開cacheの合計予算と文書内並行読取。途中変更は拒否。モデル/一時領域/RSSは別。"
+    },
+    {
+      "format": "keynote",
+      "profile": "keynoteIWA",
+      "feature": "MED-001",
+      "operation": "read",
+      "status": "partial",
+      "evidence": [
+        "keynote-media-read"
+      ],
+      "notes": "埋込とremote URLの参照。再生なし。"
+    },
+    {
+      "format": "keynote",
+      "profile": "keynoteIWA",
+      "feature": "MED-002",
+      "operation": "read",
+      "status": "partial",
+      "evidence": [
+        "keynote-media-read"
+      ],
+      "notes": "動画の表紙の画像。"
+    },
+    {
+      "format": "keynote",
+      "profile": "keynoteIWA",
+      "feature": "MED-003",
+      "operation": "read",
+      "status": "partial",
+      "evidence": [
+        "keynote-media-read"
+      ],
+      "notes": "始まりの位置・音量・繰り返し・スライド間の再生。往復と末尾の切り出しは警告。"
+    },
+    {
+      "format": "keynote",
+      "profile": "keynoteIWA",
+      "feature": "MED-004",
+      "operation": "read",
+      "status": "partial",
+      "evidence": [
+        "keynote-media-read"
+      ],
+      "notes": "クリック・自動・直前の動作の後。同時に始まる指定は区別しない。"
     },
     {
       "format": "pptx",
