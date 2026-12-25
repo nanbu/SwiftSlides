@@ -213,7 +213,7 @@ let model = Model3D(try Asset(contentsOf: URL(filePath: "part.glb")), poster: tr
 slide.addModel3D(model, frame: .init(x: 280, y: 90, width: 400, height: 360), alternativeText: "部品の外観")
 ```
 
-`poster`は、モデルを描く前と、3Dモデルを読まないアプリで見える画像です。ライブラリは描かないので、同じ向きの画像を渡します。PowerPointでの表示は、まだ確かめていません。
+`poster`は、モデルを描く前と、3Dモデルを読まないアプリで見える画像です。ライブラリは描かないので、同じ向きの画像を渡します。
 
 ## 表の結合と行・列の増減
 
