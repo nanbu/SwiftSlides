@@ -7,6 +7,8 @@ import subprocess
 import xml.etree.ElementTree as ET
 import zipfile
 
+from reading_cli import resolve_cli
+
 ROOT = Path(__file__).resolve().parents[1]
 MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006'
 A14 = 'http://schemas.microsoft.com/office/drawing/2010/main'
@@ -70,10 +72,11 @@ def verify(path, cli):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--cli', type=Path, default=ROOT / '.build/release/swiftslides')
+    parser.add_argument('--cli', type=Path, help='binary to test as is; without it, swift build -c release runs first')
     args = parser.parse_args()
+    cli = resolve_cli(args.cli)
     for name in ['math-3d.pptx', 'math-3d-strict.pptx']:
-        verify(ROOT / 'Tests/SwiftSlidesTests/Fixtures' / name, args.cli.resolve())
+        verify(ROOT / 'Tests/SwiftSlidesTests/Fixtures' / name, cli)
 
 if __name__ == '__main__':
     main()

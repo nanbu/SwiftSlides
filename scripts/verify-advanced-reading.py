@@ -10,6 +10,8 @@ from urllib.parse import unquote
 import xml.etree.ElementTree as ET
 import zipfile
 
+from reading_cli import resolve_cli
+
 ROOT = Path(__file__).resolve().parents[1]
 
 def percentage(raw):
@@ -149,10 +151,11 @@ def verify(path, cli):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('paths', type=Path, nargs='*')
-    parser.add_argument('--cli',type=Path,default=ROOT/'.build/release/swiftslides')
+    parser.add_argument('--cli',type=Path,help='binary to test as is; without it, swift build -c release runs first')
     args = parser.parse_args()
     paths = args.paths or [ROOT/'Tests/SwiftSlidesTests/Fixtures'/n for n in ['advanced-reading.pptx','advanced-reading-strict.pptx','libreoffice-advanced.pptx']]
-    for path in paths: verify(path.resolve(),args.cli.resolve())
+    cli = resolve_cli(args.cli)
+    for path in paths: verify(path.resolve(),cli)
 
 
 if __name__ == '__main__': main()

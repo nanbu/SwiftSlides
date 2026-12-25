@@ -1,6 +1,7 @@
 .build/
 .swiftpm/
 .DS_Store
+__pycache__/
 *.doccarchive/
 
 # 配布ファイル（DMG）は git に入れない — dl.nambu.dev から配る

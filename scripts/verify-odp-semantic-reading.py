@@ -7,6 +7,8 @@ import subprocess
 import xml.etree.ElementTree as ET
 import zipfile
 
+from reading_cli import resolve_cli
+
 ROOT = Path(__file__).resolve().parents[1]
 DRAW = "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
 SVG = "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
@@ -16,11 +18,12 @@ XML = "http://www.w3.org/XML/1998/namespace"
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cli", type=Path, default=ROOT / ".build/release/swiftslides")
+    parser.add_argument("--cli", type=Path, help="binary to test as is; without it, swift build -c release runs first")
     parser.add_argument("--schema-rng", type=Path)
     args = parser.parse_args()
+    cli = resolve_cli(args.cli)
     path = ROOT / "Tests/SwiftSlidesTests/Fixtures/semantic-reading.odp"
-    model = json.loads(subprocess.check_output([str(args.cli.resolve()), "details-json", str(path)], text=True))
+    model = json.loads(subprocess.check_output([str(cli), "details-json", str(path)], text=True))
     with zipfile.ZipFile(path) as package:
         content = ET.fromstring(package.read("content.xml"))
         element = next(n for n in content.iter(f"{{{DRAW}}}custom-shape") if n.get(f"{{{XML}}}id") == "enhanced")
