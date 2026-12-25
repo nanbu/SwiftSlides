@@ -39,9 +39,15 @@ struct ODFNode: Hashable, Sendable {
         let (prefix, local) = split(name); return prefix == "xml" ? "http://www.w3.org/XML/1998/namespace|\(local)" : namespaces[prefix].map { "\($0)|\(local)" } ?? local
     }
     var markup: MarkupNode {
-        let (prefix, local) = Self.split(name), result = MarkupNode(name: local, namespace: Self.namespaces[prefix] ?? "", qualifiedName: name, namespaces: Self.namespaces)
+        // 中で使う接頭辞だけを宣言する。
+        let (prefix, local) = Self.split(name), result = MarkupNode(name: local, namespace: Self.namespaces[prefix] ?? "", qualifiedName: name, namespaces: Self.namespaces[prefix].map { [prefix: $0] } ?? [:])
         for (key, value) in attributes { result.setODF(key, value) }
-        result.content = content.map { switch $0 { case .text(let text): .text(text); case .node(let node): .node(node.markup) } }
+        result.content = content.map { item in
+            switch item {
+            case .text(let text): return .text(text)
+            case .node(let node): let child = node.markup; result.namespaces.merge(child.namespaces) { own, _ in own }; return .node(child)
+            }
+        }
         return result
     }
 }
@@ -57,6 +63,7 @@ extension ODFNode {
         }
         content = node.content.map { switch $0 { case .text(let text): .text(text); case .node(let child): .node(.init(child)) } }
     }
+    static func standardName(_ node: MarkupNode) -> String { qualified(node.namespace, node.name) }
     func child(_ name: String) -> ODFNode? { children.first { $0.name == name } }
     var text: String { content.map { switch $0 { case .text(let text): text; case .node(let node): node.text } }.joined() }
 }
@@ -68,9 +75,12 @@ extension MarkupNode {
         if value == nil { attributeNames[key] = nil }
         else if attributeNames[key] == nil {
             attributeNames[key] = name
-            if let prefix = name.split(separator: ":").first.map(String.init), let uri = ODFNode.namespaces[prefix], namespaces[prefix] != uri { namespaces[prefix] = uri }
+            let parts = name.split(separator: ":"); if parts.count == 2, let uri = ODFNode.namespaces[String(parts[0])] { namespaces[String(parts[0])] = uri }
         }
     }
+    /// 標準の接頭辞を付けた名前。
+    var standardName: String { ODFNode.standardName(self) }
+    func value(_ name: String) -> String? { attributes[ODFNode.key(name)] }
     func matches(_ name: String) -> Bool { "\(namespace)|\(self.name)" == ODFNode.key(name) }
 }
 
@@ -98,6 +108,12 @@ final class ODFStyles {
         }
         visit(node)
         return order.filter(names.contains).compactMap { definitions[$0] }
+    }
+    /// 定義を持たない名前だけを取る。
+    func reserve(_ prefix: String) -> String {
+        var name: String
+        repeat { counters[prefix, default: 0] += 1; name = "\(prefix)\(counters[prefix]!)" } while taken.contains(name) || definitions[name] != nil
+        taken.insert(name); return name
     }
     var nodes: [ODFNode] { order.compactMap { definitions[$0] } }
 }

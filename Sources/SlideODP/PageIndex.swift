@@ -12,7 +12,7 @@ final class ODPPageIndex: Sendable {
         guard cacheBytes >= 0 else { throw SlideError.invalidModel("ODP索引cache予算") }
         self.archive = archive; cache = .init(limit:cacheBytes); cache.insert(initial,for:"content.xml")
     }
-    func page(_ location: ODPPageLocation, limits: PackageLimits) throws -> MarkupNode {
+    func page(_ location: ODPPageLocation, limits: PackageLimits, keepsOrder: Bool = false) throws -> MarkupNode {
         try archive.validateFile()
         let bytes: Data
         if let hit = cache.value(for:"content.xml") { bytes = hit }
@@ -25,6 +25,7 @@ final class ODPPageIndex: Sendable {
         if bounded.maxXMLDepth < Int.max { bounded.maxXMLDepth += 1 }; if bounded.maxXMLNodes < Int.max { bounded.maxXMLNodes += 1 }
         let root = try MarkupNode.parse(xml,part:"content.xml",limits:bounded)
         guard root.children.count == 1, let page = root.children.first else { throw SlideError.corruptedPackage("ODPページ索引の境界") }
+        if keepsOrder { try root.recordAttributeOrder(from: xml) }
         try archive.validateFile(); return page
     }
 }

@@ -350,14 +350,16 @@ public struct Presentation: Sendable {
         /// 有効性は検証していない。
         case signed(count: Int)
     }
-    /// PPTX・PPTMの署名の状態。ほかの形式の署名は`readWarnings`で確かめる。
+    /// PPTX・PPTM・ODPの署名の状態。ほかの形式の署名は`readWarnings`で確かめる。
     public var signatureStatus: SignatureStatus {
         guard !removesSignatures else { return .unsigned }
         let parts = signatureParts
         return parts.isEmpty ? .unsigned : .signed(count: max(1, parts.filter { $0.hasSuffix(".xml") }.count))
     }
     package var signatureParts: [String] {
-        guard sourceFormat == .pptx || sourceFormat == .pptm, let storage else { return [] }
+        guard let storage else { return [] }
+        if sourceFormat == .odp { return storage.archive.paths.filter { $0.hasPrefix("META-INF/") && $0.hasSuffix("signatures.xml") } }
+        guard sourceFormat == .pptx || sourceFormat == .pptm else { return [] }
         return storage.archive.paths.filter { $0.hasPrefix("_xmlsignatures/") && !$0.hasSuffix("/") }
     }
     /// 署名を取り除く。以後の編集保存ができるようになる。署名がなければ何もしない。

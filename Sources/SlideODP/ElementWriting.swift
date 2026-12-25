@@ -15,10 +15,7 @@ enum ODPBase {
     case page(ODPMasterPage)
     /// 既存の文書へ足す要素。自動スタイルに直接書く。
     case inlined
-    /// 既存の要素。元の文書が持っているので書かない。
-    case omitted
     var page: ODPMasterPage? { if case .page(let page) = self { page } else { nil } }
-    var isOmitted: Bool { if case .omitted = self { true } else { false } }
 }
 extension ODFNode {
     /// 同じ名前の属性と子を、`other`の値で置き換える。書式の重ね合わせに使う。
@@ -39,7 +36,7 @@ extension ODPWritingContext {
 
     // MARK: 書式
 
-    private func style(family: String, parent: String?, graphic: [String: String], columns: ODFNode? = nil, paragraph: ODFNode? = nil, text: [String: String] = [:], display: String? = nil) -> ODFNode {
+    func style(family: String, parent: String?, graphic: [String: String], columns: ODFNode? = nil, paragraph: ODFNode? = nil, text: [String: String] = [:], display: String? = nil) -> ODFNode {
         var properties = ODFNode("style:graphic-properties", graphic.mapValues { $0 }); if let columns { properties.children = [columns] }
         let children = [properties, paragraph ?? ODFNode("style:paragraph-properties"), ODFNode("style:text-properties", text.mapValues { $0 })].filter { !$0.isBare }
         return ODFNode("style:style", ["style:family": family, "style:parent-style-name": parent, "style:display-name": display], children)
@@ -69,13 +66,26 @@ extension ODPWritingContext {
         return result
     }
     /// 直接の指定だけの書式。
-    private func direct(_ element: Element, body: TextBody?, extra: [String: String] = [:]) throws -> (graphic: [String: String], columns: ODFNode?) {
+    func direct(_ element: Element, body: TextBody?, extra: [String: String] = [:]) throws -> (graphic: [String: String], columns: ODFNode?) {
         var graphic = try fill(element.fill, element: element.id)
         graphic.merge(try stroke(element.stroke, element: element.id)) { $1 }; graphic.merge(try effects(element.effects, element: element.id)) { $1 }
         let box = try body.map { try self.box($0, element: element.id) }
         graphic.merge(box?.attributes ?? [:]) { $1 }; graphic.merge(extra) { $1 }
         if element.isDecorative { graphic["loext:decorative"] = "true" }
         return (graphic, box?.columns)
+    }
+
+    /// 既存の要素が自分で持つ値だけの書式。編集の前後を比べるときに使う。
+    func ownStyle(_ element: Element) throws -> ODFNode {
+        var body: TextBody?, extra: [String: String] = [:]
+        if case .shape(let shape) = element.content, Self.equationRuns(element) == nil { body = shape.text }
+        if case .image(let image) = element.content { extra = try imageProperties(image, of: element) }
+        let direct = try direct(element, body: body, extra: extra), first = body?.levelStyles.first ?? .init()
+        return style(family: "graphic", parent: nil, graphic: direct.graphic, columns: direct.columns, paragraph: try paragraph(first.paragraph, fontSize: 18, inList: false, element: element.id), text: try text(first.text, element: element.id))
+    }
+    func ownStyle(_ cell: TableCell, element: String) throws -> ODFNode {
+        let first = cell.text.levelStyles.first ?? .init()
+        return try cellStyle(parent: nil, fill: cell.fill, insets: cell.insets, vertical: cell.verticalAlignment, borders: cell.borders, direction: cell.textDirection, paragraph: paragraph(first.paragraph, fontSize: 18, inList: false, element: element), text: text(first.text, element: element), element: element)
     }
 
     // MARK: 位置と共通の属性
@@ -96,15 +106,15 @@ extension ODPWritingContext {
         result["draw:transform"] = "rotate (\(String(format: "%.12f", locale: Locale(identifier: "en_US_POSIX"), -a))) translate (\(try ODFValue.points(x)) \(try ODFValue.points(y)))"
         return result
     }
-    private func identity(_ element: Element) -> [String: String] {
+    func identity(_ element: Element) -> [String: String] {
         var result = ["draw:layer": "layout"]
         if !element.name.isEmpty { result["draw:name"] = element.name }
         if element.isHidden { result["drawooo:display"] = "none" }
         if let id = shapeIDs[element.id] { result["xml:id"] = id; result["draw:id"] = id }
         return result
     }
-    private func description(_ element: Element) -> [ODFNode] { element.alternativeText.map { $0.isEmpty ? [] : [ODFNode("svg:desc", text: $0)] } ?? [] }
-    private func listeners(_ element: Element) throws -> [ODFNode] {
+    func description(_ element: Element) -> [ODFNode] { element.alternativeText.map { $0.isEmpty ? [] : [ODFNode("svg:desc", text: $0)] } ?? [] }
+    func listeners(_ element: Element) throws -> [ODFNode] {
         guard let link = element.link else { return [] }
         return [ODFNode("office:event-listeners", [:], [ODFNode("presentation:event-listener", ["script:event-name": "dom:click", "presentation:action": "show", "xlink:href": try target(link), "xlink:type": "simple", "xlink:show": "embed", "xlink:actuate": "onRequest"])])]
     }
@@ -148,34 +158,33 @@ extension ODPWritingContext {
             return try frame(element, content(model.poster, of: element), base: base, extra: imageProperties(model.poster, of: element))
         case .group:
             if element.effects != nil { lose("PNT-009", "グループ全体の効果は残りません", element: element.id) }
-            return try ODFNode("draw:g", identity(element).mapValues { $0 }, listeners(element) + description(element) + element.absoluteChildren.map { try node($0, inheritance: inheritance, base: base) })
+            return try ODFNode("draw:g", identity(element).mapValues { $0 }, description(element) + listeners(element) + element.absoluteChildren.map { try node($0, inheritance: inheritance, base: base) })
         case .diagram, .opaque: throw SlideError.unsafeEdit("ODPに書けない要素です: \(element.id)")
         }
     }
-    private func link(_ href: String) -> [String: String?] { ["xlink:href": href, "xlink:type": "simple", "xlink:show": "embed", "xlink:actuate": "onLoad"] }
+    func link(_ href: String) -> [String: String?] { ["xlink:href": href, "xlink:type": "simple", "xlink:show": "embed", "xlink:actuate": "onLoad"] }
 
     /// 文字を持たない要素の書式。
-    private func plainStyle(_ graphic: [String: String], base: ODPBase, element: String) throws -> String? {
+    func plainStyle(_ graphic: [String: String], base: ODPBase, element: String) throws -> String? {
         let own = style(family: "graphic", parent: nil, graphic: graphic)
         switch base {
-        case .omitted: return graphic.isEmpty ? nil : automatic.name(own, prefix: "gr")
         case .inlined: return automatic.name(try inheritedStyle(nil, levels: [], hasBox: false, element: element).overlaying(own), prefix: "gr")
         case .page: return automatic.name(style(family: "graphic", parent: common.name(try inheritedStyle(nil, levels: [], hasBox: false, element: element), prefix: "Frame"), graphic: graphic), prefix: "gr")
         }
     }
     /// 中身を枠に入れる。枠そのものの文字は持たない。
-    private func frame(_ element: Element, _ content: [ODFNode], base: ODPBase, extra: [String: String] = [:]) throws -> ODFNode {
+    func frame(_ element: Element, _ content: [ODFNode], base: ODPBase, extra: [String: String] = [:]) throws -> ODFNode {
         var attributes = identity(element).merging(try placement(element)) { $1 }
         if let name = Self.frameClass(element) { attributes["presentation:class"] = name }
         attributes["draw:style-name"] = try plainStyle(try direct(element, body: nil, extra: extra).graphic, base: base, element: element.id)
         return try ODFNode("draw:frame", attributes.mapValues { $0 }, content + listeners(element) + description(element))
     }
-    private func content(_ image: Image, of element: Element) throws -> [ODFNode] {
+    func content(_ image: Image, of element: Element) throws -> [ODFNode] {
         func picture(_ asset: Asset) throws -> ODFNode { ODFNode("draw:image", link(try reference(asset)).merging(["draw:mime-type": asset.contentType]) { $1 }) }
         if image.mask != .rectangle && image.mask != .inherited { lose("IMG-004", "図形による画像の切り抜きは残りません", element: element.id) }
         return try (image.vector.map { [try picture($0)] } ?? []) + [picture(image.asset)]
     }
-    private func imageProperties(_ image: Image, of element: Element) throws -> [String: String] {
+    func imageProperties(_ image: Image, of element: Element) throws -> [String: String] {
         var result: [String: String] = [:]
         if image.crop != .zero {
             if let size = try physicalSize(image) {
@@ -192,7 +201,7 @@ extension ODPWritingContext {
         if element.isFlippedHorizontally { result["style:mirror"] = "horizontal" }
         return result
     }
-    private func media(_ media: Media, of element: Element) throws -> [ODFNode] {
+    func media(_ media: Media, of element: Element) throws -> [ODFNode] {
         let p = media.playback
         var parameters: [(String, String)] = [("Loop", p.loops ? "true" : "false"), ("Mute", p.isMuted ? "true" : "false")]
         guard p.volume >= 0, p.volume.isFinite else { throw SlideError.invalidModel("音量が不正です: \(element.id)") }
@@ -207,7 +216,7 @@ extension ODPWritingContext {
     // MARK: 図形
 
     /// 親の書式と文字の段。
-    private func parent(_ element: Element, body: TextBody?, inherited: Element?, page: ODPMasterPage) throws -> (name: String, family: String, levels: [TextLevelStyle], residual: [String: String]) {
+    func parent(_ element: Element, body: TextBody?, inherited: Element?, page: ODPMasterPage) throws -> (name: String, family: String, levels: [TextLevelStyle], residual: [String: String]) {
         var levels = (inherited?.text?.levelStyles ?? []).overlaying(on: Array(repeating: TextLevelStyle(text: Self.defaultText), count: 9))
         let ownsLevels = !(body?.levelStyles.isEmpty ?? true)
         levels = (body?.levelStyles ?? []).overlaying(on: levels)
@@ -222,9 +231,15 @@ extension ODPWritingContext {
         }
         return (common.name(try inheritedStyle(inherited, levels: levels, element: element.id), prefix: "Shape"), "graphic", levels, [:])
     }
-    private func shape(_ shape: Shape, of element: Element, inherited: Element?, base: ODPBase) throws -> ODFNode {
+    /// 数式だけを入れた文字枠の、ただ一つのrun。
+    static func equationRuns(_ element: Element) -> [TextRun]? {
+        guard case .shape(let shape) = element.content, let paragraphs = shape.text?.paragraphs, paragraphs.count == 1, paragraphs[0].runs.count == 1, paragraphs[0].runs[0].equation?.expression != nil,
+              element.fill == nil || element.fill == Fill.none, element.stroke == nil else { return nil }
+        return paragraphs[0].runs
+    }
+    func shape(_ shape: Shape, of element: Element, inherited: Element?, base: ODPBase) throws -> ODFNode {
         // 数式だけの文字枠は、数式のオブジェクトにする。
-        if let runs = shape.text?.paragraphs.first?.runs, shape.text?.paragraphs.count == 1, runs.count == 1, let equation = runs[0].equation, let expression = equation.expression, element.fill == nil || element.fill == Fill.none, element.stroke == nil {
+        if let runs = Self.equationRuns(element), let equation = runs[0].equation, let expression = equation.expression {
             var math = ODFNode("math:math", ["display": equation.display.rawValue], [expression.mathML]); math.name = "math:math"
             var element = element
             if let f = element.frame, let body = shape.text {
@@ -252,8 +267,6 @@ extension ODPWritingContext {
         case .inlined:
             levels = levels.overlaying(on: Array(repeating: TextLevelStyle(text: Self.defaultText), count: 9))
             definition = try inheritedStyle(nil, levels: levels, element: element.id).overlaying(definition)
-        case .omitted:
-            if let first = levels.first { definition.children += [try paragraph(first.paragraph, fontSize: 18, inList: false, element: element.id), ODFNode("style:text-properties", try text(first.text, element: element.id).mapValues { $0 })].filter { !$0.isBare } }
         }
         if !definition.children.isEmpty || definition["style:parent-style-name"] != nil { attributes["\(family == "graphic" ? "draw" : "presentation"):style-name"] = automatic.name(definition, prefix: family == "graphic" ? "gr" : "pr") }
         if let name = Self.frameClass(element) {
@@ -317,7 +330,7 @@ extension ODPWritingContext {
         if element.isFlippedHorizontally { node["draw:mirror-horizontal"] = "true" }; if element.isFlippedVertically { node["draw:mirror-vertical"] = "true" }
         return node
     }
-    private func connector(_ connector: Connector, of element: Element, base: ODPBase) throws -> ODFNode {
+    func connector(_ connector: Connector, of element: Element, base: ODPBase) throws -> ODFNode {
         guard let f = element.frame else { throw SlideError.invalidModel("接続線の位置がありません: \(element.id)") }
         let start = element.placed(.init(x: 0, y: 0), in: f), end = element.placed(.init(x: 1, y: 1), in: f)
         var attributes = identity(element)
@@ -345,7 +358,7 @@ extension ODPWritingContext {
     // MARK: 表
 
     /// よく使う表スタイルの見た目。ほかのスタイルは直接の書式だけを残す。
-    private func look(_ table: Table, row: Int, column: Int) -> (fill: Fill?, text: TextStyle, borders: CellBorders) {
+    func look(_ table: Table, row: Int, column: Int) -> (fill: Fill?, text: TextStyle, borders: CellBorders) {
         switch table.style {
         case .plainGrid?: return (nil, .init(), .all(.init(color: .theme(.text1), width: 1)))
         case .mediumAccent1?:
@@ -360,12 +373,12 @@ extension ODPWritingContext {
         default: return (nil, .init(), .init())
         }
     }
-    private func border(_ stroke: Stroke, element: String) throws -> String {
+    func border(_ stroke: Stroke, element: String) throws -> String {
         if stroke.fill == .none || stroke.width == 0 { return "none" }
         let line = try self.stroke(stroke, element: element)
         return "\(line["svg:stroke-width"] ?? "0.75pt") \(stroke.dash == .solid ? "solid" : [.dot, .sysDot].contains(stroke.dash) ? "dotted" : "dashed") \(line["svg:stroke-color"] ?? "#000000")"
     }
-    private func cellStyle(parent: String?, fill: Fill?, insets: Insets?, vertical: VerticalAlignment?, borders: CellBorders, direction: TextBody.Direction?, paragraph: ODFNode?, text: [String: String], element: String) throws -> ODFNode {
+    func cellStyle(parent: String?, fill: Fill?, insets: Insets?, vertical: VerticalAlignment?, borders: CellBorders, direction: TextBody.Direction?, paragraph: ODFNode?, text: [String: String], element: String) throws -> ODFNode {
         var graphic = try self.fill(fill, element: element), box = TextBody(); box.insets = insets; box.verticalAlignment = vertical; box.direction = direction
         graphic.merge(try self.box(box, element: element).attributes) { $1 }
         var lines: [String: String] = [:]
@@ -374,43 +387,53 @@ extension ODPWritingContext {
         var properties = paragraph ?? ODFNode("style:paragraph-properties"); properties.attributes.merge(lines) { $1 }
         return ODFNode("style:style", ["style:family": "table-cell", "style:parent-style-name": parent], [ODFNode("loext:graphic-properties", graphic.mapValues { $0 }), properties, ODFNode("style:text-properties", text.mapValues { $0 })].filter { !$0.isBare })
     }
+    static func flags(_ table: Table) -> [String: String] {
+        let values = [("first-row", table.showsHeaderRow), ("last-row", table.showsTotalRow), ("first-column", table.showsFirstColumn), ("last-column", table.showsLastColumn), ("banding-rows", table.showsBandedRows), ("banding-columns", table.showsBandedColumns)]
+        return Dictionary(uniqueKeysWithValues: values.filter(\.1).map { ("table:use-\($0.0)-styles", "true") })
+    }
+    static func columnStyle(_ width: Double) throws -> ODFNode { ODFNode("style:style", ["style:family": "table-column"], [ODFNode("style:table-column-properties", ["style:column-width": try ODFValue.points(width)])]) }
+    static func rowStyle(_ height: Double) throws -> ODFNode { ODFNode("style:style", ["style:family": "table-row"], [ODFNode("style:table-row-properties", ["style:row-height": try ODFValue.points(height)])]) }
+    /// 値の型と式。
+    static func cellAttributes(_ cell: TableCell) -> [String: String] {
+        var result: [String: String] = [:]; result["table:formula"] = cell.formula
+        guard let value = cell.value else { return result }
+        result["office:value-type"] = value.type; result["office:currency"] = value.currency
+        if let name = ["float": "value", "percentage": "value", "currency": "value", "boolean": "boolean-value", "date": "date-value", "time": "time-value", "string": "string-value"][value.type] { result["office:\(name)"] = value.lexicalValue }
+        return result
+    }
+    static func spans(_ table: Table, row: Int, column: Int) -> [String: String] {
+        guard let merge = table.mergedRange(row: row, column: column) else { return [:] }
+        var result: [String: String] = [:]
+        if merge.columns.count > 1 { result["table:number-columns-spanned"] = "\(merge.columns.count)" }; if merge.rows.count > 1 { result["table:number-rows-spanned"] = "\(merge.rows.count)" }
+        return result
+    }
+    func cell(_ table: Table, row r: Int, column c: Int, of element: Element, base: ODPBase) throws -> ODFNode {
+        let cell = table.rows[r][c]
+        let merge = table.mergedRange(row: r, column: c)
+        if let merge, merge.rows.lowerBound != r || merge.columns.lowerBound != c { return ODFNode("table:covered-table-cell") }
+        let look = look(table, row: r, column: c), level = TextLevelStyle(text: Self.defaultText.overlaying(look.text)), levels = cell.text.levelStyles.overlaying(on: Array(repeating: level, count: 9))
+        var first = levels[0].paragraph; first.leftMargin = 0; first.indent = 0; first.alignment = first.alignment ?? .left
+        let inherited = try cellStyle(parent: nil, fill: look.fill ?? Fill.none, insets: Self.defaultInsets, vertical: .top, borders: look.borders, direction: nil, paragraph: paragraph(first, fontSize: 18, inList: false, element: element.id), text: text(levels[0].text, element: element.id), element: element.id)
+        // LibreOfficeはセルの親スタイルを継がないので、同じ値を自動スタイルにも書く。
+        let direct = try cellStyle(parent: nil, fill: cell.fill, insets: cell.insets, vertical: cell.verticalAlignment, borders: cell.borders, direction: cell.textDirection, paragraph: nil, text: [:], element: element.id)
+        var node = ODFNode("table:table-cell", Self.cellAttributes(cell).merging(Self.spans(table, row: r, column: c)) { $1 }.mapValues { $0 })
+        var own = inherited.overlaying(direct)
+        if base.page != nil { own["style:parent-style-name"] = common.name(inherited, prefix: "Cell") }
+        if !own.children.isEmpty { node["table:style-name"] = automatic.name(own, prefix: "ce") }
+        node.children = try body(cell.text, levels: levels, repeatsBase: true, element: element.id)
+        return node
+    }
     func table(_ table: Table, of element: Element, base: ODPBase) throws -> ODFNode {
         try table.validate()
         if let style = table.style, style != .noStyle {
             if [.plainGrid, .mediumAccent1].contains(style) { note("表のスタイルを、セルの書式にします", feature: "STY-009", element: element.id) }
             else { lose("STY-009", "表のスタイル\(style.rawValue)の見た目は残りません", element: element.id) }
         }
-        var node = ODFNode("table:table")
-        for (key, value) in [("first-row", table.showsHeaderRow), ("last-row", table.showsTotalRow), ("first-column", table.showsFirstColumn), ("last-column", table.showsLastColumn), ("banding-rows", table.showsBandedRows), ("banding-columns", table.showsBandedColumns)] where value { node["table:use-\(key)-styles"] = "true" }
-        func dimension(_ family: String, _ name: String, _ value: Double) throws -> String {
-            automatic.name(ODFNode("style:style", ["style:family": "table-\(family)"], [ODFNode("style:table-\(family)-properties", [name: try ODFValue.points(value)])]), prefix: family == "row" ? "ro" : "co")
-        }
-        var children = try table.columnWidths.map { ODFNode("table:table-column", ["table:style-name": try dimension("column", "style:column-width", $0)]) }
+        var node = ODFNode("table:table", Self.flags(table).mapValues { $0 })
+        var children = try table.columnWidths.map { ODFNode("table:table-column", ["table:style-name": automatic.name(try Self.columnStyle($0), prefix: "co")]) }
         for (r, cells) in table.rows.enumerated() {
-            var row = ODFNode("table:table-row", ["table:style-name": try dimension("row", "style:row-height", table.rowHeights[r])])
-            row.children = try cells.enumerated().map { c, cell in
-                let merge = table.mergedRange(row: r, column: c)
-                if let merge, merge.rows.lowerBound != r || merge.columns.lowerBound != c { return ODFNode("table:covered-table-cell") }
-                let look = look(table, row: r, column: c), level = TextLevelStyle(text: Self.defaultText.overlaying(look.text)), levels = cell.text.levelStyles.overlaying(on: Array(repeating: level, count: 9))
-                var first = levels[0].paragraph; first.leftMargin = 0; first.indent = 0; first.alignment = first.alignment ?? .left
-                let inherited = base.isOmitted ? nil : try cellStyle(parent: nil, fill: look.fill ?? Fill.none, insets: Self.defaultInsets, vertical: .top, borders: look.borders, direction: nil, paragraph: paragraph(first, fontSize: 18, inList: false, element: element.id), text: text(levels[0].text, element: element.id), element: element.id)
-                // LibreOfficeはセルの親スタイルを継がないので、同じ値を自動スタイルにも書く。
-                let direct = try cellStyle(parent: nil, fill: cell.fill, insets: cell.insets, vertical: cell.verticalAlignment, borders: cell.borders, direction: cell.textDirection, paragraph: nil, text: [:], element: element.id)
-                var node = ODFNode("table:table-cell")
-                var own = inherited?.overlaying(direct) ?? direct
-                if base.page != nil, let inherited { own["style:parent-style-name"] = common.name(inherited, prefix: "Cell") }
-                if !own.children.isEmpty { node["table:style-name"] = automatic.name(own, prefix: "ce") }
-                if let merge {
-                    if merge.columns.count > 1 { node["table:number-columns-spanned"] = "\(merge.columns.count)" }; if merge.rows.count > 1 { node["table:number-rows-spanned"] = "\(merge.rows.count)" }
-                }
-                if let value = cell.value {
-                    node["office:value-type"] = value.type; node["office:currency"] = value.currency
-                    if let name = ["float": "value", "percentage": "value", "currency": "value", "boolean": "boolean-value", "date": "date-value", "time": "time-value", "string": "string-value"][value.type] { node["office:\(name)"] = value.lexicalValue }
-                }
-                node["table:formula"] = cell.formula
-                node.children = try body(cell.text, levels: levels, repeatsBase: !base.isOmitted, element: element.id)
-                return node
-            }
+            var row = ODFNode("table:table-row", ["table:style-name": automatic.name(try Self.rowStyle(table.rowHeights[r]), prefix: "ro")])
+            row.children = try cells.indices.map { try self.cell(table, row: r, column: $0, of: element, base: base) }
             children.append(row)
         }
         node.children = children

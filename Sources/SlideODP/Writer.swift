@@ -132,11 +132,15 @@ extension ODPWritingContext {
             used.insert(name); pageNames[slide.id] = name
         }
     }
+    private func nextIdentifier() -> String {
+        repeat { nextShape += 1 } while isTaken("shape\(nextShape)")
+        return "shape\(nextShape)"
+    }
     /// 接続線が指す要素に、文書の中で重ならない名前を付ける。
     func identify(_ elements: [Element]) {
         func visit(_ element: Element) {
             if case .connector(let connector) = element.content { for end in [connector.start, connector.end] {
-                switch end { case .edge(_, let id), .site(_, let id): if shapeIDs[id] == nil { nextShape += 1; shapeIDs[id] = "shape\(nextShape)" }; case .point: break }
+                switch end { case .edge(_, let id), .site(_, let id): if shapeIDs[id] == nil { shapeIDs[id] = identifiers[id] ?? nextIdentifier() }; case .point: break }
             } }
             element.children.forEach(visit)
         }
@@ -194,8 +198,8 @@ extension ODPWritingContext {
         return [ODFNode("anim:transitionFilter", ["smil:dur": "\(try ODFValue.duration(duration))s", "smil:type": style["smil:type"], "smil:subtype": style["smil:subtype"], "smil:direction": style["smil:direction"]])]
     }
     func notes(_ body: TextBody, base: ODPBase) throws -> ODFNode {
-        let paragraphs = try self.body(body, levels: base.isOmitted ? [] : [TextLevelStyle(text: Self.defaultText.overlaying(.init(font: .init(size: 12))))], element: "")
-        let style = base.page.map { automatic.name(ODFNode("style:style", ["style:family": "presentation", "style:parent-style-name": "\($0.name)-notes"]), prefix: "pr") }
+        let paragraphs = try self.body(body, levels: [TextLevelStyle(text: Self.defaultText.overlaying(.init(font: .init(size: 12))))], element: "")
+        let style = (base.page.map { "\($0.name)-notes" } ?? notesStyle).map { automatic.name(ODFNode("style:style", ["style:family": "presentation", "style:parent-style-name": $0]), prefix: "pr") }
         return ODFNode("presentation:notes", [:], [ODFNode("draw:page-thumbnail", ["draw:layer": "layout", "svg:x": "54pt", "svg:y": "54pt", "svg:width": "432pt", "svg:height": "243pt", "presentation:class": "page"]),
             ODFNode("draw:frame", ["presentation:style-name": style, "draw:layer": "layout", "svg:x": "54pt", "svg:y": "342pt", "svg:width": "432pt", "svg:height": "324pt", "presentation:class": "notes", "presentation:placeholder": body.plainText.isEmpty ? "true" : nil], [ODFNode("draw:text-box", [:], paragraphs)])])
     }
@@ -214,7 +218,7 @@ extension ODPWritingContext {
         func check(_ elements: [Element], _ seen: inout Set<String>) throws { for e in elements { guard seen.insert(e.id).inserted else { throw SlideError.invalidModel("要素のIDが重複しています: \(e.id)") }; try check(e.children, &seen) } }
         var seen: Set<String> = []; try check(slide.elements, &seen)
         if !slide.animations.isEmpty { lose("ANI-005", "アニメーションは残りません") }
-        let style = try pageStyle(slide, isNew: !base.isOmitted), name = pageNames[slide.id]
+        let style = try pageStyle(slide, isNew: true), name = pageNames[slide.id]
         var node = ODFNode("draw:page", ["draw:name": name, "draw:master-page-name": base.page?.name ?? masterName])
         if !style.children.isEmpty { node["draw:style-name"] = automatic.name(style, prefix: "dp") }
         let timing = try transitionTiming(slide)

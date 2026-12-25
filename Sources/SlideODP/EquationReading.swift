@@ -9,7 +9,7 @@ extension ODPPageParser {
         let objects = frame.children(ODF.draw, "object")
         guard objects.count == 1,
               frame.children.allSatisfy({ ($0.namespace == ODF.draw && ["object", "image"].contains($0.name)) ||
-                  ($0.namespace == ODF.svg && ["title", "desc"].contains($0.name)) }) else { return nil }
+                  ($0.namespace == ODF.svg && ["title", "desc"].contains($0.name)) || $0.matches("office:event-listeners") }) else { return nil }
         return try objectEquation(objects[0])
     }
 

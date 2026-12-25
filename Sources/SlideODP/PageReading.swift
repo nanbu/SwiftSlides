@@ -24,6 +24,8 @@ final class ODPPageParser {
     var finishing: [String: [(inout SlideCore.Element) -> Void]] = [:]
     var connections: [String: (start: ODPConnection?, end: ODPConnection?)] = [:]
     var resolvedComments: Set<Int> = []
+    /// 編集のときだけ、値と元の要素の対応を残す。
+    var trace: ODPTrace?
 
     init(archive: PackageArchive, styles: ODPStyleIndex, options: ReadOptions, slideID: String, contentTypes: [String: String], pageIDs: [String: String] = [:], part: String = "content.xml", resolves: Bool = false) {
         self.archive = archive; self.styles = styles; self.options = options; self.slideID = slideID; self.contentTypes = contentTypes; self.pageIDs = pageIDs; self.part = part; self.resolves = resolves
@@ -103,6 +105,7 @@ final class ODPPageParser {
         if let original = Self.identifier(node) { id = original }
         else { id = "odf-element-\(nextID)"; while reservedIDs.contains(id) || ids.contains(id) { id += "-generated" } }
         guard ids.insert(id).inserted else { throw SlideError.corruptedPackage("重複ODP element ID: \(id)") }
+        trace?.elements[id] = node
         var e = Element(id: id, name: node.odf(ODF.draw, "name") ?? "", kind: .opaque, geometry: nil)
         e.transform2D = try node.odf(ODF.draw, "transform").map { try ODPTransformReader.read($0, angleUnit: options.odfTransformAngleUnit, maxOperations: options.limits.maxXMLNodes) }
         e.geometryEngine = node.odf(ODF.draw, "engine")
@@ -164,7 +167,11 @@ final class ODPPageParser {
             }
         }
         if let radius = try points(node.odf(ODF.draw, "corner-radius")), radius > 0, node.name == "rect", let size = e.frame?.size, min(size.width, size.height) > 0 { e.geometry = .init("roundRect", adjustments: ["adj": min(50_000, (radius / min(size.width, size.height) * 100_000).rounded())]) }
-        if node.children.contains(where: { $0.namespace == ODF.text && ["p", "h", "list"].contains($0.name) }) { e.text = try body(node, own, all, isOutline: false) }
+        // 枠の種類は、任意の形にした枠にも付く。
+        if node.name == "custom-shape" { e.placeholder = node.odf(ODF.presentation, "class").flatMap { Self.placeholders[$0] }.map { .init(kind: $0) } }
+        if node.children.contains(where: { $0.namespace == ODF.text && ["p", "h", "list"].contains($0.name) }) {
+            e.text = try body(node, own, all, isOutline: e.placeholder?.kind == "body", outlineStyle: styles.namedParent(node.odf(ODF.presentation, "style-name"), family: "presentation", part: part))
+        }
         for child in node.children where !Self.isAnnotation(child) && !(child.matches("draw:enhanced-geometry") && node.name == "custom-shape") && (child.namespace != ODF.text || !["p", "h", "list"].contains(child.name)) { warn(child, "未対応図形内容を原本に保持します", id: id) }
         return try finished(e)
     }
@@ -324,6 +331,8 @@ final class ODPPageParser {
     }
     func paragraphs(_ node: MarkupNode, depth: Int, list: ODFNode?, isOutline: Bool, outline: ODFNode? = nil, base: (Int) -> ODPProperties = { _ in .init() }) throws -> [Paragraph] {
         guard depth <= 64 else { throw SlideError.limitExceeded("ODP箇条書きの深さ") }
+        let first = trace?.order.count ?? 0
+        defer { if depth == 0, let trace { trace.paragraphs[ObjectIdentifier(node)] = Array(trace.order[first...]) } }
         var result: [Paragraph] = []
         for child in node.children {
             guard child.namespace == ODF.text else {
@@ -368,14 +377,16 @@ final class ODPPageParser {
     }
     func paragraph(_ node: MarkupNode, base: ODPProperties = .init()) throws -> Paragraph {
         let own = styles.own(node.odf(ODF.text, "style-name"), family: "paragraph", part: part).removing(base), style = try textStyle(own, node: node)
-        var runs: [TextRun] = []
+        var runs: [TextRun] = [], sources: [ODPTrace.Run] = [], chain: [MarkupNode] = [], isKnown = true
+        defer { if let trace { trace.order.append(node); trace.runs[ObjectIdentifier(node)] = sources; if !isKnown { trace.unknown.insert(ObjectIdentifier(node)) } } }
         /// 同じ要素の中で続く文字は、一つにまとめる。
         var canJoin = false, endsWithSpace = true
-        func append(_ value: String, style: TextStyle, link: Link?, field: NativeDetails.TextField? = nil) throws {
+        func append(_ value: String, _ item: MarkupNode.Content, style: TextStyle, link: Link?, field: NativeDetails.TextField? = nil) throws {
             let count = value.utf8.count, budget = min(options.limits.maxPartBytes, options.limits.maxExpandedBytes)
             guard count <= budget - textBytes else { throw SlideError.limitExceeded("ODP表示文字の展開予算") }
             textBytes += count
-            if field == nil, canJoin, !runs.isEmpty { runs[runs.count - 1].text += value } else { runs.append(.init(value, style: style, link: link, field: field)) }
+            if field == nil, canJoin, !runs.isEmpty { runs[runs.count - 1].text += value; sources[sources.count - 1].content.append(item) }
+            else { runs.append(.init(value, style: style, link: link, field: field)); sources.append(.init(chain: chain, content: [item])) }
             canJoin = field == nil
         }
         func visit(_ node: MarkupNode, style: TextStyle, link: Link?) throws {
@@ -387,34 +398,36 @@ final class ODPPageParser {
                     for scalar in value.unicodeScalars {
                         if [" ", "\n", "\t", "\r"].contains(scalar) { if !endsWithSpace { text.unicodeScalars.append(" ") }; endsWithSpace = true } else { text.unicodeScalars.append(scalar); endsWithSpace = false }
                     }
-                    if !text.isEmpty { try append(text, style: style, link: link) }
+                    if !text.isEmpty { try append(text, item, style: style, link: link) }
                 case .node(let child):
                     if child.matches("draw:frame"), let equation = try frameEquation(child) {
-                        var run = TextRun(equation.lexicalText, style: style, link: link); run.equation = equation; runs.append(run); canJoin = false; endsWithSpace = false; continue
+                        var run = TextRun(equation.lexicalText, style: style, link: link); run.equation = equation; runs.append(run); sources.append(.init(chain: chain, content: [item])); canJoin = false; endsWithSpace = false; continue
                     }
-                    if child.namespace == ODF.presentation, ["date-time", "footer", "header"].contains(child.name) { continue }
-                    if child.matches("office:annotation") || child.matches("office:annotation-end") { continue }
-                    guard child.namespace == ODF.text else { warn(child, "未知inlineを原本に保持します"); continue }
+                    if child.namespace == ODF.presentation, ["date-time", "footer", "header"].contains(child.name) { isKnown = false; continue }
+                    if child.matches("office:annotation") || child.matches("office:annotation-end") { isKnown = false; continue }
+                    guard child.namespace == ODF.text else { isKnown = false; warn(child, "未知inlineを原本に保持します"); continue }
                     switch child.name {
                     case "s":
                         let count: Int
                         if let raw = child.odf(ODF.text, "c") { guard let n = Int(raw), n > 0, n <= options.limits.maxPartBytes else { throw SlideError.limitExceeded("ODP text:s") }; count = n } else { count = 1 }
                         guard count <= options.limits.maxPartBytes - runs.reduce(0, { $0 + $1.text.utf8.count }) else { throw SlideError.limitExceeded("ODP展開文字数") }
-                        try append(String(repeating: " ", count: count), style: style, link: link); endsWithSpace = false
-                    case "tab": try append("\t", style: style, link: link); endsWithSpace = false
-                    case "line-break": try append("\n", style: style, link: link); endsWithSpace = false
+                        try append(String(repeating: " ", count: count), item, style: style, link: link); endsWithSpace = false
+                    case "tab": try append("\t", item, style: style, link: link); endsWithSpace = false
+                    case "line-break": try append("\n", item, style: style, link: link); endsWithSpace = false
                     case "span":
-                        canJoin = false
+                        canJoin = false; chain.append(child); defer { chain.removeLast() }
                         try visit(child, style: style.overlaying(textStyle(styles.own(child.odf(ODF.text, "style-name"), family: "text", part: part), node: child)), link: link); canJoin = false
                     case "a":
                         guard let href = child.odf(ODF.xlink, "href") else { throw SlideError.corruptedPackage("ODPリンク参照がありません") }
-                        canJoin = false; try visit(child, style: style, link: self.link(href, node: child)); canJoin = false
+                        canJoin = false; chain.append(child); defer { chain.removeLast() }
+                        try visit(child, style: style, link: self.link(href, node: child)); canJoin = false
                     case "page-number", "date", "time":
-                        if flag(child.odf(ODF.text, "fixed")) == true { try append(child.text, style: style, link: link) }
-                        else { try append(child.text, style: style, link: link, field: .init(id: "", type: child.name == "page-number" ? "slidenum" : "datetime", cachedText: child.text)) }
+                        if flag(child.odf(ODF.text, "fixed")) == true { try append(child.text, item, style: style, link: link) }
+                        else { try append(child.text, item, style: style, link: link, field: .init(id: "", type: child.name == "page-number" ? "slidenum" : "datetime", cachedText: child.text)) }
                         endsWithSpace = false
-                    case "soft-page-break", "bookmark", "bookmark-start", "bookmark-end": break
-                    default: warn(child, "未対応inlineの表示文字だけを投影します", feature: "TXT-020"); try visit(child, style: style, link: link)
+                    case "soft-page-break": break
+                    case "bookmark", "bookmark-start", "bookmark-end": isKnown = false
+                    default: isKnown = false; warn(child, "未対応inlineの表示文字だけを投影します", feature: "TXT-020"); try visit(child, style: style, link: link)
                     }
                 }
             }
@@ -474,6 +487,7 @@ final class ODPPageParser {
         for column in columnNodes {
             let n = try repeated(column,"number-columns-repeated"), width = try dimension(column,family:"table-column",name:"column-width")
             guard n <= options.limits.maxTableCells - widths.count else { throw SlideError.limitExceeded("ODP table列数") }
+            if let trace { trace.tables[ObjectIdentifier(node), default: .init()].columns += Array(repeating: column, count: n) }
             widths += Array(repeating:width,count:n); columnStyles += Array(repeating:column.odf(ODF.table,"default-cell-style-name"),count:n)
         }
         let rowNodes = node.children.flatMap { child -> [MarkupNode] in
@@ -482,7 +496,7 @@ final class ODPPageParser {
             return []
         }
         for row in rowNodes {
-            var cells: [TableCell] = []
+            var cells: [TableCell] = [], sources: [ODPTrace.Cell] = []
             for cell in row.children where cell.namespace == ODF.table && ["table-cell","covered-table-cell"].contains(cell.name) {
                 let repeatCount = try repeated(cell,"number-columns-repeated")
                 guard repeatCount <= options.limits.maxTableCells - cells.count else { throw SlideError.limitExceeded("ODP tableセル数") }
@@ -503,7 +517,7 @@ final class ODPPageParser {
                 let projectedBytes=value.text.plainText.utf8.count,remainingText=min(options.limits.maxPartBytes,options.limits.maxExpandedBytes)-textBytes
                 guard projectedBytes == 0 || repeatCount-1 <= remainingText/projectedBytes else { throw SlideError.limitExceeded("ODP反復セル文字の展開予算") }
                 textBytes += projectedBytes*(repeatCount-1)
-                cells += Array(repeating:value,count:repeatCount)
+                cells += Array(repeating:value,count:repeatCount); if trace != nil { sources += Array(repeating:.init(node:cell,style:style),count:repeatCount) }
             }
             let n = try repeated(row,"number-rows-repeated")
             guard !cells.isEmpty, n <= (options.limits.maxTableCells - tableCells) / cells.count else { throw SlideError.limitExceeded("ODP table反復展開予算") }
@@ -512,6 +526,7 @@ final class ODPPageParser {
             let projectedBytes=cells.reduce(0) { $0+$1.text.plainText.utf8.count },remainingText=min(options.limits.maxPartBytes,options.limits.maxExpandedBytes)-textBytes
             guard projectedBytes == 0 || n-1 <= remainingText/projectedBytes else { throw SlideError.limitExceeded("ODP反復行文字の展開予算") }
             textBytes += projectedBytes*(n-1)
+            if let trace { trace.tables[ObjectIdentifier(node), default: .init()].rows += Array(repeating: .init(node: row, cells: sources), count: n) }
             rows += Array(repeating:cells,count:n); heights += Array(repeating:h,count:n)
         }
         guard let first = rows.first, rows.allSatisfy({ $0.count == first.count }) else { throw SlideError.corruptedPackage("空または非矩形ODP table") }
@@ -541,3 +556,21 @@ final class ODPPageParser {
     }
 }
 struct ODPConnection { let target: String; let site: Int? }
+
+/// 値と、それを読んだ元の要素の対応。
+final class ODPTrace {
+    struct Run { var chain: [MarkupNode]; var content: [MarkupNode.Content] }
+    /// 要素のIDから、描画要素を引く。
+    var elements: [String: MarkupNode] = [:]
+    var order: [MarkupNode] = []
+    /// 文字を入れる要素から、段落を引く。
+    var paragraphs: [ObjectIdentifier: [MarkupNode]] = [:]
+    var runs: [ObjectIdentifier: [Run]] = [:]
+    /// モデルに入らない内容を持つ段落。
+    var unknown: Set<ObjectIdentifier> = []
+    /// 表の行と列。反復は同じ要素を指す。
+    struct Table { var columns: [MarkupNode] = []; var rows: [Row] = [] }
+    struct Row { var node: MarkupNode; var cells: [Cell] }
+    struct Cell { var node: MarkupNode; var style: String? }
+    var tables: [ObjectIdentifier: Table] = [:]
+}

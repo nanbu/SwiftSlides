@@ -4,7 +4,7 @@ import SlideCore
 /// ひとつの文書を書く間に使う資源・書式・警告。
 final class ODPWritingContext {
     let presentation: Presentation
-    let warnings = WarningCollector()
+    var warnings = WarningCollector()
     /// content.xmlの自動スタイルと、styles.xmlの共通の定義。
     var automatic = ODFStyles()
     let common = ODFStyles()
@@ -16,9 +16,17 @@ final class ODPWritingContext {
     var slideID: String?
     /// リンク先になるスライドの名前。
     var pageNames: [String: String] = [:]
+    /// リンク先として実際に使ったスライド。
+    var usedPages: Set<String> = []
     /// 接続線から参照される要素の名前。
     var shapeIDs: [String: String] = [:]
     var nextShape = 0
+    /// 既存の文書の要素が、すでに持っている名前。
+    var identifiers: [String: String] = [:]
+    /// 新しい名前が、既存の文書で使われているか。
+    var isTaken: (String) -> Bool = { _ in false }
+    /// 既存の文書へ足すノートの、親の書式。
+    var notesStyle: String?
     var connectionTargets: [String: Element] = [:]
     private var assets: [Data: String] = [:]
     private var objects = 0

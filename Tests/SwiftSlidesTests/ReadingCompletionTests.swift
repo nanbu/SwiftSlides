@@ -149,7 +149,10 @@ private func completionWire(_ field: UInt32, _ bytes: Data) -> Data { completion
     #expect(p.size == .init(width:100,height:80) && p.native.slides[0].sizeOverride == nil)
     #expect(p.native.slides[1].sizeOverride == .init(width:200,height:150) && p.native.slides[0].plainText == "Fictional")
     #expect(try JSONDecoder().decode(NativeDetails.Slide.self,from:JSONEncoder().encode(p.native.slides[1])) == p.native.slides[1])
-    #expect(throws:SlideError.self) { try p.write().data }
+    // 変更がなければ原本を返す。変更したFlat ODPは保存できない。
+    #expect(try p.write().data == data)
+    var changed = p; changed.slides[0].name = "Changed"
+    #expect(throws:SlideError.unsafeEdit("Flat ODPは編集保存できません")) { try changed.write() }
 }
 
 @Test func textAppearanceExplicitClearOverridesInheritedValues() throws {

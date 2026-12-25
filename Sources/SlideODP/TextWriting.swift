@@ -84,8 +84,9 @@ extension ODPWritingContext {
         flush()
         return result
     }
-    func run(_ run: TextRun, element: String) throws -> [ODFNode.Content] {
-        var content: [ODFNode.Content]
+    /// リンクと書式を付ける前の中身。
+    func content(_ run: TextRun, element: String) throws -> [ODFNode.Content] {
+        let content: [ODFNode.Content]
         switch run.content {
         case .text(let text): content = Self.inline(text)
         case .equation(let equation): lose("OBJ-005", "文の中の数式を、文字にします", element: element, substituted: true); content = Self.inline(equation.lexicalText)
@@ -96,19 +97,27 @@ extension ODPWritingContext {
                 content = [.node(ODFNode("text:date", ["text:fixed": "false"], text: field.cachedText))]
             } else { lose("TXT-020", "フィールド\(field.kind.rawValue)を、表示中の文字にします", element: element, substituted: true); content = Self.inline(field.cachedText) }
         }
+        return content
+    }
+    func run(_ run: TextRun, element: String) throws -> [ODFNode.Content] {
+        var content = try content(run, element: element)
         if let link = run.link {
             var node = ODFNode("text:a", ["xlink:href": try target(link), "xlink:type": "simple"]); node.content = content; content = [.node(node)]
         }
-        let style = try text(run.style, element: element)
-        guard !style.isEmpty else { return content }
-        var span = ODFNode("text:span", ["text:style-name": automatic.name(ODFNode("style:style", ["style:family": "text"], [ODFNode("style:text-properties", style.mapValues { $0 })]), prefix: "T")])
+        guard let style = try ownStyle(run.style, element: element) else { return content }
+        var span = ODFNode("text:span", ["text:style-name": automatic.name(style, prefix: "T")])
         span.content = content
         return [.node(span)]
+    }
+    /// 文字に直接付ける書式。指定がなければnil。
+    func ownStyle(_ style: TextStyle, element: String) throws -> ODFNode? {
+        let values = try text(style, element: element)
+        return values.isEmpty ? nil : ODFNode("style:style", ["style:family": "text"], [ODFNode("style:text-properties", values.mapValues { $0 })])
     }
     func target(_ link: Link) throws -> String {
         switch link {
         case .external(let url): guard !url.isEmpty else { throw SlideError.invalidModel("リンク先がありません") }; return url
-        case .slide(let id): guard let name = pageNames[id] else { throw SlideError.invalidModel("リンク先のスライドがありません: \(id)") }; return "#" + name
+        case .slide(let id): guard let name = pageNames[id] else { throw SlideError.invalidModel("リンク先のスライドがありません: \(id)") }; usedPages.insert(id); return "#" + name
         }
     }
     /// 続く空白・タブ・改行は、ODFの要素で書かないと失われる。

@@ -26,6 +26,8 @@ package final class MarkupNode {
     package var attributes: [String: String]
     package var attributeNames: [String: String]
     package var namespaces: [String: String]
+    /// 元のXMLでの属性の並び。並びで値を選ぶ読み手があるため、書き直すときに保つ。
+    package var attributeOrder: [String]?
     package var content: [Content] = []
     package init(name: String, namespace: String, qualifiedName: String, attributes: [String: String] = [:], attributeNames: [String: String] = [:], namespaces: [String: String] = [:]) {
         self.name = name; self.namespace = namespace; self.qualifiedName = qualifiedName; self.attributes = attributes; self.attributeNames = attributeNames; self.namespaces = namespaces
@@ -54,14 +56,37 @@ package final class MarkupNode {
         guard root.children.count == 1, let node = root.children.first else { throw SlideError.invalidModel("生成XMLには一つのルートが必要です") }; return node
     }
     package var xml: String { serialized(parentNamespaces: [:]) }
+    /// 既に宣言のある場所へ入れるXML。
+    package func xml(in namespaces: [String: String]) -> String { serialized(parentNamespaces: namespaces) }
+    /// 子まで含めた写し。
+    package var copy: MarkupNode {
+        let result = MarkupNode(name: name, namespace: namespace, qualifiedName: qualifiedName, attributes: attributes, attributeNames: attributeNames, namespaces: namespaces)
+        result.sourceElementIndex = sourceElementIndex; result.attributeOrder = attributeOrder
+        result.content = content.map { if case .node(let node) = $0 { .node(node.copy) } else { $0 } }
+        return result
+    }
     private func serialized(parentNamespaces: [String: String]) -> String {
         var declarations = ""
         for (prefix,uri) in namespaces.sorted(by: { $0.key < $1.key }) where parentNamespaces[prefix] != uri && prefix != "xml" {
             declarations += prefix.isEmpty ? " xmlns=\"\(escapeXML(uri))\"" : " xmlns:\(prefix)=\"\(escapeXML(uri))\""
         }
-        let attrs = attributes.sorted(by: { $0.key < $1.key }).map { " \(attributeNames[$0.key] ?? $0.key)=\"\(escapeXML($0.value))\"" }.joined()
+        let attrs = orderedAttributes.map { " \(attributeNames[$0.key] ?? $0.key)=\"\(escapeXML($0.value))\"" }.joined()
         let body = content.map { switch $0 { case .text(let t): escapeXML(t); case .node(let n): n.serialized(parentNamespaces: namespaces) } }.joined()
         return "<\(qualifiedName)\(declarations)\(attrs)>\(body)</\(qualifiedName)>"
+    }
+    private var orderedAttributes: [(key: String, value: String)] {
+        let sorted = attributes.sorted { $0.key < $1.key }
+        guard let attributeOrder else { return sorted }
+        let positions = Dictionary(attributeOrder.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        /// 足した属性は元の属性のあとに置く。標準の属性を、拡張の属性より先にする。
+        func rank(_ key: String) -> Int { positions[attributeNames[key] ?? key] ?? attributeOrder.count + (key.hasPrefix("urn:oasis:") || !key.contains("|") ? 0 : 1) }
+        return sorted.enumerated().sorted { (rank($0.element.key), $0.offset) < (rank($1.element.key), $1.offset) }.map(\.element)
+    }
+    /// 解析した元のXMLから、自分と子孫の属性の並びを記録する。
+    package func recordAttributeOrder(from data: Data) throws {
+        let orders = try XMLSubtreeIndex.attributeOrder(data)
+        func visit(_ node: MarkupNode) { if let i = node.sourceElementIndex { node.attributeOrder = orders[i] }; node.children.forEach(visit) }
+        visit(self)
     }
     package static func parse(_ data: Data, part: String, limits: PackageLimits, pruning: Set<String> = []) throws -> MarkupNode {
         try Task.checkCancellation()

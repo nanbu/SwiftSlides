@@ -16,7 +16,25 @@ package enum XMLSubtreeIndex {
         for encoding: String.Encoding in [.utf32,.utf16] { if let text = String(data:data,encoding:encoding) { return Data(text.utf8) } }
         throw SlideError.invalidXML(part:"content.xml",detail:"XML索引の文字コード")
     }
-    package static func ranges(_ data: Data, selected: Set<Int>) throws -> [Int:Range<Int>] {
+    /// 開始タグに書かれた順の、属性のQName。要素の番号から引く。
+    package static func attributeOrder(_ data: Data) throws -> [Int:[String]] {
+        var result: [Int:[String]] = [:]
+        _ = try ranges(data, selected: []) { ordinal, tag in
+            var names: [String] = [], name: [UInt8] = [], quote: UInt8?, isFirst = true
+            for c in tag.dropFirst() {
+                if let delimiter = quote { if c == delimiter { quote = nil }; continue }
+                switch c {
+                case 34, 39: quote = c
+                case 61: names.append(String(decoding: name, as: UTF8.self)); name = []
+                case 9, 10, 13, 32: if isFirst, !name.isEmpty { isFirst = false; name = [] }
+                default: name.append(c)
+                }
+            }
+            if names.count > 1 { result[ordinal] = names }
+        }
+        return result
+    }
+    package static func ranges(_ data: Data, selected: Set<Int>, onStart: ((Int, UnsafeRawBufferPointer.SubSequence) -> Void)? = nil) throws -> [Int:Range<Int>] {
         try data.withUnsafeBytes { (b: UnsafeRawBufferPointer) in
         var offset = 0, ordinal = 0, stack: [(Int,Int)] = [], result: [Int:Range<Int>] = [:]
         func starts(_ text: StaticString, _ i: Int) -> Bool {
@@ -45,7 +63,7 @@ package enum XMLSubtreeIndex {
                 guard let (id,begin) = stack.popLast() else { throw SlideError.corruptedPackage("XML索引の閉じtag") }
                 if selected.contains(id) { result[id] = begin..<offset }
             } else {
-                ordinal += 1
+                ordinal += 1; onStart?(ordinal, b[start..<offset])
                 if empty { if selected.contains(ordinal) { result[ordinal] = start..<offset } }
                 else { stack.append((ordinal,start)) }
             }

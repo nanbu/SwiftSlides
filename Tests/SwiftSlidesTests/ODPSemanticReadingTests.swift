@@ -153,5 +153,4 @@ private func semanticMutation(_ part: String = "content.xml", _ edit: (MarkupNod
     // 読み取った数式は文字のrunに入る。新しい文書への保存は拒否する。
     let equation = try #require(p.slides[0].elements.first { $0.id == "text-math" }?.text)
     #expect(throws: SlideError.self) { try Presentation(slides: [Slide(elements: [.init(content: .shape(.init(text: equation)), frame: .init(x: 0, y: 0, width: 10, height: 10))])]).write().data }
-    #expect(throws: SlideError.self) { try p.write(as: .odp).data }
 }
