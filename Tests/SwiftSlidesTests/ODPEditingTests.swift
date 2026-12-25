@@ -337,3 +337,54 @@ private func rewritten(_ name: String = "styles.odp", part: String = "content.xm
     deck.slides[0].elements[index].frame?.x += 5
     #expect(try paragraphStyle(try contentXML(deck)) == original)
 }
+
+@Test func odpMediaCommentsTransitionsAndPicturesEdit() throws {
+    func blank(_ elements: [Element]) -> Slide { var slide = Slide(); slide.elements = elements; return slide }
+    let picture = try Image(data: fixture("fixture.png")), frame = Rect(x: 40, y: 40, width: 80, height: 60)
+    var first = blank([Element(id: "a", name: "Sound", content: .media(.init(audio: Asset(data: Data("Fictional audio".utf8), contentType: "audio/mpeg"))), frame: frame),
+                       Element(id: "p", name: "Picture", content: .image(picture), frame: .init(x: 200, y: 40, width: 80, height: 60)),
+                       Element(id: "s", name: "Box", content: .shape(.init(.rectangle)), frame: .init(x: 40, y: 200, width: 80, height: 60)),
+                       Element(id: "t", name: "Box 2", content: .shape(.init(.rectangle)), frame: .init(x: 240, y: 300, width: 80, height: 60))])
+    let line = try first.addConnector(from: .edge(.right, of: "s"), to: .edge(.left, of: "t")); first.transition = .init(.fade, duration: .seconds(1))
+    for text in ["一", "二"] { first.addComment(text, author: .init("架空 花子", initials: "花"), created: Date(timeIntervalSince1970: 1_700_000_000)) }
+    let data = try Presentation(slides: [first]).write(as: .odp).data, source = try Presentation(data: data)
+    func change(_ parts: Set<String> = ["content.xml"], _ body: (inout Slide) throws -> Void) throws -> Slide { try edit("作成", data, parts: parts) { try body(&$0.slides[0]) }.slides[0] }
+    #expect(source.slides[0].comments.count == 2 && source.slides[0].transition != nil)
+    let quiet = try change { slide in guard case .media(var media) = slide.elements[0].content else { return }; media.playback.loops = true; media.playback.volume = 0.25; slide.elements[0].content = .media(media) }
+    guard case .media(let media) = quiet.elements[0].content else { Issue.record("音声"); return }
+    #expect(media.playback.loops && media.playback.volume == 0.25)
+    #expect(try change { $0.comments[1].text = .init("直した") }.comments.map(\.text.plainText) == ["一", "直した"])
+    #expect(try change { $0.comments.removeFirst() }.comments.map(\.text.plainText) == ["二"])
+    #expect(try change { $0.comments = [] }.comments.isEmpty)
+    #expect(try change { $0.transition = nil }.transition == nil)
+    #expect(try change { $0.transition = .init(.push(from: .left), duration: .seconds(2)) }.transition?.effect == .push(from: .left))
+    // 画像の差し替え。
+    var deck = source; var bytes = try fixture("fixture.png"); bytes.append(0)
+    deck.slides[0].elements[1].content = .image(try Image(data: bytes))
+    let replaced = try Presentation(data: try deck.write().data)
+    guard case .image(let result) = replaced.slides[0].elements[1].content else { Issue.record("画像"); return }
+    #expect(try replaced.data(for: result.asset) == bytes)
+    // 接続線のつなぎ先。
+    let index = try #require(source.slides[0].elements.firstIndex { if case .connector = $0.content { true } else { false } }); _ = line
+    let moved = try change { slide in
+        guard case .connector(var connector) = slide.elements[index].content else { return }
+        connector.end = .edge(.top, of: slide.elements[3].id); slide.elements[index].content = .connector(connector)
+    }
+    guard case .connector(let connector) = moved.elements[index].content else { Issue.record("線"); return }
+    #expect(connector.end == .edge(.top, of: moved.elements[3].id) && connector.start == .edge(.right, of: moved.elements[2].id))
+}
+
+@Test func odpRotationAndFlipsSurviveBothFormats() throws {
+    var slide = Slide()
+    for (i, (angle, h, v)) in [(0.0, false, false), (30, false, false), (30, true, false), (30, false, true), (30, true, true), (0, true, false), (200, true, false)].enumerated() {
+        var element = Element(id: "r\(i)", name: "R\(i)", content: .shape(.init("rightArrow", text: .init("AB"))), frame: .init(x: 40 + Double(i) * 90, y: 100, width: 70, height: 30))
+        element.rotation = angle; element.isFlippedHorizontally = h; element.isFlippedVertically = v; slide.elements.append(element)
+    }
+    let odp = try Presentation(data: try Presentation(slides: [slide]).write(as: .odp).data), pptx = try Presentation(data: try odp.write(as: .pptx).data)
+    for result in [odp, pptx] {
+        for (a, b) in zip(slide.elements, result.slides[0].elements) {
+            #expect(abs(a.rotation - b.rotation) < 0.01 && a.isFlippedHorizontally == b.isFlippedHorizontally && a.isFlippedVertically == b.isFlippedVertically, "\(a.name)")
+            #expect(abs(a.frame!.x - b.frame!.x) < 0.02 && abs(a.frame!.y - b.frame!.y) < 0.02 && abs(a.frame!.width - b.frame!.width) < 0.02, "\(a.name)")
+        }
+    }
+}
