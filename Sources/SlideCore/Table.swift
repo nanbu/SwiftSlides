@@ -53,7 +53,7 @@ public struct TableCell: Sendable, Equatable, Codable {
     public var insets: Insets?
     public var verticalAlignment: VerticalAlignment?
     public var textDirection: TextBody.Direction?
-    /// ODPとKeynoteの表が持つ値と式。PPTXの表には保存できない。
+    /// ODPとKeynoteの表が持つ値と式。ODPに保存でき、PPTXでは表示中の文字だけが残る。
     public var value: TableCellValue?
     public var formula: String?
     public init(_ text: String = "", style: TextStyle = .init(), fill: Fill? = nil, borders: CellBorders = .init(), insets: Insets? = nil) {

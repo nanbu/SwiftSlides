@@ -1490,6 +1490,126 @@
       "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "modelsAreCreatedWithTheirView",
       "scope": "自作の資料から、GLBの資源・代わりの画像・向き・枠を読む。PowerPointが保存した資料での証拠ではない。"
+    },
+    {
+      "id": "odp-create-shapes",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "odpShapesAndPaintsReadBackEqual",
+      "scope": "図形・塗り・線・影・グループ・接続線を書いて再読し、モデルが一致。描画の証拠ではない。"
+    },
+    {
+      "id": "odp-create-text",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "odpTextReadsBackEqual",
+      "scope": "文字と段落の書式・箇条書き・縦書き・段組みを再読で照合。"
+    },
+    {
+      "id": "odp-create-objects",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "odpTablesPicturesMediaAndSlidesReadBackEqual",
+      "scope": "表・画像・音声・コメント・画面切り替え・ノート・文書情報を再読で照合。"
+    },
+    {
+      "id": "odp-create-charts",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "odpChartsReadBackEqual",
+      "scope": "チャートの種類・系列・軸・ラベルを再読で照合。"
+    },
+    {
+      "id": "odp-edit-element",
+      "format": "odp",
+      "profile": "odf14",
+      "operation": "edit",
+      "fixture": "libreoffice.odp",
+      "fixtureSHA256": "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857",
+      "test": "odpElementEditKeepsEverythingElse",
+      "scope": "一要素だけを変え、ほかの要素の開始タグ・別ページ・ほかのパーツのbytesが一致。"
+    },
+    {
+      "id": "odp-edit-text",
+      "format": "odp",
+      "profile": "odf14",
+      "operation": "edit",
+      "fixture": "libreoffice.odp",
+      "fixtureSHA256": "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857",
+      "test": "odpTextEdit",
+      "scope": "文字・run・段落の追加と変更を再読で照合。"
+    },
+    {
+      "id": "odp-edit-table",
+      "format": "odp",
+      "profile": "odf14",
+      "operation": "edit",
+      "fixture": "libreoffice.odp",
+      "fixtureSHA256": "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857",
+      "test": "odpTableEdit",
+      "scope": "セル・行・列の変更を再読で照合。"
+    },
+    {
+      "id": "odp-edit-chart",
+      "format": "odp",
+      "profile": "odf14",
+      "operation": "edit",
+      "fixture": "libreoffice.odp",
+      "fixtureSHA256": "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857",
+      "test": "odpChartEdit",
+      "scope": "値・系列・題名・軸の変更を再読で照合。"
+    },
+    {
+      "id": "odp-edit-slides",
+      "format": "odp",
+      "profile": "odf14",
+      "operation": "edit",
+      "fixture": "libreoffice.odp",
+      "fixtureSHA256": "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857",
+      "test": "odpSlidesEdit",
+      "scope": "スライドの追加・削除・並べ替えを再読で照合。"
+    },
+    {
+      "id": "odp-preserve",
+      "format": "odp",
+      "profile": "odf14",
+      "operation": "preserve",
+      "fixture": "libreoffice.odp",
+      "fixtureSHA256": "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857",
+      "test": "odpWithoutChangesReturnsTheOriginalBytes",
+      "scope": "未変更の保存が全bytes一致。"
+    },
+    {
+      "id": "odp-convert",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "convert",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "conversionKeepsTheContents",
+      "scope": "PPTX・ODP・Keynote・旧形式の16資料をODPへ変換し、文字・表・グラフの値・ノート・非表示・寸法が一致。外観の証拠ではない。"
+    },
+    {
+      "id": "pptx-convert",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "convert",
+      "fixture": "libreoffice.odp",
+      "fixtureSHA256": "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857",
+      "test": "conversionKeepsTheContents",
+      "scope": "PPTX・ODP・Keynote・旧形式の16資料をPPTXへ変換し、文字・表・グラフの値・ノート・非表示・寸法が一致。外観の証拠ではない。"
     }
   ],
   "capabilities": [
@@ -1865,7 +1985,7 @@
       "evidence": [
         "E24"
       ],
-      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。書込と外観は未提供。"
+      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。外観は未提供。"
     },
     {
       "format": "odp",
@@ -1876,7 +1996,7 @@
       "evidence": [
         "E24"
       ],
-      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。書込と外観は未提供。"
+      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。外観は未提供。"
     },
     {
       "format": "odp",
@@ -1887,7 +2007,7 @@
       "evidence": [
         "E24"
       ],
-      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。書込と外観は未提供。"
+      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。外観は未提供。"
     },
     {
       "format": "odp",
@@ -1898,7 +2018,7 @@
       "evidence": [
         "E24"
       ],
-      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。書込と外観は未提供。"
+      "notes": "指定ODF 1.3 fixtureで基本値を投影。named/master継承を直接値へ埋めない。外観は未提供。"
     },
     {
       "format": "odp",
@@ -4970,6 +5090,358 @@
         "model3d-read"
       ],
       "notes": "資源・代わりの画像・向き。カメラと光は原本のXML。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "GEO-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "GEO-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "GEO-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "GEO-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "GEO-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "PNT-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "PNT-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "PNT-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-shapes"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-text"
+      ],
+      "notes": "文字と段落の書式。文字の計測なし。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-text"
+      ],
+      "notes": "文字と段落の書式。文字の計測なし。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-008",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-text"
+      ],
+      "notes": "文字と段落の書式。文字の計測なし。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-010",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-text"
+      ],
+      "notes": "文字と段落の書式。文字の計測なし。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-015",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-text"
+      ],
+      "notes": "文字と段落の書式。文字の計測なし。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-017",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-text"
+      ],
+      "notes": "文字と段落の書式。文字の計測なし。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TBL-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-objects"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "IMG-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-objects"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "IMG-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-objects"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "MED-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-objects"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "REV-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-objects"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "ANI-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-objects"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "DOC-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-objects"
+      ],
+      "notes": "共通モデルの値をODFで表せる範囲で書く。表せない値は機能番号付きの損失として返す。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "CHT-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-charts"
+      ],
+      "notes": "埋込のチャート。新しい種類と外部データは作れない。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "CHT-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-charts"
+      ],
+      "notes": "埋込のチャート。新しい種類と外部データは作れない。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "CHT-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "odp-create-charts"
+      ],
+      "notes": "埋込のチャート。新しい種類と外部データは作れない。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf14",
+      "feature": "GEO-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "odp-edit-element"
+      ],
+      "notes": "位置・大きさ・回転・反転。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf14",
+      "feature": "TXT-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "odp-edit-text"
+      ],
+      "notes": "変えた段落とrunだけを書き換える。解釈しない行内要素を含む段落の文字は拒否。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf14",
+      "feature": "TBL-002",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "odp-edit-table"
+      ],
+      "notes": "セル・行・列。表のスタイルの変更は拒否。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf14",
+      "feature": "CHT-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "odp-edit-chart"
+      ],
+      "notes": "値・系列・題名・軸・書式。共有しているチャートは拒否。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf14",
+      "feature": "DOC-003",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "odp-edit-slides"
+      ],
+      "notes": "追加・削除・並べ替え・改名。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "CNV-009",
+      "operation": "convert",
+      "status": "partial",
+      "evidence": [
+        "odp-convert"
+      ],
+      "notes": "PPTX・Keynote・旧形式からの変換。表せない内容を一覧で返す。外観の一致は保証しない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CNV-009",
+      "operation": "convert",
+      "status": "partial",
+      "evidence": [
+        "pptx-convert"
+      ],
+      "notes": "ODP・Keynote・旧形式からの変換。表せない内容を一覧で返す。外観の一致は保証しない。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf14",
+      "feature": "PKG-006",
+      "operation": "preserve",
+      "status": "partial",
+      "evidence": [
+        "odp-preserve"
+      ],
+      "notes": "未変更の保存は元のbytesを返す。"
     }
   ]
 }

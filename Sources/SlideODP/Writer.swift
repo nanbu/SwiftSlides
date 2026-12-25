@@ -9,6 +9,7 @@ struct ODPWriter {
     func write() throws -> WriteResult {
         try Task.checkCancellation()
         if presentation.sourceFormat == .odp, let storage = presentation.storage { return try ODPEditor(presentation, storage: storage, options: options).write() }
+        try ModelValidation.presentation(presentation)
         let source = try presentation.portable(for: .odp), context = ODPWritingContext(source.presentation)
         for warning in source.warnings { context.warnings.add(warning) }
         try create(source, context)
@@ -20,8 +21,6 @@ struct ODPWriter {
     private func create(_ source: PortableDocument, _ context: ODPWritingContext) throws {
         let p = source.presentation
         guard !p.slides.isEmpty else { throw SlideError.invalidModel("ODPには、スライドが1枚以上必要です") }
-        guard p.size.width > 0, p.size.height > 0, p.size.width.isFinite, p.size.height.isFinite else { throw SlideError.invalidModel("スライドの寸法が不正です") }
-        guard Set(p.slides.map(\.id)).count == p.slides.count else { throw SlideError.invalidModel("スライドのIDが重複しています") }
         context.namePages(p.slides)
         // マスター。使うレイアウトを一つずつマスターページにする。
         var pages: [String: ODPMasterPage] = [:], order: [ODPMasterPage] = [], masterNodes: [ODFNode] = [], names: Set<String> = []
@@ -215,8 +214,6 @@ extension ODPWritingContext {
     }
     func page(_ slide: Slide, inheritance: SlideInheritance?, base: ODPBase, masterName: String? = nil) throws -> ODFNode {
         identify(slide.elements)
-        func check(_ elements: [Element], _ seen: inout Set<String>) throws { for e in elements { guard seen.insert(e.id).inserted else { throw SlideError.invalidModel("要素のIDが重複しています: \(e.id)") }; try check(e.children, &seen) } }
-        var seen: Set<String> = []; try check(slide.elements, &seen)
         if !slide.animations.isEmpty { lose("ANI-005", "アニメーションは残りません") }
         let style = try pageStyle(slide, isNew: true), name = pageNames[slide.id]
         var node = ODFNode("draw:page", ["draw:name": name, "draw:master-page-name": base.page?.name ?? masterName])

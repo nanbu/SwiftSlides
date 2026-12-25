@@ -113,3 +113,44 @@ private func shape(_ id: String, _ geometry: ShapeGeometry, _ text: TextBody? = 
     let found = try differences(deck.slides, result.slides).filter { d in !d.contains(": なし →") || !["Style", ".stroke", ".fill", "columnGap"].contains(where: d.contains) }
     #expect(found == ["[10].elements[0].content.chart._0.categoryAxis.numberFormat: なし → yyyy/mm/dd"])
 }
+
+@Test func odpRejectsValuesItCannotWrite() throws {
+    func rejects(_ reason: String, sourceLocation: SourceLocation = #_sourceLocation, _ change: (inout Presentation) throws -> Void) rethrows {
+        var deck = Presentation(slides: [blank([shape("a", .rectangle, .init("本文")), shape("b", .rectangle, at: 200)])]); try change(&deck)
+        #expect(sourceLocation: sourceLocation) { try deck.write(as: .odp, options: .init(losses: .report)) } throws: { "\($0)".contains(reason) || $0.localizedDescription.contains(reason) }
+    }
+    func edit(_ change: @escaping (inout Element) -> Void) -> (inout Presentation) throws -> Void { { change(&$0.slides[0].elements[0]) } }
+    func write(_ change: @escaping (inout TextBody) -> Void) -> (inout Presentation) throws -> Void {
+        edit { element in guard case .shape(var value) = element.content, var text = value.text else { return }; change(&text); value.text = text; element.content = .shape(value) }
+    }
+    let red = Color.rgb("AA0000")
+    rejects("スライドが1枚以上") { $0.slides = [] }
+    rejects("スライド寸法") { $0.size.width = 0 }
+    rejects("スライドID") { $0.slides.append($0.slides[0]) }
+    rejects("要素ID") { $0.slides[0].elements[1] = $0.slides[0].elements[0] }
+    try rejects("負の寸法", edit { $0.frame?.width = -1 })
+    try rejects("非有限", edit { $0.frame?.x = .infinity })
+    try rejects("非有限", edit { $0.rotation = .nan })
+    try rejects("制御文字", edit { $0.name = "\u{1}" })
+    try rejects("制御文字", write { $0 = .init("\u{1}") })
+    try rejects("段落レベル", write { $0.paragraphs[0].style.level = 9 })
+    try rejects("記号は1文字", write { $0.paragraphs[0].style.bullet = .character("ab") })
+    try rejects("開始値", write { $0.paragraphs[0].style.bullet = .numbered("arabicPeriod", start: 0) })
+    try rejects("段組み", write { $0.columnCount = 17 })
+    try rejects("文字の大きさ", write { $0.paragraphs[0].runs[0].style.font.size = 0 })
+    try rejects("リンク先がありません", edit { $0.link = .external("") })
+    rejects("線の太さ") { deck in
+        var table = Table(columnWidths: [100], rowHeights: [40], rows: [[.init("A")]]); table.rows[0][0].borders.top = Stroke(color: red, width: -1)
+        deck.slides[0].elements[0].content = .table(table)
+    }
+    try rejects("2つ以上", edit { $0.fill = .gradient(.init(kind: .linear(angle: 0, isScaled: false), stops: [.init(0, red)])) })
+    try rejects("角度が不正", edit { $0.fill = .gradient(.init(kind: .linear(angle: .nan, isScaled: false), stops: [.init(0, red), .init(1, red)])) })
+    rejects("時間が負") { $0.slides[0].transition = SlideTransition(.fade, duration: .seconds(-1)) }
+    rejects("時間が負") { $0.slides[0].transition = SlideTransition(.fade); $0.slides[0].transition?.advancesAfter = .seconds(-1) }
+    rejects("音量") { $0.slides[0].elements[0].content = .media(Media(audio: Asset(data: Data([1]), contentType: "audio/mpeg"), playback: .init(volume: -1))) }
+    rejects("パスが不正") { deck in
+        guard case .shape(var value) = deck.slides[0].elements[0].content else { return }
+        var path = ShapePath(size: .init(width: 0, height: 10)); path.move(to: .init(x: 0, y: 0)); path.addLine(to: .init(x: 1, y: 1)); value.geometry = .init(path); deck.slides[0].elements[0].content = .shape(value)
+    }
+    rejects("パーツがありません") { $0.slides[0].elements[0].content = .image(Image(asset: Asset(part: "Pictures/missing.png", contentType: "image/png"))) }
+}

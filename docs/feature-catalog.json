@@ -2085,7 +2085,7 @@
           "name": "read/write両段階の変換診断",
           "phase": "P4",
           "model": "ConversionResult",
-          "baseline": "none",
+          "baseline": "partial",
           "acceptance": "sourceで未解釈だった情報も失わず報告"
         },
         {
@@ -2141,7 +2141,7 @@
           "name": "PPTX↔ODP↔Keynoteの全方向",
           "phase": "P6",
           "model": "ConversionMatrix",
-          "baseline": "refused",
+          "baseline": "partial",
           "acceptance": "6方向を元producer×dest profileで検証"
         }
       ]

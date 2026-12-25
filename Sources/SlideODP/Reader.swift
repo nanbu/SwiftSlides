@@ -6,7 +6,7 @@ package struct ODPCodec: PresentationCodec {
     package let format = PresentationFormat.odp
     package init() {}
     package var capabilities: CodecCapabilities {
-        .init(format:.odp,operations:[.inspect:.partial,.read:.partial,.create:.unsupported,.edit:.unsupported,.preserve:.preserveOnly,.convert:.unsupported,.render:.unsupported,.play:.unsupported],notes:"ODF 1.2/1.3/1.4 ZIPの基本読取。原本保持、書込は未提供。書式索引の限定解決を別途返す。",features:ODPFeatureCapabilities.features(for:.odp))
+        .init(format:.odp,operations:[.inspect:.partial,.read:.partial,.create:.partial,.edit:.partial,.preserve:.partial,.convert:.partial,.render:.unsupported,.play:.unsupported],notes:"ODF 1.2/1.3/1.4 ZIPを読み、変えた部分だけを書き換える。新規作成と変換はODF 1.3で書く。書式索引の限定解決を別途返す。",features:ODPFeatureCapabilities.features(for:.odp))
     }
     package func read(_ data: Data, options: ReadOptions = .init()) throws -> ReadResult { try ODPDocument(data,options:options).read() }
     package func inspect(_ data: Data, options: InspectOptions = .init()) throws -> PresentationSummary { try ODPDocument(data,options:.init(limits:options.limits,includesNotes:false)).summary }
@@ -103,7 +103,7 @@ struct ODPDocument: Sendable {
             if node.matches("office:scripts"), node.children.isEmpty { continue }
             warnings.append(.init(code:.unsupportedContent,part:"content.xml",element:node.name,message:"未解釈のODP文書内容を原本に保持します",feature:node.name == "scripts" ? "SEC-005" : "OBJ-009"))
         }
-        warnings.append(.init(code:.uninterpretedFormatting,part:"styles.xml",element:"master-styles",message:"master上の図形・継承外観はモデルへ投影しません。style索引は限定解決です"))
+        warnings.append(.init(code:.uninterpretedFormatting,part:"styles.xml",element:"master-styles",message:"マスターの図形と継承した書式はモデルに含めません。別の形式への変換では使います"))
         for part in parts where !["mimetype","content.xml","styles.xml","meta.xml","META-INF/manifest.xml"].contains(part.path) && !(part.contentType?.hasPrefix("image/") ?? false) && !part.path.hasSuffix("/") {
             warnings.append(.init(code:.unsupportedPart,part:part.path,element:"part",message:"未解釈ODPパーツを原本に保持します",feature:Self.isContent(part.path) ? part.path.hasPrefix("META-INF/") ? "SEC-006" : "SEC-005" : nil))
         }

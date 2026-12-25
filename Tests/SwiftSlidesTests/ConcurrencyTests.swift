@@ -187,7 +187,7 @@ private actor CancellationGate {
     #expect(try CodecSet.all.capabilities(for: .pptx)[.create] == .partial)
     #expect(try CodecSet.all.capabilities(for: .pptm)[.create] == .partial)
     #expect(try CodecSet.all.capabilities(for: .pptx)[.render] == .unsupported)
-    #expect(try CodecSet.all.capabilities(for: .odp)[.create] == .unsupported)
+    #expect(try CodecSet.all.capabilities(for: .odp)[.create] == .partial)
     let original = try fixture()
     var result = try Presentation.read(original)
     let summary = result.preservationSummary

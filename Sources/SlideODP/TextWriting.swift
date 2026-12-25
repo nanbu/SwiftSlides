@@ -22,10 +22,8 @@ extension ODPWritingContext {
         switch bullet {
         case .none: return ODFNode("text:list-level-style-number", ["text:level": "\(level + 1)", "style:num-format": ""], [properties])
         case .character(let mark):
-            guard mark.count == 1 else { throw SlideError.invalidModel("箇条書きの記号は1文字です") }
             return ODFNode("text:list-level-style-bullet", ["text:level": "\(level + 1)", "text:bullet-char": mark], [properties, text])
         case .numbered(let name, let start):
-            guard start > 0 else { throw SlideError.invalidModel("箇条書きの開始番号が不正です") }
             var format = ODFNumbering.attributes(name)
             if format == nil { lose("TXT-010", "番号の書式\(name)を、算用数字にします", element: element, substituted: true); format = ("1", "", ".") }
             var node = ODFNode("text:list-level-style-number", ["text:level": "\(level + 1)", "style:num-format": format!.format, "style:num-suffix": format!.suffix, "style:num-prefix": format!.prefix], [properties, text])
@@ -56,7 +54,6 @@ extension ODPWritingContext {
         for paragraph in body.paragraphs {
             try Task.checkCancellation()
             let index = paragraph.style.level ?? 0
-            guard (0...8).contains(index) else { throw SlideError.invalidModel("段落の階層は0〜8です") }
             let base = levels.indices.contains(index) ? levels[index] : levels.last ?? .init()
             let extra = !repeatsBase && (isOutline || index == 0) ? TextLevelStyle() : base
             let effective = base.paragraph.overlaying(paragraph.style), bullet = effective.bullet

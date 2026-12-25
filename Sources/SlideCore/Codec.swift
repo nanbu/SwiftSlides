@@ -1,6 +1,6 @@
 import Foundation
 
-/// 対応候補の形式。ODPとKeynoteは読取専用。
+/// 対応する形式。保存できるのはPPTX・PPTM・ODPで、ほかは読んで変換する。
 public enum PresentationFormat: String, Sendable, Codable {
     case pptx, pptm, odp, keynote, ppt, keynoteLegacy, sxi
 
@@ -130,7 +130,7 @@ public enum LossPolicy: Sendable, Equatable, Codable {
 }
 public struct WriteOptions: Sendable, Equatable, Codable {
     public var losses: LossPolicy
-    /// コメントの保存を提供するまで、結果に影響しない。
+    /// PPTXのコメントの形式。すでにコメントを持つスライドでは元の形式を保ち、ODPには影響しない。
     public var commentStyle: CommentStyle
     public var compress: Bool
     public init(losses: LossPolicy = .reject, commentStyle: CommentStyle = .threaded, compress: Bool = true) {

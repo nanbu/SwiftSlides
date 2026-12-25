@@ -97,9 +97,7 @@ extension ODPWritingContext {
     }
     func placement(_ element: Element) throws -> [String: String] {
         guard let f = element.frame else { throw SlideError.invalidModel("要素の位置がありません: \(element.id)") }
-        guard f.width >= 0, f.height >= 0 else { throw SlideError.invalidModel("要素の寸法が負です: \(element.id)") }
         var result = ["svg:width": try ODFValue.points(f.width), "svg:height": try ODFValue.points(f.height)]
-        guard element.rotation.isFinite else { throw SlideError.invalidModel("要素の角度が不正です: \(element.id)") }
         guard element.rotation.truncatingRemainder(dividingBy: 360) != 0 else { result["svg:x"] = try ODFValue.points(f.x); result["svg:y"] = try ODFValue.points(f.y); return result }
         // 左上を原点に回してから移す。角度は反時計回りのラジアン。
         let a = element.rotation * .pi / 180 * (Self.turnsBackwards(element) ? -1 : 1), x = f.midX - f.width / 2 * cos(a) + f.height / 2 * sin(a), y = f.midY - f.width / 2 * sin(a) - f.height / 2 * cos(a)

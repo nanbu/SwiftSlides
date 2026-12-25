@@ -8,7 +8,7 @@ package struct PPTXCodec: PreservationInspectingCodec, SlideImportingCodec {
     package var capabilities: CodecCapabilities {
         .init(format: format, operations: [
             .inspect: .partial, .read: .partial, .create: .partial,
-            .edit: .partial, .preserve: .partial, .convert: .unsupported, .render: .unsupported, .play: .unsupported
+            .edit: .partial, .preserve: .partial, .convert: .partial, .render: .unsupported, .play: .unsupported
         ], notes: "直接指定の基本要素と部分編集。継承外観・再生は未解釈。未知内容は原本保持、危険編集は拒否。詳細は対応台帳を参照。", features: PPTXFeatureCapabilities.features(for: format))
     }
     package func read(_ data: Data, options: ReadOptions = .init()) throws -> ReadResult {

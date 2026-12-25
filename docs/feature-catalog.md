@@ -502,14 +502,14 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 | ID | 機能 | API/モデル案 | 工程 | 現行PPTX | 固有の受入条件 |
 |---|---|---|---|---|---|
 | CNV-001 | 保存前のloss/unsafe edit計画 | SavePlan | P1 | 部分対応 | 位置・feature・理由・actionを返す |
-| CNV-002 | read/write両段階の変換診断 | ConversionResult | P4 | 未実装 | sourceで未解釈だった情報も失わず報告 |
+| CNV-002 | read/write両段階の変換診断 | ConversionResult | P4 | 部分対応 | sourceで未解釈だった情報も失わず報告 |
 | CNV-003 | 明示loss policyとfallback | ConversionOptions | P4 | 部分対応 | unsafe model/参照破損は許可で迂回しない |
 | CNV-004 | stale planと原本外部変更検出 | SourceSnapshot | P1 | 未実装 | model/assets/options/sourceの変更を検知 |
 | CNV-005 | 参照を保つimport/duplicate | ImportPlan | P1 | 拒否 | opaque依存が不明なら編集を拒否 |
 | CNV-006 | 編集transaction・rollback | Transaction | P1 | 未実装 | closure失敗で部分model変更を反映しない |
 | CNV-007 | 構造diff・change summary | PresentationDiff | P1 | 未実装 | IDと意味を基に変更対象を報告 |
 | CNV-008 | renderer fallbackと外観固定 | ConversionFallback | P8 | 未実装 | image化と文字のeditability損失を診断 |
-| CNV-009 | PPTX↔ODP↔Keynoteの全方向 | ConversionMatrix | P6 | 拒否 | 6方向を元producer×dest profileで検証 |
+| CNV-009 | PPTX↔ODP↔Keynoteの全方向 | ConversionMatrix | P6 | 部分対応 | 6方向を元producer×dest profileで検証 |
 
 ## QA 検証・性能・スキーマ追跡
 

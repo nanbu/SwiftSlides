@@ -7,7 +7,7 @@
 | 形式 | 実装 | 対応状態 | 将来の保存で注意するもの |
 |---|---|---|---|
 | PowerPoint PPTX/PPTM | SlidePPTX | 読み書き | OPC relationship、master/layout、テーマ、未対応XML、マクロ |
-| LibreOffice Impress ODP | SlideODP | 読取専用・限定書式解決 | ODF 1.4 ZIP、styles.xml、ページスタイル、単位、manifest、未対応要素 |
+| LibreOffice Impress ODP | SlideODP | 作成・編集・変換（0.8.0から） | ODF 1.4 ZIP、styles.xml、ページスタイル、単位、manifest、未対応要素 |
 | Apple Keynote | SlideKeynote | read/inspectの限定subset・原本wire索引 | IWA/Snappy/Protobuf、オブジェクト参照、バージョン差、フォントとビルド |
 
 新形式でも警告・検査・読み取り・保存の戻り値をそろえる。保存時の情報落ちを黙認しない。

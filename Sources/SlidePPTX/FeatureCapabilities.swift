@@ -115,6 +115,7 @@ enum PPTXFeatureCapabilities {
         .init(id: "model3d-create", fixture: "fixture.png", fixtureSHA256: "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9", test: "modelsAreCreatedWithTheirView", scope: "架空の箱のGLBを埋め込み、資源・画像・向き・枠を再読で照合。描画の証拠ではない。"),
         .init(id: "model3d-edit", fixture: "fixture.png", fixtureSHA256: "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9", test: "modelEditsKeepWhatIsNotModeled", scope: "枠・向き・画像を変え、未対応の属性と、スライド以外の全パーツが一致。"),
         .init(id: "model3d-read", fixture: "fixture.png", fixtureSHA256: "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9", test: "modelsAreCreatedWithTheirView", scope: "自作の資料から、GLBの資源・代わりの画像・向き・枠を読む。PowerPointが保存した資料での証拠ではない。"),
+        .init(id: "pptx-convert", fixture: "libreoffice.odp", fixtureSHA256: "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857", test: "conversionKeepsTheContents", scope: "PPTX・ODP・Keynote・旧形式の16資料をPPTXへ変換し、文字・表・グラフの値・ノート・非表示・寸法が一致。外観の証拠ではない。"),
     ]
 
     static func features(for format: PresentationFormat) -> [FeatureCapability] {
@@ -369,6 +370,7 @@ enum PPTXFeatureCapabilities {
                 .init(feature: "OBJ-007", profile: .ooxmlTransitional, operation: .edit, status: .partial, evidence: [evidence[110]], notes: "枠・向き・画像・名前・代替文。資源の入れ替えは拒否。"),
                 .init(feature: "SHW-001", profile: .ooxmlTransitional, operation: .create, status: .partial, evidence: [evidence[56], evidence[104]], notes: "文字と要素の外部リンク・スライドへのリンク。ほかの動作設定は作れない。"),
                 .init(feature: "OBJ-007", profile: .ooxmlTransitional, operation: .read, status: .partial, evidence: [evidence[111]], notes: "資源・代わりの画像・向き。カメラと光は原本のXML。"),
+                .init(feature: "CNV-009", profile: .ooxmlTransitional, operation: .convert, status: .partial, evidence: [evidence[112]], notes: "ODP・Keynote・旧形式からの変換。表せない内容を一覧で返す。外観の一致は保証しない。"),
             ]
         default: return []
         }

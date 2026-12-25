@@ -377,7 +377,18 @@ print(saved.warnings)
 
 元のslide値をそのままappendすると重複IDとして拒否されます。明示複製ではnotes/chartと埋込Workbookを独立partへ複製し、同原本の画像・layout/master/themeを共有します。取り込みは同寸法・同OOXMLプロファイルのPPTXに限定します。自己リンクは自動的に新しいslideへ向け、別slideリンクには`SlideImportOptions(slideLinks: [sourceID: destinationID])`を指定してください。未知参照・独自table style・異なるnotes masterの併存・マクロの別文書取り込みは拒否します。
 
-## ODP読取専用と書式索引
+## 形式を変えて保存する
+
+```swift
+let result = try await Presentation.convert(URL(filePath: "plan.pptx"), to: URL(filePath: "plan.odp"), as: .odp, writeOptions: .init(losses: .report))
+for warning in result.warnings { print(warning.feature?.rawValue ?? "-", warning.message) }
+```
+
+既定の`.reject`では、失う内容が一つでもあると`SlideError.lossyWrite`を投げ、ファイルを作りません。認める内容が決まっているときは`.allow(["ANI-005"])`のように機能番号を渡します。
+
+読んだ文書を直してから変えるときは、`try presentation.write(to: url, as: .odp)`を使います。
+
+## ODPの編集と書式索引
 
 ```swift
 import SlideCore
@@ -391,7 +402,7 @@ let style = try index.resolve(name: "NamedStyle", family: "graphic")
 print(style.properties, style.origins, style.unresolved)
 ```
 
-ODPのモデルはautomatic style自身の直接propertyを投影し、named parent/master継承は索引から別に照会します。未解決styleと未知要素は診断を確認してください。ODP保存・PPTXへの暗黙変換は拒否します。
+ODPのモデルはautomatic style自身の直接propertyを投影し、named parent/master継承は索引から別に照会します。未解決styleと未知要素は診断を確認してください。編集と保存の方法はPPTXと同じで、変えた部分だけを書き換えます。別の形式への保存は`as:`で指定したときだけ行います。
 
 ## 一枚ずつ読む
 
@@ -583,7 +594,7 @@ let resolved = try presentation.resolveElement(slideID: slide.id, elementID: sli
 print(resolved.element, resolved.origins, resolved.diagnostics)
 ```
 
-原本の数式・3D・独自拡張等のXMLは`readSourceXML(at:)`、Keynoteの未知messageはinventoryのfields/rawDataで取得する。構造を取得できることと意味・外観を再現できることは異なる。ODP/Keynoteの保存は拒否する。
+原本の数式・3D・独自拡張等のXMLは`readSourceXML(at:)`、Keynoteの未知messageはinventoryのfields/rawDataで取得する。構造を取得できることと意味・外観を再現できることは異なる。Keynoteへの保存は拒否する。
 
 PPTXのOMML数式と図形の直接3D属性を読む場合:
 
@@ -624,7 +635,7 @@ for element in details?.elements ?? [] {
 }
 ```
 
-段落内のMathMLは`NativeDetails.TextRun.equation`を参照する。annotationは原本に残し、字句連結には含めない。未知pathはnilと診断を返す。ODPは読取専用。geometryのguideはGeometryEvaluatorで評価できる。数式の再計算と保存は提供しない。
+段落内のMathMLは`NativeDetails.TextRun.equation`を参照する。annotationは原本に残し、字句連結には含めない。未知pathはnilと診断を返す。geometryのguideはGeometryEvaluatorで評価できる。数式の計算は提供しない。
 
 ## 読取cacheの予算と並列選択
 

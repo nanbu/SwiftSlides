@@ -126,11 +126,18 @@
     "test": "signaturesAreRemovedOnlyOnRequest"
   },
   {
-    "feature": "ODP読取専用",
+    "feature": "ODPの作成・編集",
     "read": "ODF 1.2/1.3/1.4・Flat ODPの基本値・原本保持",
-    "write": "新規・編集・変換を拒否",
-    "boundary": "SlideODP、未知要素は診断、実アプリ確認範囲は検証記録参照",
-    "test": "odpBasicReadPreservesOriginalAndSeparatesInheritedValues"
+    "write": "新規作成と、変えた部分だけの編集。未変更は原本のまま",
+    "boundary": "SlideODP、write(as: .odp)、ODF 1.3で書く、レイアウトとテーマの編集・Flat ODPの保存なし",
+    "test": "odpElementEditKeepsEverythingElse"
+  },
+  {
+    "feature": "形式間の変換",
+    "read": "PPTX・ODP・Keynote・旧形式",
+    "write": "PPTX・PPTM・ODPへ保存、失う内容を一覧で返す",
+    "boundary": "Presentation.convert / write(as:)、外観の一致は保証しない、Keynoteと旧形式への保存なし",
+    "test": "conversionKeepsTheContents"
   },
   {
     "feature": "async/await・協調キャンセル",
@@ -240,7 +247,7 @@
   {
     "feature": "Keynote",
     "read": "ネイティブIWAの基本値・全wire索引",
-    "write": "読取専用、保存を拒否",
+    "write": "Keynoteへは保存しない。PPTXとODPへ変換できる",
     "boundary": "SlideKeynote、確認済みtype/fieldのみ投影、未知objectは診断",
     "test": "nativeKeynoteOrderUnknownsAndAssets"
   },
@@ -324,9 +331,9 @@
   {
     "feature": "ODPセルの型付き値・式",
     "read": "型・字句キャッシュ・通貨・原本式",
-    "write": "未提供",
+    "write": "ODPへ保存。PPTXへの変換では表示文字だけ",
     "boundary": "TableCell.value / formula、再計算なし",
-    "test": "odpTypedCellsKeepLexicalValuesAndFormulaSeparateFromText"
+    "test": "odpTablesPicturesMediaAndSlidesReadBackEqual"
   },
   {
     "feature": "PPTX表の展開予算",
@@ -352,9 +359,9 @@
   {
     "feature": "ODP高度構造",
     "read": "時間木・media・annotation・原本geometry",
-    "write": "未提供",
+    "write": "画面切り替え・音声と動画・コメントを保存。既存の動きは、すべて消す変更だけ",
     "boundary": "時間木・media・annotationを読取、3D等は原本構造と診断",
-    "test": "odpTimingMediaAnnotationsAndCustomGeometryAreReadable"
+    "test": "odpMediaCommentsTransitionsAndPicturesEdit"
   },
   {
     "feature": "原本XMLの構造読取",
@@ -380,7 +387,7 @@
   {
     "feature": "ODF AES復号",
     "read": "AES-CBC/PBKDF2、checksum検査",
-    "write": "再暗号化なし、ODP保存なし",
+    "write": "再暗号化なし。復号した文書の保存は平文",
     "boundary": "SlideDecrypt、Blowfishは未対応",
     "test": "odpPasswordsAndPlaintextSnapshot"
   },
@@ -401,9 +408,9 @@
   {
     "feature": "ODP埋込chart",
     "read": "local-table/range・疎なseries・軸/全XML構造",
-    "write": "読取専用、保存を拒否",
+    "write": "作成と、値・系列・書式の変更",
     "boundary": "単純A1範囲、外部データ・計算・描画なし",
-    "test": "odpEmbeddedChartLocalTableAndSparseRanges"
+    "test": "odpChartEdit"
   },
   {
     "feature": "PPTX数式構造",
@@ -429,14 +436,14 @@
   {
     "feature": "ODP MathML数式",
     "read": "内部object・inline・token/引数順・annotation原本",
-    "write": "未提供",
+    "write": "要素としての数式を作成、文中の数式は文字にして知らせる",
     "boundary": "NativeDetails.Element.equation / TextRun.equation、計算/描画なし",
     "test": "odpMathMLStructureSourcesAndInlineOrder"
   },
   {
     "feature": "ODP高度図形",
     "read": "16命令・viewBox・modifier/guide・text area",
-    "write": "未提供",
+    "write": "プリセットと自由曲線を作成、元の式は触らない限り残す",
     "boundary": "EnhancedGeometryとGeometryEvaluator、独自座標評価、未知pathは未解決",
     "test": "odpEnhancedGeometryOperandsAndCommands"
   },
@@ -450,7 +457,7 @@
   {
     "feature": "ODP立体図形",
     "read": "scene/cube/light・vector/matrix・extrusion属性",
-    "write": "未提供",
+    "write": "触らない限り残す。立体の作成はできず、失う内容として返す",
     "boundary": "SpatialGeometry.evaluated、3D変形・cube/ellipsoid・断面と原本、描画なし",
     "test": "odfSpatialSceneAndExtrusion"
   },
@@ -478,14 +485,14 @@
   {
     "feature": "旧PPT",
     "read": "CFB/live persist・スライド順・寸法・本文",
-    "write": "未提供",
+    "write": "保存なし。PPTXとODPへ変換できる",
     "boundary": "SlideLegacy、旧暗号/形状意味の全解釈なし",
     "test": "legacyPPTLivePersistOrderAndProducerText"
   },
   {
     "feature": "旧Keynote XML・SXI",
     "read": "基本寸法/順序/本文・XML原本",
-    "write": "未提供",
+    "write": "保存なし。PPTXとODPへ変換できる",
     "boundary": "SlideLegacy、Keynote2/plain/gzipと旧office XML",
     "test": "legacyXMLReadOnlyCodecs"
   },
@@ -513,9 +520,9 @@
   {
     "feature": "ODP変形・text-path",
     "read": "順序付き2D行列・角度単位・配置属性",
-    "write": "未提供",
+    "write": "回転と反転を保存、ほかの行列は触らない限り残す",
     "boundary": "文字計測なし、独自engineは明示provider",
-    "test": "odfTransformOrderAnglesAndTextPath"
+    "test": "odpRotationAndFlipsSurviveBothFormats"
   },
   {
     "feature": "glTF/GLB資源",

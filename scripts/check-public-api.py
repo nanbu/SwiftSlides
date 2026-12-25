@@ -146,9 +146,11 @@ var p = try codecs.read(data, format: .odp).presentation
 let metadata = p.metadata
 let reader = try codecs.slideReader(data, format: .odp, options: .init(includesNotes: false))
 precondition(reader.summary.format == .odp && !reader.slideDescriptors.isEmpty)
-do { _ = try codecs.transaction(&p) { $0.metadata.title = "refuse" }; fatalError("ODP write") }
-catch SlideError.unsafeEdit(_) {}
-precondition(p.metadata == metadata)
+let saved = try codecs.transaction(&p) { $0.metadata.title = "ODP title" }
+precondition(try p.metadata != metadata && codecs.read(saved.data).presentation.metadata.title == "ODP title")
+do { _ = try codecs.transaction(&p) { $0.metadata.title = "refuse"; $0.slides[0].elements[0].frame = Rect(x: 0, y: 0, width: -1, height: 1) }; fatalError("ODP size") }
+catch SlideError.invalidModel(_) {}
+precondition(p.metadata.title == "ODP title")
 let semantic = try codecs.read(contentsOf: URL(fileURLWithPath: CommandLine.arguments[5])).presentation
 let details = try semantic.nativeDetails(ofSlide: semantic.slides[0].id)!
 let geometry = details.element(id: "enhanced")!.enhancedGeometry!
@@ -193,6 +195,13 @@ func asyncAPIs(_ p: Presentation, _ bytes: Data, _ url: URL) async throws {
     let saved = try await p.write(to: url, using: plan)
     print(read.warnings, summary.slideCount, reader.summary.slideCount, result.warnings, saved.warnings)
 }
+func convertAPI(_ source: URL, _ output: URL) async throws -> [SlideWarning] {
+    _ = try await CodecSet.all.convert(source, to: output, as: .pptx)
+    return try await Presentation.convert(source, to: output, as: .odp, writeOptions: .init(losses: .allow(["ANI-005"]))).warnings
+}
+var converted = Slide(); converted.addText("Plan", frame: Rect(x: 0, y: 0, width: 100, height: 40))
+let odpBytes = try Presentation(slides: [converted]).write(as: .odp, options: .init(losses: .report)).data
+precondition(try CodecSet.all.capabilities(for: .odp)[.convert] == .partial && Presentation(data: odpBytes).slides.count == 1)
 '''
 
 KEYNOTE = '''
