@@ -367,3 +367,28 @@ private extension SlideAnimation { var targetID: String { switch target { case .
     let data = try p.write().data, path = "ppt/slides/slide\(index + 1).xml"; try expectSame(p, try Presentation(data: data))
     #expect(try slideRoot(data, path).children.filter { $0.name == "AlternateContent" || $0.name == "transition" }.count == 1)
 }
+@Test func releasedConnectorsKeepTheirEndPoints() throws {
+    // 右下から左上・左下から右上へ向かう線でも、外した端は接続点の位置に残る。
+    for (from, to) in [(Rect(x: 500, y: 300, width: 100, height: 50), Rect(x: 60, y: 60, width: 200, height: 80)), (Rect(x: 60, y: 300, width: 200, height: 80), Rect(x: 500, y: 60, width: 100, height: 50))] {
+        var slide = Slide(); let a = slide.addShape(frame: from), b = slide.addShape(frame: to)
+        try slide.addConnector(from: .edge(.top, of: a), to: .edge(.bottom, of: b)); let source = try saved(Presentation(slides: [slide])), ids = source.slides[0].elements.map(\.id)
+        let start = Point(x: from.x + from.width / 2, y: from.y), end = Point(x: to.x + to.width / 2, y: to.y + to.height)
+        for removed in [0, 1] {
+            var p = source; try p.slides[0].removeElement(id: ids[removed]); let q = try saved(p)
+            for slide in [p.slides[0], q.slides[0]] {
+                guard case .connector(let line) = try #require(slide.elements.last).content else { Issue.record("接続線ではありません"); continue }
+                guard case .point(let point) = removed == 0 ? line.start : line.end else { Issue.record("端が外れていません"); continue }
+                let expected = removed == 0 ? start : end; #expect(abs(point.x - expected.x) < 0.001 && abs(point.y - expected.y) < 0.001); #expect(slide.elements.last?.frame == source.slides[0].elements.last?.frame)
+            }
+        }
+    }
+}
+/// ほかのアプリは、省略と同じ意味の値を書いたり省いたりする。
+@Test func equivalentSpellingsOfEffectsAreReadAsTheSame() throws {
+    var slide = Slide(); let id = slide.addShape(frame: frame); slide.addAnimation(.entrance(.fade), to: id); slide.addAnimation(.emphasis(.fillColor(.rgb("C00000"))), to: id)
+    let source = try Presentation(slides: [slide]).write().data
+    let other = try replaced(source, [(" presetSubtype=\"0\"", ""), ("transition=\"in\"><p:cBhvr>", "transition=\"in\"><p:cBhvr additive=\"repl\">"), (" dir=\"cw\"", "")])
+    #expect(try Presentation(data: other).slides[0].animations.map(\.effect) == slide.animations.map(\.effect))
+    let changed = try Presentation(data: replaced(source, [("transition=\"in\"><p:cBhvr>", "transition=\"in\"><p:cBhvr additive=\"sum\">")]))
+    #expect(changed.slides[0].animations.map(\.effect) == [.unmodeled(name: "entr.10"), slide.animations[1].effect])
+}

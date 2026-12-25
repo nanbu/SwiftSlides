@@ -13,9 +13,12 @@ extension MarkupNode {
     /// 印刷用の空白と、保存のたびに変わる番号を除いて比べる。
     func isSameTiming(as other: MarkupNode) -> Bool {
         func attributes(_ node: MarkupNode) -> [String: String] {
-            node.attributes.filter { key, _ in
+            node.attributes.filter { key, value in
                 switch node.name {
-                case "cTn": !["id", "grpId"].contains(key)
+                // 省略したときと同じ意味の値は、書き方の違いとみなす。
+                case "cTn": !["id", "grpId"].contains(key) && !(key == "presetSubtype" && value == "0")
+                case "cBhvr": !(key == "additive" && value == "repl")
+                case "animClr": !(key == "dir" && value == "cw")
                 // 経路の値は別に読む。残りは編集画面だけが使う。
                 case "animMotion": !["path", "pathEditMode", "ptsTypes", "rAng"].contains(key)
                 default: true
