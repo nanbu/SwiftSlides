@@ -83,7 +83,9 @@ struct DiagramEditor {
                 let count = items.count == 1 ? nodes.count : paragraphs(original[item]!.text).count, own = Array(nodes[position..<position + count]); position += count
                 guard let new = changed[item] else { result += own; continue }
                 for (index, text) in (new.text.paragraphs.isEmpty ? [Paragraph()] : new.text.paragraphs).enumerated() {
-                    let node = index < own.count ? own[index] : own.last!.copy(); Self.set(node, text); result.append(node)
+                    let node = index < own.count ? own[index] : own.last!.copy()
+                    if index >= own.count { Self.continueItem(node) }
+                    Self.set(node, text); result.append(node)
                 }
             }
             let index = body.content.firstIndex { if case .node(let child) = $0 { child === nodes[0] } else { false } }!
@@ -93,6 +95,11 @@ struct DiagramEditor {
     }
     private static func runs(_ paragraph: MarkupNode) -> [MarkupNode] { paragraph.children.filter { $0.isA && ["r", "fld", "br"].contains($0.name) } }
     private static func plainText(_ paragraph: MarkupNode) -> String { runs(paragraph).map { $0.name == "br" ? "\n" : $0.child("t")?.text ?? "" }.joined() }
+    /// 一つの項目の二つ目からの段落には、行頭記号を付けない。PowerPointがデータから描くときと同じ。
+    private static func continueItem(_ paragraph: MarkupNode) {
+        guard let style = paragraph.child("pPr"), let index = style.content.firstIndex(where: { if case .node(let node) = $0 { ["buChar", "buAutoNum", "buBlip"].contains(node.name) } else { false } }) else { return }
+        style.content[index] = .node(PPTXXML(strict: paragraph.namespace == NS.strictA).a("buNone")); style.set("indent", "0")
+    }
     /// 図形の書式を保って、文字だけを入れ替える。
     private static func set(_ paragraph: MarkupNode, _ new: Paragraph) {
         guard plainText(paragraph) != new.plainText else { return }

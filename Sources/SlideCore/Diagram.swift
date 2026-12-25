@@ -44,6 +44,8 @@ public struct ShapeDiagram: Sendable, Equatable, Codable {
     public var connectorStroke: Stroke
     public var spacing: Double
     public init(_ kind: Kind, nodes: [Node], fill: Fill = .solid(.theme(.accent1)), textStyle: TextStyle = .init(), spacing: Double = 24) {
-        self.kind = kind; self.nodes = nodes; geometry = .roundedRectangle; self.fill = fill; stroke = nil; self.textStyle = textStyle; connectorStroke = .init(); self.spacing = spacing
+        self.kind = kind; self.nodes = nodes; geometry = .roundedRectangle; self.fill = fill; stroke = nil; self.textStyle = textStyle; self.spacing = spacing
+        // 向きのある図解は、線の終わりに矢印を付ける。
+        connectorStroke = .init(color: .theme(.text1), endArrow: [.process, .cycle].contains(kind) ? .triangle : .none)
     }
 }

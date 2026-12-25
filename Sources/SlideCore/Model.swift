@@ -239,7 +239,7 @@ public struct Slide: Sendable, Equatable, Codable, Identifiable {
         element.alternativeText = alternativeText; return add(element)
     }
     @discardableResult public mutating func addTable(_ table: Table, frame: Rect) -> String { add(.init(content: .table(table), frame: frame)) }
-    private mutating func add(_ element: Element) -> String { elements.append(element); return element.id }
+    mutating func add(_ element: Element) -> String { elements.append(element); return element.id }
 
     /// 図形・グループ・表の文字を置き換え、件数を返す。書式は維持する。ノートは対象外。
     @discardableResult public mutating func replaceText(_ target: String, with replacement: String) -> Int {

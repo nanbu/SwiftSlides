@@ -27,7 +27,9 @@ private func shown(_ data: Data) throws -> [[String]] { try root(data, drawingPa
     // 表示用の図形の書式は変わらない。
     let old = try root(fixture("smartart.pptx"), drawingPart).descendants("txBody", ns: drawingNS), new = try root(result.data, drawingPart).descendants("txBody", ns: drawingNS)
     for (a, b) in zip(old, new) { #expect(a.child("bodyPr")?.xml == b.child("bodyPr")?.xml && a.named("p").first?.child("pPr")?.xml == b.named("p").first?.child("pPr")?.xml) }
-    #expect(new[1].named("p").dropFirst().allSatisfy { $0.child("pPr")?.xml == old[1].named("p")[1].child("pPr")?.xml && $0.child("r")?.child("rPr")?.attr("sz") == "1600" })
+    #expect(new[1].named("p").dropFirst().allSatisfy { $0.child("pPr")?.attr("marL") == "171450" && $0.child("r")?.child("rPr")?.attr("sz") == "1600" })
+    // 項目の二つ目の段落には行頭記号がない。
+    #expect(new[1].named("p").map { $0.child("pPr")?.child("buChar") != nil } == [false, true, false, true])
     #expect(try q.write().data == result.data)
 }
 @Test func diagramTextCanSpanRunsAndBeEmptied() throws {
