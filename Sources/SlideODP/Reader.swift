@@ -96,7 +96,10 @@ struct ODPDocument: Sendable {
             if node.namespace == ODF.presentation, ["footer-decl","date-time-decl","header-decl"].contains(node.name) {
                 declarations["\(node.name.dropLast(5))|\(node.odf(ODF.presentation,"name") ?? "")"] = node.text
             } else if node.matches("presentation:settings"), node.children.isEmpty {
-                warnings.append(.init(code:.uninterpretedFormatting,part:"content.xml",element:node.name,message:"スライドショーの設定を原本に保持します"))
+                var features: [FeatureID?] = []
+                if node.odf(ODF.presentation,"endless") == "true" { features.append("SHW-003") }
+                if node.odf(ODF.presentation,"start-page") != nil || node.odf(ODF.presentation,"show") != nil { features.append("SHW-004") }
+                for feature in features.isEmpty ? [nil] : features { warnings.append(.init(code:.uninterpretedFormatting,part:"content.xml",element:node.name,message:"スライドショーの設定を原本に保持します",feature:feature)) }
             } else { warnings.append(.init(code:.unsupportedContent,part:"content.xml",element:node.name,message:"ページ以外のpresentation内容を原本に保持します",feature:"SHW-004")) }
         }
         for node in content.children where !["automatic-styles","font-face-decls","body"].contains(node.name) || node.namespace != ODF.office {

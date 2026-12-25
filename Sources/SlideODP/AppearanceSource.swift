@@ -47,7 +47,7 @@ enum ODPAppearance {
         var master = SlideMaster.standard(theme: presentation.theme, size: presentation.size)
         master.layouts = order.map { layouts[$0]!.model }
         if !order.isEmpty { result.masters = [master] }
-        result.losses = (document.initialWarnings + warnings).filter { $0.code == .unsupportedContent || $0.code == .unsupportedPart && ODPDocument.isContent($0.part) }
+        result.losses = (document.initialWarnings + warnings).filter { $0.code == .unsupportedContent || $0.element == "settings" && $0.feature != nil || $0.code == .unsupportedPart && ODPDocument.isContent($0.part) }
         return result
     }
 

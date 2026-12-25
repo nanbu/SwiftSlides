@@ -71,6 +71,27 @@ func conversionKeepsTheContents(_ name: String, _ format: PresentationFormat) th
     let plain = try Presentation(data: fixture("python-pptx.pptx")).write(as: format, options: .init(losses: .report)).warnings.compactMap { $0.feature }
     #expect(!plain.contains("DOC-005") && !plain.contains("DOC-006"))
 }
+/// ショーの設定は、変えていないときと、繰り返しや範囲の指定がないときには報告しない。
+@Test func conversionReportsShowSettings() throws {
+    func features(_ data: Data, _ format: PresentationFormat) throws -> Set<String> {
+        Set(try Presentation(data: data).write(as: format, options: .init(losses: .report)).warnings.filter { $0.code == .droppedContent }.compactMap { $0.feature?.rawValue }).intersection(["SHW-003", "SHW-004"])
+    }
+    let shows: [(String, Set<String>)] = [
+        ("<p:showPr loop=\"1\"><p:present/><p:sldAll/></p:showPr>", ["SHW-003"]), ("<p:showPr><p:kiosk/><p:sldAll/></p:showPr>", ["SHW-003"]),
+        ("<p:showPr><p:present/><p:sldRg st=\"1\" end=\"1\"/></p:showPr>", ["SHW-004"]), ("<p:showPr showNarration=\"1\" loop=\"0\"><p:present/><p:sldAll/></p:showPr>", [])
+    ]
+    for (xml, expected) in shows {
+        let data = try changedFixture { $0["ppt/presProps.xml"] = $0["ppt/presProps.xml"]!.replacingUTF8("<p:extLst>", xml + "<p:extLst>") }
+        for format in [PresentationFormat.odp, .keyx] { #expect(try features(data, format) == expected, "\(xml)") }
+        #expect(try features(data, .pptm) == [])
+    }
+    let settings: [(String, Set<String>)] = [("presentation:endless=\"true\"", ["SHW-003"]), ("presentation:start-page=\"p\"", ["SHW-004"]), ("presentation:endless=\"true\" presentation:show=\"s\"", ["SHW-003", "SHW-004"]), ("presentation:mouse-visible=\"false\"", [])]
+    for (attributes, expected) in settings {
+        let data = try changedFixture("libreoffice.odp") { $0["content.xml"] = $0["content.xml"]!.replacingUTF8("presentation:mouse-visible=\"false\"", attributes) }
+        for format in [PresentationFormat.pptx, .keyx] { #expect(try features(data, format) == expected, "\(attributes)") }
+        #expect(try features(data, .odp) == [])
+    }
+}
 @Test func conversionReportsWhatItPlacesOrFlattens() throws {
     let legacy = try Presentation(data: try fixture("libreoffice-legacy.ppt")), result = try legacy.write(as: .pptx, options: .init(losses: .report))
     #expect(result.warnings.filter { $0.feature == "GEO-001" }.map(\.code) == [.substitutedContent, .substitutedContent])

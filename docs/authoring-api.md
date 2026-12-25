@@ -877,7 +877,7 @@ extension Chart {
 - `validate()`は、系列（255まで）と分類の件数、円グラフの系列数、散布図の`points`、範囲、有限値を検査する。
 - 3Dグラフは新しく作らない。読んだものは、立体の設定を残したままデータと書式を変えられる。
 
-SwiftSheetsの表から作る変換は、別製品`SlideSheetsBridge`に`Chart.init(_:from: Workbook)`として置く。`SlideCore`はSwiftSheetsに依存しない。
+SwiftSheetsの表から作る変換は、別製品`SlideSheetsBridge`に`Chart.init(_:from: Workbook)`として置く計画で、まだ作っていない。SwiftSheetsへの依存が増えるため、必要になった時点で決める。`SlideCore`はSwiftSheetsに依存しない。
 
 ```swift
 // 例

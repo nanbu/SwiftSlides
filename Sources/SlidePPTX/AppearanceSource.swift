@@ -64,6 +64,11 @@ enum PPTXAppearance {
             let root = try reader.tree(path), sections = root.descendants("section", ns: PPTXWriter.sectionNamespace), shows = root.descendants("custShow")
             if !sections.isEmpty { result.losses.append(.init(code: .unsupportedPart, part: path, element: "sectionLst", message: "セクション", feature: "DOC-005")) }
             if !shows.isEmpty { result.losses.append(.init(code: .unsupportedPart, part: path, element: "custShowLst", message: "カスタムスライドショー", feature: "DOC-006")) }
+            for relation in try reader.relationships(from: path).values where relation.type == "presProps" {
+                guard let part = relation.path, let show = try reader.tree(part).child("showPr") else { continue }
+                if ["1", "true"].contains(show.attr("loop")) || show.child("kiosk") != nil { result.losses.append(.init(code: .unsupportedPart, part: part, element: "showPr", message: "スライドショーの繰り返しと自動実行の設定", feature: "SHW-003")) }
+                if show.child("sldRg") != nil || show.child("custShow") != nil { result.losses.append(.init(code: .unsupportedPart, part: part, element: "showPr", message: "スライドショーの範囲", feature: "SHW-004")) }
+            }
         }
         return result
     }
