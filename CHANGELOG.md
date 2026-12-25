@@ -7,7 +7,7 @@ SemVerに従う。1.0未満ではAPI変更をminorで示し、互換性を保証
 作成・編集APIの段階8。APIは0.8.0への追加だけ。`PresentationFormat`に`.keyx`が増えたため、`default`なしの`switch`には分岐が要る。
 
 - `write(as: .keyx)`で、Keynoteの交換用の形式（Keynote Interchange Format 1.0）へ書き出せる。文字・図形・画像・表・チャート・音声と動画・ノート・レイアウトに対応する。読み取りには対応しない。
-- 公開のJSONスキーマに適合し、Appleのライブラリ`creator-studio-doc-format` 0.1.0の検証に合格することを確かめた。**Keynote 16で開く確認はしていない。**
+- 公開のJSONスキーマに適合し、Appleのライブラリ`creator-studio-doc-format` 0.1.0の検証に合格することを確かめた。Keynote 16.0で、作例が開いて表示されることを確かめた。グラフは、題名・軸・凡例を含めて元の枠に収まる。
 - 画面切り替え・アニメーション・コメントなど、書式に置き場所のない内容は、機能番号付きの一覧で返す。
 - PPTXのセクションとカスタムスライドショー、PPTXとODPのスライドショーの設定（繰り返し・自動実行・範囲）がほかの形式への変換で残らないことを、損失として報告する。0.8.0では何も報告していなかった。
 - `Slide.addModel3D`で書いた3DモデルがPowerPoint for Macで表示され、回転がx・y・zの順になることを確かめた。
