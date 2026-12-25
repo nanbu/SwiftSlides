@@ -347,6 +347,13 @@ private func chart(_ chart: Chart) throws -> (kind: String, value: JSON, warning
     // 割合の軸の文字は24ポイントで見積もる。4文字ぶん57.6と6。
     var percent = make(); percent.grouping = .percentStacked; #expect(try chart(percent).value["geometry"].place == [103.6, 55, 336.4, 277, 0])
 
+    // レーダーは四方に分類の名前18ずつ。軸の題名は、左と下に18ずつ加わる。
+    #expect(try chart(make(.radar)).value["geometry"].place == [58, 68, 364, 264, 0])
+    var named = make(); named.valueAxis.title = "円"; named.categoryAxis.title = "月"; #expect(try chart(named).value["geometry"].place == [88, 55, 352, 259, 0])
+    // 第2軸の目盛は右側に並ぶ。
+    var two = make(); two.series.append(.init(.values([0.1, 0.2]), name: "線", kind: .line, axis: .secondary)); two.secondaryValueAxis.numberFormat = "0%"
+    let both = try chart(two); #expect(both.kind == "two_axis" && both.value["geometry"].place == [70, 55, 340, 277, 0])
+
     let frame = Rect(x: 40, y: 50, width: 400, height: 300)
     for position in [Chart.Legend.Position.right, .left, .top, .bottom, .topRight] { for overlaps in [false, true] {
         var c = titled; c.legend = .init(position, overlapsPlot: overlaps); let value = try chart(c).value, plot = value["geometry"].place, own = value["legend.geometry"].place
