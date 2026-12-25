@@ -423,7 +423,7 @@
     "feature": "3Dモデル（GLB）",
     "read": "資源・代わりの画像・向き",
     "write": "埋込の作成、枠・向き・代わりの画像の変更",
-    "boundary": "Slide.addModel3D、資源の入れ替え・外部参照・描画なし",
+    "boundary": "Slide.addModel3D、資源の入れ替え・外部参照・描画なし。PowerPointでの表示は未確認",
     "test": "modelsAreCreatedWithTheirView"
   },
   {

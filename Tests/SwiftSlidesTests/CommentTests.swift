@@ -154,7 +154,7 @@ private let styles: [CommentStyle] = [.threaded, .classic]
         ("固定先がない", base, { $0.anchor = .element("missing") }), ("表の文字", base, { $0.anchor = .text(at(0, 0)..<at(0, 1), of: table) }), ("範囲の外", base, { $0.anchor = .text(at(0, 0)..<at(0, 3), of: shape) }),
         ("段落の外", base, { $0.anchor = .text(at(0, 0)..<at(1, 0), of: shape) }), ("空の範囲", base, { $0.anchor = .text(at(0, 1)..<at(0, 1), of: shape) }), ("フィールド", field, { $0.anchor = .text(at(0, 0)..<at(0, 1), of: number) }),
         ("名前", base, { $0.author = "" }), ("制御文字", base, { $0.author.name = "\u{1}" }), ("本文の制御文字", base, { $0.text = .init("\u{1}") }), ("日時", base, { $0.created = nil }), ("遠い日時", base, { $0.created = Date(timeIntervalSince1970: 1e12) }),
-        ("昔の日時", base, { $0.created = Date(timeIntervalSince1970: -1e11) }), ("無限の日時", base, { $0.created = Date(timeIntervalSince1970: .infinity) }), ("位置", base, { $0.position = .init(x: .nan, y: 0) }), ("遠い位置", base, { $0.position = .init(x: 1e9, y: 0) }),
+        ("一万年より前の遠い日時", base, { $0.created = Date(timeIntervalSince1970: 1.5e11) }), ("昔の日時", base, { $0.created = Date(timeIntervalSince1970: -1e11) }), ("無限の日時", base, { $0.created = Date(timeIntervalSince1970: .infinity) }), ("位置", base, { $0.position = .init(x: .nan, y: 0) }), ("遠い位置", base, { $0.position = .init(x: 1e9, y: 0) }),
         ("返信の日時", base, { var reply = SlideComment.Reply("a", author: "田中", created: noon); reply.created = nil; $0.replies = [reply] })
     ]
     for (name, slide, change) in changes {

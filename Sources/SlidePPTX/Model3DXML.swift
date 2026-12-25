@@ -114,7 +114,7 @@ enum Model3DXML {
     }
     static func angle(_ degrees: Double) -> String { String(Int64((degrees * 60_000).rounded())) }
 
-    /// 光はPowerPointの標準の組み合わせ。
+    /// 光はOpen XML SDKの見本と同じ組み合わせ。
     private static let lights = """
     <am3d:ambientLight><am3d:clr><a:scrgbClr r="50000" g="50000" b="50000"/></am3d:clr><am3d:illuminance n="500000" d="1000000"/></am3d:ambientLight>\
     <am3d:ptLight rad="0"><am3d:clr><a:scrgbClr r="100000" g="75000" b="50000"/></am3d:clr><am3d:intensity n="9765625" d="1000000"/><am3d:pos x="21959998" y="70920001" z="16344003"/></am3d:ptLight>\

@@ -43,7 +43,7 @@ private func edit(_ p: inout Presentation, _ change: (inout Model3D) -> Void) th
     #expect(String(decoding: try #require(parts(result.data)["[Content_Types].xml"]), as: UTF8.self).contains("model/gltf.binary"))
 }
 @Test func viewsFollowTheSizeOfTheModel() throws {
-    // 公開されているPowerPointの見本（一辺2の立方体、240×180ptの枠）と同じ値になる。
+    // PowerPointが保存した値として第三者が公開しているもの（一辺2の立方体、240×180ptの枠）と同じ値になる。
     let data = try deck(model(cube())).write().data
     #expect(try abs(number(data, ["objViewport"], "viewportSz") - 3_338_805) <= 1); #expect(try abs(number(data, ["camera", "pos"], "z") - 81_469_204) <= 1); #expect(try number(data, ["trans", "meterPerModelUnit"], "n") == 500_000)
     // 節の移動と拡大を含めた中心を、原点へ移す。
@@ -103,4 +103,17 @@ private func edit(_ p: inout Presentation, _ change: (inout Model3D) -> Void) th
     }
     var p = try saved(deck(model(cube()))); try edit(&p) { $0.rotation.x = 400 }; #expect(throws: SlideError.self) { try p.write() }
     p = try saved(deck(model(cube()))); let other = try model(box([0, 0, 0], [1, 2, 3])); p.slides[0].elements[0].content = .model3D(other); #expect(throws: SlideError.self) { try p.write() }
+}
+/// 複製と取り込みは、形と代わりの画像を運ぶ。アニメーションの対象にはできるが、コメントは固定できない。
+@Test func modelsTravelWithTheirSlide() throws {
+    let source = try saved(deck(model(cube(), rotation: .init(x: 20)))); var twice = source
+    try CodecSet([.pptx]).duplicateSlide(id: source.slides[0].id, in: &twice); let copied = try twice.write().data
+    #expect(try parts(copied).keys.filter { $0.hasSuffix(".glb") }.count == 1)
+    var other = try saved(Presentation(slides: [Slide()])); try CodecSet([.pptx]).importSlide(id: source.slides[0].id, from: source, into: &other)
+    for data in [copied, try other.write().data] {
+        let q = try Presentation(data: data); guard case .model3D(let read) = q.slides[1].elements[0].content else { Issue.record("3Dモデルとして読めません"); continue }
+        #expect(read.rotation.x == 20); #expect(try q.asset(at: #require(read.asset.partPath)) == cube()); #expect(try q.asset(at: #require(read.poster.asset.partPath)) == fixture("fixture.png")); #expect(try q.write().data == data)
+    }
+    var p = source; p.slides[0].addAnimation(.entrance(.fade), to: p.slides[0].elements[0].id); let animated = try saved(p); #expect(animated.slides[0].animations.first?.target == .element(animated.slides[0].elements[0].id))
+    p = source; p.slides[0].addComment("確認", author: "佐藤", created: .init(timeIntervalSince1970: 1_750_000_000), on: .element(p.slides[0].elements[0].id)); #expect(throws: SlideError.self) { try p.write() }
 }

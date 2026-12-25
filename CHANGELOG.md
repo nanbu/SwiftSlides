@@ -11,7 +11,7 @@ SemVerに従う。1.0未満ではAPI変更をminorで示し、互換性を保証
 - `Element.editDiagram`で、既存のSmartArtの文字を変えられる。データと、保存済みの表示用の図形を一緒に直す。
 - `Slide.addShapeDiagram`で、手順・循環・階層・一覧の図解を、ふつうの図形と接続線のグループとして作れる。
 - `Element.shape3D`と`scene3D`（厚み・面取り・素材・見る向き・照明）、要素のリンク、装飾の指定を保存できる。
-- `Slide.addModel3D`でGLBの3Dモデルを埋め込み、枠・向き・代わりの画像を変えられる。読み取りも`.model3D`で返す。0.6.0では`.opaque`だった。
+- `Slide.addModel3D`でGLBの3Dモデルを埋め込み、枠・向き・代わりの画像を変えられる。読み取りも`.model3D`で返す。0.6.0では`.opaque`だった。PowerPointでの表示は未確認。
 - スライドへのリンクを相対パスで書く。これまでの書き方は、LibreOfficeが外部のURLとして読んでいた。
 - 読んだ数式の`lexicalText`が、作り直せる数式では括弧や記号も含むようになった。`expression`が`nil`だった数式の一部を読めるようにした。
 - 表示用の図形への参照がスライド側だけにあるSmartArtでも、保存済みの図形を読む。

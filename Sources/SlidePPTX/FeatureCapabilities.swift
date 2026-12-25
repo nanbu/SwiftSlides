@@ -365,7 +365,7 @@ enum PPTXFeatureCapabilities {
                 .init(feature: "GEO-012", profile: .ooxmlStrict, operation: .edit, status: .partial, evidence: [evidence[106]], notes: "型にある値だけを変え、ほかの属性は残す。"),
                 .init(feature: "OBJ-001", profile: .ooxmlTransitional, operation: .create, status: .partial, evidence: [evidence[108]], notes: "SmartArtは作らず、ふつうの図形のグループで作る。"),
                 .init(feature: "OBJ-001", profile: .ooxmlTransitional, operation: .edit, status: .partial, evidence: [evidence[107]], notes: "項目の文字だけ。増減・並べ替え・書式は拒否。合成資料での確認。"),
-                .init(feature: "OBJ-007", profile: .ooxmlTransitional, operation: .create, status: .partial, evidence: [evidence[109]], notes: "一つのファイルにまとまったGLB。動きの設定と描画なし。"),
+                .init(feature: "OBJ-007", profile: .ooxmlTransitional, operation: .create, status: .partial, evidence: [evidence[109]], notes: "一つのファイルにまとまったGLB。動きの設定と描画なし。PowerPointでの表示は未確認。"),
                 .init(feature: "OBJ-007", profile: .ooxmlTransitional, operation: .edit, status: .partial, evidence: [evidence[110]], notes: "枠・向き・画像・名前・代替文。資源の入れ替えは拒否。"),
                 .init(feature: "SHW-001", profile: .ooxmlTransitional, operation: .create, status: .partial, evidence: [evidence[56], evidence[104]], notes: "文字と要素の外部リンク・スライドへのリンク。ほかの動作設定は作れない。"),
                 .init(feature: "OBJ-007", profile: .ooxmlTransitional, operation: .read, status: .partial, evidence: [evidence[111]], notes: "資源・代わりの画像・向き。カメラと光は原本のXML。"),

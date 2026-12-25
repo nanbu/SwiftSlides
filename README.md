@@ -155,7 +155,7 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | ODP埋込chart | local-table/range・疎なseries・軸/全XML構造 | 読取専用、保存を拒否 | 単純A1範囲、外部データ・計算・描画なし |
 | PPTX数式構造 | OMMLの型・引数境界・段落内順序 | 構造かLaTeXの一部から作成・置き換え、読めない構造は元の場所にだけ保存 | TextRun.equation / Slide.addEquation、計算/描画なし |
 | PPTX図形の3D属性 | 直接camera/light・押出し・bevel・色 | 作成・変更・削除、型にない属性は残す | Element.scene3D / shape3D、詳細はNativeDetails、描画なし |
-| 3Dモデル（GLB） | 資源・代わりの画像・向き | 埋込の作成、枠・向き・代わりの画像の変更 | Slide.addModel3D、資源の入れ替え・外部参照・描画なし |
+| 3Dモデル（GLB） | 資源・代わりの画像・向き | 埋込の作成、枠・向き・代わりの画像の変更 | Slide.addModel3D、資源の入れ替え・外部参照・描画なし。PowerPointでの表示は未確認 |
 | ODP MathML数式 | 内部object・inline・token/引数順・annotation原本 | 未提供 | NativeDetails.Element.equation / TextRun.equation、計算/描画なし |
 | ODP高度図形 | 16命令・viewBox・modifier/guide・text area | 未提供 | EnhancedGeometryとGeometryEvaluator、独自座標評価、未知pathは未解決 |
 | 追加文字外観とDrawingML効果 | 間隔・baseline・caps・strike・underline・効果tree | 文字の書式と効果は対応、効果treeの合成は原本を保持 | TextStyle / NativeDetails.DrawingEffect、未知属性は原本 |

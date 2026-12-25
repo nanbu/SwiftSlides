@@ -106,9 +106,8 @@ private func run(_ text: String, _ format: String = "<a:rPr i=\"1\"><a:latin typ
     let p = deck(equations), q = try saved(p); #expect(equations.count > 150 && zip(p.slides[0].elements, q.slides[0].elements).allSatisfy { $0.text == $1.text })
 }
 @Test func unsupportedLaTeXIsRefusedWithItsPosition() {
-    let cases: [(String, Int)] = [("", 1), ("  ", 3), (#"a + \foo{b}"#, 5), (#"\frac{a}"#, 9), ("x^", 3), ("x^2^3", 4), ("x_1_2", 4), ("^2", 1), ("{a", 3), ("a}", 2), ("a & b", 3), (#"a \\ b"#, 3), (#"\left( a"#, 9), (#"a \right)"#, 3), (#"\left a \right)"#, 7), (#"\begin{align}a\end{align}"#, 1), (#"\begin{matrix}a\end{pmatrix}"#, 20), (#"\begin{matrix}a"#, 16), (#"a \end{matrix}"#, 3), ("a $ b", 3), (#"\text{a\b}"#, 8), (#"\text{a"#, 8), (#"\mathbb{1}"#, 1), (#"\lim^2 x"#, 1), (#"\hat"#, 5), ("\\", 1), (String(repeating: "{", count: 100), 61)]
-    let more = [#"\operatorname{}{a}"#, #"\operatorname{a1}"#, "a^b'", #"\text{}"#, #"\mathbf{}"#, String(repeating: "{", count: 80) + "a" + String(repeating: "}", count: 80)]
-    for latex in more { #expect(throws: SlideError.self, "\(latex.prefix(30))") { try Equation(latex: latex) } }
+    let cases: [(String, Int)] = [("", 1), ("  ", 3), (#"a + \foo{b}"#, 5), (#"\frac{a}"#, 9), ("x^", 3), ("x^2^3", 4), ("x_1_2", 4), ("^2", 1), ("{a", 3), ("a}", 2), ("a & b", 3), (#"a \\ b"#, 3), (#"\left( a"#, 9), (#"a \right)"#, 3), (#"\left a \right)"#, 7), (#"\begin{align}a\end{align}"#, 1), (#"\begin{matrix}a\end{pmatrix}"#, 20), (#"\begin{matrix}a"#, 16), (#"a \end{matrix}"#, 3), ("a $ b", 3), (#"\text{a\b}"#, 8), (#"\text{a"#, 8), (#"\mathbb{1}"#, 1), (#"\lim^2 x"#, 1), (#"\hat"#, 5), ("\\", 1), (String(repeating: "{", count: 100), 61),
+        (#"\operatorname{}{a}"#, 1), (#"\operatorname{a1}"#, 1), ("a^b'", 4), (String(repeating: #"\sqrt"#, count: 80) + "a", 301), (#"\text{}"#, 1), (#"\mathbf{}"#, 1), (String(repeating: "{", count: 80) + "a" + String(repeating: "}", count: 80), 61)]
     for (latex, position) in cases {
         do { _ = try Equation(latex: latex); Issue.record("受け付けた: \(latex)") }
         catch SlideError.invalidModel(let message) { #expect(message.contains("LaTeXの\(position)文字目"), "\(latex): \(message)") } catch { Issue.record("\(error)") }

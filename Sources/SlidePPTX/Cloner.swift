@@ -2,8 +2,8 @@ import Foundation
 import SlideCore
 
 enum PPTXCloner {
-    static let cloneRelationships: Set<String> = ["slide", "slideLayout", "slideMaster", "notesSlide", "notesMaster", "theme", "image", "chart", "package", "hyperlink", "audio", "video", MediaXML.relationship, "comments", CommentXML.threadedRelationship]
-    static let shareRelationships: Set<String> = ["slideLayout", "slideMaster", "notesMaster", "theme", "image", "audio", "video", MediaXML.relationship]
+    static let cloneRelationships: Set<String> = ["slide", "slideLayout", "slideMaster", "notesSlide", "notesMaster", "theme", "image", "chart", "package", "hyperlink", "audio", "video", MediaXML.relationship, Model3DXML.relationship, "comments", CommentXML.threadedRelationship]
+    static let shareRelationships: Set<String> = ["slideLayout", "slideMaster", "notesMaster", "theme", "image", "audio", "video", MediaXML.relationship, Model3DXML.relationship]
     static func fragment(_ target: String) -> String { target.firstIndex(of: "#").map { String(target[$0...]) } ?? "" }
 
     static func importSlide(id: String, source: Presentation, destination: inout Presentation, index: Int?,

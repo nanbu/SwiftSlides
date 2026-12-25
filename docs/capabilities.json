@@ -4935,7 +4935,7 @@
       "evidence": [
         "model3d-create"
       ],
-      "notes": "一つのファイルにまとまったGLB。動きの設定と描画なし。"
+      "notes": "一つのファイルにまとまったGLB。動きの設定と描画なし。PowerPointでの表示は未確認。"
     },
     {
       "format": "pptx",
