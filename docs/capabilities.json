@@ -1610,6 +1610,126 @@
       "fixtureSHA256": "1e84faf264b006b6e9a817858c33a35c8d347815b69c699e95c9cfc9b1cf7857",
       "test": "conversionKeepsTheContents",
       "scope": "PPTX・ODP・Keynote・旧形式の16資料をPPTXへ変換し、文字・表・グラフの値・ノート・非表示・寸法が一致。外観の証拠ではない。"
+    },
+    {
+      "id": "keyx-create-slides",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxSlidesUseLayoutsAndNamedRoles",
+      "scope": "スライド・レイアウト・題名と番号の枠・背景・ノートのJSONを照合。Keynoteでは開いていない。"
+    },
+    {
+      "id": "keyx-create-shapes",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxGeometryIsTheRotatedBoundsAndCounterclockwise",
+      "scope": "回転・反転した要素の位置を手計算の値と照合。Keynoteでの表示の証拠ではない。"
+    },
+    {
+      "id": "keyx-create-paths",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxPathsFitTheirBounds",
+      "scope": "図形のパスの範囲と、塗りと線の分かれる図形を照合。"
+    },
+    {
+      "id": "keyx-create-lines",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxLinesAnchorOnlyToShapesBesideThem",
+      "scope": "接続線の接続先と端の位置を照合。"
+    },
+    {
+      "id": "keyx-create-paints",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxPaintsAndEffects",
+      "scope": "塗り・線・影・画像の塗りの値を照合。"
+    },
+    {
+      "id": "keyx-create-text",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxTextKeepsStylesListsAndLinks",
+      "scope": "文字・段落・箇条書き・リンク・文字の領域の値を照合。"
+    },
+    {
+      "id": "keyx-create-tables",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxTablesShareEdgesAndKeepNumbers",
+      "scope": "セル・結合・罫線・数値の値を照合。"
+    },
+    {
+      "id": "keyx-create-media",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxPicturesMasksAndMedia",
+      "scope": "画像の切り抜き・動く画像・音声・動画の値と資源のbytesを照合。再生の証拠ではない。"
+    },
+    {
+      "id": "keyx-create-charts",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxChartsKeepTheirData",
+      "scope": "グラフの種類と値の並びを照合。"
+    },
+    {
+      "id": "keyx-create-chart-look",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "keyxChartsKeepTheirLook",
+      "scope": "系列・軸・ラベルの指定を照合。"
+    },
+    {
+      "id": "keyx-convert",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "convert",
+      "fixture": "libreoffice.pptx",
+      "fixtureSHA256": "02a4d069b2bd0baf34aea3939b700112d00b8f476611d742d19cbededc6723c3",
+      "test": "keyxConversionKeepsTheContents",
+      "scope": "PPTX・ODP・Keynote・旧形式の16資料を変換し、文字・表・グラフの値・ノートが一致。外観の証拠ではない。"
+    },
+    {
+      "id": "pptx-sections-convert",
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "operation": "convert",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "conversionReportsSectionsAndCustomShows",
+      "scope": "セクションとカスタムスライドショーを損失として返すことを確認。"
     }
   ],
   "capabilities": [
@@ -5442,6 +5562,435 @@
         "odp-preserve"
       ],
       "notes": "未変更の保存は元のbytesを返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "DOC-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-slides"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "DOC-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-slides"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "DOC-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-slides"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "STY-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-slides"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "STY-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-slides"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "GEO-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-shapes"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "GEO-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-shapes"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "GEO-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-paths"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "GEO-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-paths"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "GEO-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-lines"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "PNT-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-paints"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "PNT-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-paints"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "PNT-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-paints"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "PNT-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-paints"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "PNT-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-paints"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-008",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-010",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-014",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TXT-017",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "SHW-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-text"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TBL-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-tables"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TBL-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-tables"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "TBL-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-tables"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "IMG-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-media"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "IMG-003",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-media"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "IMG-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-media"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "MED-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-media"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "CHT-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-charts"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "CHT-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-charts"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "CHT-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-charts"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "CHT-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-chart-look"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "CHT-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-chart-look"
+      ],
+      "notes": "Keynote 16では未確認。書式に置き場所のない値は、機能番号付きの損失として返す。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "PKG-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "keyx-create-slides"
+      ],
+      "notes": "ZIPのパッケージに`main.json`・`manifest.json`・`presets.json`・`Data`を書く。Keynote 16では未確認。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "CNV-009",
+      "operation": "convert",
+      "status": "partial",
+      "evidence": [
+        "keyx-convert"
+      ],
+      "notes": "PPTX・ODP・Keynote・旧形式からの変換。表せない内容を一覧で返す。外観の一致は保証しない。Keynote 16では未確認。"
+    },
+    {
+      "format": "keyx",
+      "profile": "keynoteInterchange",
+      "feature": "DOC-005",
+      "operation": "convert",
+      "status": "unsupported",
+      "evidence": [
+        "pptx-sections-convert"
+      ],
+      "notes": "変換先に残らない。損失として返す。"
     }
   ]
 }

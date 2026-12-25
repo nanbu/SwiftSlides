@@ -80,7 +80,7 @@ extension CodecSet {
         var actions: [SavePartAction] = []
         var profile: CapabilityProfile?
         let isPPTX = [.pptx, .pptm].contains(destination)
-        if let result, isPPTX || destination == .odp {
+        if let result, isPPTX || [.odp, .keyx].contains(destination) {
             // Comparison uses exact compressed payloads, never CRC alone, and does not inflate untouched assets.
             let limits = PackageLimits(maxEntries: Int.max, maxExpandedBytes: Int.max, maxPartBytes: Int.max)
             let output = try PackageArchive(result.data, limits: limits)
@@ -90,7 +90,7 @@ extension CodecSet {
                 profile = root.namespace == NS.strictP ? .ooxmlStrict : .ooxmlTransitional
             }
             // 形式を変えるときは、元のパーツを引き継がない。
-            let isSameFamily = isPPTX ? [.pptx, .pptm].contains(presentation.sourceFormat) : presentation.sourceFormat == .odp
+            let isSameFamily = isPPTX ? [.pptx, .pptm].contains(presentation.sourceFormat) : destination == .odp && presentation.sourceFormat == .odp
             let original = isSameFamily ? presentation.storage?.archive : nil
             for path in Set(output.paths).union(original?.paths ?? []).sorted() where !path.hasSuffix("/") {
                 try Task.checkCancellation()

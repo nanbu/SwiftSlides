@@ -388,6 +388,13 @@ for warning in result.warnings { print(warning.feature?.rawValue ?? "-", warning
 
 読んだ文書を直してから変えるときは、`try presentation.write(to: url, as: .odp)`を使います。
 
+Keynoteで使うときは、交換用の形式（`.keyx`）に書き出します。Mac版ではKeynote 16以降で開けます。画面切り替え・アニメーション・コメントは残りません。Keynoteで開く確認はまだしていないため、書き出した後に見た目を確かめてください。
+
+```swift
+let result = try presentation.write(to: URL(filePath: "plan.keyx"), as: .keyx, options: .init(losses: .report))
+for warning in result.warnings { print(warning.feature?.rawValue ?? "-", warning.message) }
+```
+
 ## ODPの編集と書式索引
 
 ```swift
@@ -594,7 +601,7 @@ let resolved = try presentation.resolveElement(slideID: slide.id, elementID: sli
 print(resolved.element, resolved.origins, resolved.diagnostics)
 ```
 
-原本の数式・3D・独自拡張等のXMLは`readSourceXML(at:)`、Keynoteの未知messageはinventoryのfields/rawDataで取得する。構造を取得できることと意味・外観を再現できることは異なる。Keynoteへの保存は拒否する。
+原本の数式・3D・独自拡張等のXMLは`readSourceXML(at:)`、Keynoteの未知messageはinventoryのfields/rawDataで取得する。構造を取得できることと意味・外観を再現できることは異なる。`.key`への保存は拒否する。
 
 PPTXのOMML数式と図形の直接3D属性を読む場合:
 

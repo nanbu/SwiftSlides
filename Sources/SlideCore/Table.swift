@@ -182,3 +182,22 @@ public struct Table: Sendable, Equatable, Codable {
     }
     public var plainText: String { rows.map { $0.map { $0.text.plainText }.joined(separator: "\t") }.joined(separator: "\n") }
 }
+
+extension Table {
+    /// よく使う表スタイルの見た目。ほかのスタイルは直接の書式だけを残す。
+    package func look(row: Int, column: Int) -> (fill: Fill?, text: TextStyle, borders: CellBorders) {
+        switch style {
+        case .plainGrid?: return (nil, .init(), .all(.init(color: .theme(.text1), width: 1)))
+        case .mediumAccent1?:
+            let line = Stroke(color: .theme(.background1), width: 1), isHeader = showsHeaderRow && row == 0, isTotal = showsTotalRow && row == rows.count - 1
+            let isSide = showsFirstColumn && column == 0 || showsLastColumn && column == columnWidths.count - 1
+            var borders = CellBorders.all(line)
+            if isHeader { borders.bottom?.width = 3 }; if isTotal { borders.top?.width = 3 }
+            if isHeader || isTotal || isSide { return (.solid(.theme(.accent1)), .init(bold: true, color: .theme(.background1)), borders) }
+            func tint(_ amount: Int) -> Fill { .solid(.init(.init(base: .scheme("accent1"), transforms: [.init(name: "tint", value: "\(amount)000")]))) }
+            let isBand = showsBandedRows && (row - (showsHeaderRow ? 1 : 0)).isMultiple(of: 2) || showsBandedColumns && column.isMultiple(of: 2)
+            return (tint(isBand ? 40 : 20), .init(), borders)
+        default: return (nil, .init(), .init())
+        }
+    }
+}

@@ -135,9 +135,16 @@
   {
     "feature": "形式間の変換",
     "read": "PPTX・ODP・Keynote・旧形式",
-    "write": "PPTX・PPTM・ODPへ保存、失う内容を一覧で返す",
-    "boundary": "Presentation.convert / write(as:)、外観の一致は保証しない、Keynoteと旧形式への保存なし",
+    "write": "PPTX・PPTM・ODP・`.keyx`へ保存、失う内容を一覧で返す",
+    "boundary": "Presentation.convert / write(as:)、外観の一致は保証しない、`.key`と旧形式への保存なし",
     "test": "conversionKeepsTheContents"
+  },
+  {
+    "feature": "Keynote交換形式（`.keyx`）",
+    "read": "非対応",
+    "write": "書き出しだけ。文字・図形・画像・表・チャート・音声と動画・ノート",
+    "boundary": "SlideKeynote、write(as: .keyx)、Keynote Interchange Format 1.0、切り替えと動きとコメントは残らない、Keynote 16で未確認",
+    "test": "keyxConversionKeepsTheContents"
   },
   {
     "feature": "async/await・協調キャンセル",
@@ -247,7 +254,7 @@
   {
     "feature": "Keynote",
     "read": "ネイティブIWAの基本値・全wire索引",
-    "write": "Keynoteへは保存しない。PPTXとODPへ変換できる",
+    "write": "`.key`へは保存しない。PPTX・ODP・`.keyx`へ変換できる",
     "boundary": "SlideKeynote、確認済みtype/fieldのみ投影、未知objectは診断",
     "test": "nativeKeynoteOrderUnknownsAndAssets"
   },
@@ -394,14 +401,14 @@
   {
     "feature": "Keynote復号",
     "read": "iwpv2 v2/f1、PBKDF2SHA1/AES128",
-    "write": "再暗号化なし、Keynote保存なし",
+    "write": "再暗号化なし、`.key`への保存なし",
     "boundary": "末尾20bytes未解釈、現行15.4の架空文書で検証",
     "test": "keynotePasswordVerifierPaddingAndUnknownProtection"
   },
   {
     "feature": "Keynoteの文字書式・表・chart・build",
     "read": "UTF16 run/style・v5セル・疎なgrid・build/chunk・transition",
-    "write": "読取専用、保存を拒否",
+    "write": "`.key`は読取専用、保存を拒否",
     "boundary": "式token/結合/軸の確認済みsubset、未知属性はwire索引",
     "test": "keynoteNativeStylesTablesChartsAndBuilds"
   },
@@ -485,14 +492,14 @@
   {
     "feature": "旧PPT",
     "read": "CFB/live persist・スライド順・寸法・本文",
-    "write": "保存なし。PPTXとODPへ変換できる",
+    "write": "保存なし。PPTX・ODP・`.keyx`へ変換できる",
     "boundary": "SlideLegacy、旧暗号/形状意味の全解釈なし",
     "test": "legacyPPTLivePersistOrderAndProducerText"
   },
   {
     "feature": "旧Keynote XML・SXI",
     "read": "基本寸法/順序/本文・XML原本",
-    "write": "保存なし。PPTXとODPへ変換できる",
+    "write": "保存なし。PPTX・ODP・`.keyx`へ変換できる",
     "boundary": "SlideLegacy、Keynote2/plain/gzipと旧office XML",
     "test": "legacyXMLReadOnlyCodecs"
   },

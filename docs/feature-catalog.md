@@ -55,9 +55,9 @@
 | PKG-006 | ODF manifestとmimetype配置 | ODPPackage | P2 | 対象外 | MIME・manifest・格納順・非圧縮条件を検査 |
 | PKG-007 | ODF世代とExtendedの識別 | FormatDialect | P2 | 対象外 | 1.0–1.4と拡張語彙を区別し対応を報告 |
 | PKG-008 | Flat XML presentation | ODPFlatXML | P3 | 対象外 | 外部・埋込binary dataと単位を再読で照合 |
-| PKG-009 | Keynote ZIP/ディレクトリ/入れ子 | KeynoteContainer | P6 | 対象外 | 実測した世代の外側・Index形態を独立試験 |
-| PKG-010 | IWA framingとSnappy | IWAStore | P6 | 対象外 | chunk長・展開量・切断・不正圧縮を検査 |
-| PKG-011 | Protobuf未知fieldとtype registry | KeynoteRegistry | P6 | 対象外 | 世代ごとの型ID、wire値、未知fieldを保持 |
+| PKG-009 | Keynote ZIP/ディレクトリ/入れ子 | KeynoteContainer | P6 | 部分対応 | 実測した世代の外側・Index形態を読む。書き出しは公開の交換形式（.keyx）だけで、スキーマで検査 |
+| PKG-010 | IWA framingとSnappy | IWAStore | P6 | 部分対応 | chunk長・展開量・切断・不正圧縮を検査。読み取りだけ |
+| PKG-011 | Protobuf未知fieldとtype registry | KeynoteRegistry | P6 | 部分対応 | 世代ごとの型ID、wire値、未知fieldを索引に保持。読み取りだけ |
 | PKG-012 | 旧Keynote XML/テーマ形式 | KeynoteLegacy | P7 | 対象外 | 対象世代の実例で読取・書戻し可否を確定 |
 | PKG-013 | 旧PPT/POT/PPSのCFBとrecords | LegacyPPTCodec | P7 | 拒否 | persist directoryとOfficeArt参照を正しく追跡 |
 | PKG-014 | 旧Impress SXI/STI系 | LegacyImpressCodec | P7 | 対象外 | ODFとの違いと対象版を確定し未知構造を保持 |
@@ -509,7 +509,7 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 | CNV-006 | 編集transaction・rollback | Transaction | P1 | 未実装 | closure失敗で部分model変更を反映しない |
 | CNV-007 | 構造diff・change summary | PresentationDiff | P1 | 未実装 | IDと意味を基に変更対象を報告 |
 | CNV-008 | renderer fallbackと外観固定 | ConversionFallback | P8 | 未実装 | image化と文字のeditability損失を診断 |
-| CNV-009 | PPTX↔ODP↔Keynoteの全方向 | ConversionMatrix | P6 | 部分対応 | 6方向を元producer×dest profileで検証 |
+| CNV-009 | PPTX↔ODP↔Keynoteの全方向 | ConversionMatrix | P6 | 部分対応 | PPTX・ODP・Keynoteから、PPTX・ODP・.keyxへの変換を元producer×dest profileで検証。.keyへは書かない |
 
 ## QA 検証・性能・スキーマ追跡
 

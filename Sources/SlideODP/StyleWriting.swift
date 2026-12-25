@@ -51,17 +51,10 @@ final class ODPWritingContext {
         if case .external(let url) = asset.location { return url.absoluteString }
         let data = try presentation.data(for: asset)
         if let known = assets[data] { return known }
-        let ext = Self.fileExtension(asset.contentType); var index = assets.count + 1, path: String
+        let ext = asset.fileExtension; var index = assets.count + 1, path: String
         repeat { path = "\(folder)/swiftslides\(index).\(ext)"; index += 1 } while parts[path] != nil || existingParts.contains(path)
         parts[path] = data; types[path] = asset.contentType; assets[data] = path
         return path
-    }
-    private static func fileExtension(_ type: String) -> String {
-        ["image/jpeg": "jpg", "image/svg+xml": "svg", "image/x-emf": "emf", "image/x-wmf": "wmf", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/wav": "wav", "audio/x-wav": "wav",
-         "video/quicktime": "mov", "video/x-msvideo": "avi"][type] ?? {
-            let name = type.split(separator: "/").last.map(String.init) ?? "bin"
-            return !name.isEmpty && name.count <= 8 && name.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) ? name : "bin"
-        }()
     }
     static func escaped(_ path: String) -> String { path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path }
     /// 埋め込みオブジェクトを格納し、その位置を返す。
@@ -282,7 +275,6 @@ final class ODPWritingContext {
         return node
     }
 }
-extension Color { var isPlainRGB: Bool { if case .rgb = self { true } else if case .value(let v) = self, case .sRGB = v.base { v.transforms.allSatisfy { $0.name == "alpha" } } else { false } } }
 
 /// 破線の、線幅を単位とした長さ。
 enum ODFDash {

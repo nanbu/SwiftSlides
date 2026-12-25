@@ -1,8 +1,10 @@
 import Foundation
 
-/// 対応する形式。保存できるのはPPTX・PPTM・ODPで、ほかは読んで変換する。
+/// 対応する形式。保存できるのはPPTX・PPTM・ODPと、書き出し専用の`.keyx`で、ほかは読んで変換する。
 public enum PresentationFormat: String, Sendable, Codable {
     case pptx, pptm, odp, keynote, ppt, keynoteLegacy, sxi
+    /// Keynoteの交換用の形式（Keynote Interchange Format）。書き出し専用。
+    case keyx
 
     /// 標準拡張子。対応codecの有無とは独立した形式名。
     public var fileExtension: String { self == .keynote || self == .keynoteLegacy ? "key" : rawValue }
@@ -12,6 +14,7 @@ public enum PresentationFormat: String, Sendable, Codable {
         case "pptm": self = .pptm
         case "odp", "fodp": self = .odp
         case "key": self = .keynote
+        case "keyx": self = .keyx
         case "ppt", "pot", "pps": self = .ppt
         case "sxi", "sti": self = .sxi
         default: return nil

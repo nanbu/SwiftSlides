@@ -1,4 +1,4 @@
 /// ライブラリのSemVer。READMEとCHANGELOGとの一致を検査する。
 public enum SwiftSlidesInfo: Sendable {
-    public static let version = "0.8.0"
+    public static let version = "0.9.0"
 }

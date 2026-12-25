@@ -226,24 +226,24 @@
           "name": "Keynote ZIP/ディレクトリ/入れ子",
           "phase": "P6",
           "model": "KeynoteContainer",
-          "baseline": "notApplicable",
-          "acceptance": "実測した世代の外側・Index形態を独立試験"
+          "baseline": "partial",
+          "acceptance": "実測した世代の外側・Index形態を読む。書き出しは公開の交換形式（.keyx）だけで、スキーマで検査"
         },
         {
           "id": "PKG-010",
           "name": "IWA framingとSnappy",
           "phase": "P6",
           "model": "IWAStore",
-          "baseline": "notApplicable",
-          "acceptance": "chunk長・展開量・切断・不正圧縮を検査"
+          "baseline": "partial",
+          "acceptance": "chunk長・展開量・切断・不正圧縮を検査。読み取りだけ"
         },
         {
           "id": "PKG-011",
           "name": "Protobuf未知fieldとtype registry",
           "phase": "P6",
           "model": "KeynoteRegistry",
-          "baseline": "notApplicable",
-          "acceptance": "世代ごとの型ID、wire値、未知fieldを保持"
+          "baseline": "partial",
+          "acceptance": "世代ごとの型ID、wire値、未知fieldを索引に保持。読み取りだけ"
         },
         {
           "id": "PKG-012",
@@ -2142,7 +2142,7 @@
           "phase": "P6",
           "model": "ConversionMatrix",
           "baseline": "partial",
-          "acceptance": "6方向を元producer×dest profileで検証"
+          "acceptance": "PPTX・ODP・Keynoteから、PPTX・ODP・.keyxへの変換を元producer×dest profileで検証。.keyへは書かない"
         }
       ]
     },

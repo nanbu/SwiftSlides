@@ -223,7 +223,7 @@ extension Element {
         return result
     }
     /// レイアウトから外し、継承していた位置と書式を直接の指定にする。
-    fileprivate func detached(from inheritance: SlideInheritance) throws -> Element {
+    package func detached(from inheritance: SlideInheritance) throws -> Element {
         guard let placeholder else { return self }
         var result = try placed(in: inheritance), sources = inheritance.sources(of: placeholder)
         result.placeholder = nil

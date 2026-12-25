@@ -3,12 +3,12 @@
 提案書・分析資料をSwiftで作成し、PowerPointファイルを読み書きするMITライブラリ。
 テキスト、図形、線、フォント、レイアウトを同じ価値モデルで扱います。
 
-**0.8.0** — 開発中。 API互換性は未保証。PowerPointの全仕様への完全対応を意味しません。
+**0.9.0** — 開発中。 API互換性は未保証。PowerPointの全仕様への完全対応を意味しません。
 Swift 6.4+（Swift 6言語モード）、macOS 14+、iOS 17+。Foundation/FoundationXMLとシステムzlib、外部Swift依存なし。
 
 [APIリファレンス](https://nanbu.github.io/SwiftSlides/) · [復号APIのガイド](Sources/SlideDecrypt/SlideDecrypt.docc/SlideDecrypt.md) · [作例](docs/cookbook.md) · [仕様](docs/implementation-spec.md) · [形式設計](docs/format-design.md) · [検証](docs/verification.md)
 
-設計資料: [形式調査](docs/format-research.md) · [機能台帳](docs/feature-catalog.md) · [API将来設計](docs/api-design.md) · [作成・編集APIの設計（段階7まで実装）](docs/authoring-api.md) · [0.1.0からの移行](docs/api-migration.md) · [実装計画](docs/implementation-roadmap.md) · [APIの共通規約とSwiftSheets比較](docs/api-consistency.md)。原本の参照inventory、保存計画、スライドの明示的な複製・取り込みを提供します。選択readerとODP・Keynoteの読取専用codec、独立製品SlideDecryptの復号入口を提供します。機能別の現行能力とfixtureの証拠は[詳細能力台帳](docs/capabilities.json)に記録しています。Keynoteの実アプリ確認は検証時点の最新版だけを対象にします。
+設計資料: [形式調査](docs/format-research.md) · [機能台帳](docs/feature-catalog.md) · [API将来設計](docs/api-design.md) · [作成・編集APIの設計（段階8まで実装）](docs/authoring-api.md) · [0.1.0からの移行](docs/api-migration.md) · [実装計画](docs/implementation-roadmap.md) · [APIの共通規約とSwiftSheets比較](docs/api-consistency.md)。原本の参照inventory、保存計画、スライドの明示的な複製・取り込みを提供します。選択readerとODP・Keynoteの読取専用codec、独立製品SlideDecryptの復号入口を提供します。機能別の現行能力とfixtureの証拠は[詳細能力台帳](docs/capabilities.json)に記録しています。Keynoteの実アプリ確認は検証時点の最新版だけを対象にします。
 
 ```swift
 import Foundation
@@ -37,12 +37,12 @@ print(result.warnings)
 タグ公開前はmainを参照し、再現性のためPackage.resolvedのrevisionを固定します。
 
 ```swift
-.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "0.8.0")
+.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "0.9.0")
 // target dependency:
 .product(name: "SwiftSlides", package: "SwiftSlides")
 ```
 
-必要な形式だけリンクするなら、`SlideCore`と`SlidePPTX`で`CodecSet([.pptx, .pptm])`、`SlideCore`と`SlideODP`で`CodecSet([.odp])`を使えます。Keynoteは読み取り専用で、PPTXかODPへ変換して保存できます。Keynoteだけなら`SlideCore`と`SlideKeynote`で`CodecSet([.keynote])`を使います。暗号文書は`SlideDecrypt`を追加して`Presentation(data: bytes, password: password)`で開きます。通常の`SwiftSlides`は復号製品をリンクしません。
+必要な形式だけリンクするなら、`SlideCore`と`SlidePPTX`で`CodecSet([.pptx, .pptm])`、`SlideCore`と`SlideODP`で`CodecSet([.odp])`を使えます。Keynoteの`.key`は読み取り専用です。PPTXかODPへ変換するか、`write(as: .keyx)`でKeynoteの交換用の形式（`.keyx`）に書き出せます。`.keyx`を開くには、Mac版ではKeynote 16以降が必要です。実際のKeynoteで開く確認は、まだしていません。Keynoteだけなら`SlideCore`と`SlideKeynote`で`CodecSet([.keynote])`を使います。暗号文書は`SlideDecrypt`を追加して`Presentation(data: bytes, password: password)`で開きます。通常の`SwiftSlides`は復号製品をリンクしません。
 モデルはSendableで、値型と不変の共有storageを使います。同期APIとasync/awaitの入口を提供し、非同期の実処理は`@concurrent`で呼出元Actorから移します。
 
 ## 読み取りと保存
@@ -114,7 +114,8 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | Strict/ZIP64/変則パーツ名 | 対応 | Strict編集・ZIP32保存 | Strictの文書へスライドも追加できる。新しい文書はTransitionalだけ |
 | 署名付きパッケージ | 未検証として警告 | 未変更保存、署名を取り除けば編集可 | signatureStatus / removeSignatures、検証・再署名なし |
 | ODPの作成・編集 | ODF 1.2/1.3/1.4・Flat ODPの基本値・原本保持 | 新規作成と、変えた部分だけの編集。未変更は原本のまま | SlideODP、write(as: .odp)、ODF 1.3で書く、レイアウトとテーマの編集・Flat ODPの保存なし |
-| 形式間の変換 | PPTX・ODP・Keynote・旧形式 | PPTX・PPTM・ODPへ保存、失う内容を一覧で返す | Presentation.convert / write(as:)、外観の一致は保証しない、Keynoteと旧形式への保存なし |
+| 形式間の変換 | PPTX・ODP・Keynote・旧形式 | PPTX・PPTM・ODP・`.keyx`へ保存、失う内容を一覧で返す | Presentation.convert / write(as:)、外観の一致は保証しない、`.key`と旧形式への保存なし |
+| Keynote交換形式（`.keyx`） | 非対応 | 書き出しだけ。文字・図形・画像・表・チャート・音声と動画・ノート | SlideKeynote、write(as: .keyx)、Keynote Interchange Format 1.0、切り替えと動きとコメントは残らない、Keynote 16で未確認 |
 | async/await・協調キャンセル | 対応 | atomic確定直前まで確認 | @concurrent / CancellationError |
 | 上限付き一括読取 | 入力順・TaskGroup | 対象外 | 同時文書数の上限、全体RSS予算ではない |
 | 機能別能力・保持概要 | profile・操作別、fixture証拠付き | SavePlanで別途判定 | FeatureCapability / PreservationSummary |
@@ -130,7 +131,7 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | IDを指定する編集 | group内もID検索 | 正常終了時だけ反映・ID変更を拒否 | 全書式・保存可否はwriterで検査 |
 | 文書単位のtransaction | モデルと原本を値として保持 | writer検査後に反映・損失は既定で拒否 | 事前エンコードの時間とDataメモリが必要 |
 | 保存形式・拡張子の一致 | 内容で形式判定 | 認識できる拡張子との不一致を拒否 | 拡張子から暗黙変換しない |
-| Keynote | ネイティブIWAの基本値・全wire索引 | Keynoteへは保存しない。PPTXとODPへ変換できる | SlideKeynote、確認済みtype/fieldのみ投影、未知objectは診断 |
+| Keynote | ネイティブIWAの基本値・全wire索引 | `.key`へは保存しない。PPTX・ODP・`.keyx`へ変換できる | SlideKeynote、確認済みtype/fieldのみ投影、未知objectは診断 |
 | 単位付き行間・段落余白 | points/percentage・明示的0・直接既定 | 基本生成・編集 | TextSpacing、文字測定・実効継承なし |
 | フィールド保持と明示評価 | 種類・cache・初期番号 | 表示文字と種類の保存 | TextField / TextFieldEvaluator、Gregorian日時・番号 |
 | 順序付き色変換 | 基本値と変換、透明度系の解決 | 色変換ごと保存 | Color / ColorResolver、明るさ・不透明度、他の変換は診断 |
@@ -151,8 +152,8 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | OOXML Agile復号 | AES128/192/256、SHA1/256/512 | 再暗号化なし、通常保存は平文 | SlideDecrypt、password/サイズ/HMAC検査 |
 | OOXML Standard復号 | AES128/192/256 ECB、SHA1 | 再暗号化なし、通常保存は平文 | 固定50,000回KDF、RC4/IRMは拒否 |
 | ODF AES復号 | AES-CBC/PBKDF2、checksum検査 | 再暗号化なし。復号した文書の保存は平文 | SlideDecrypt、Blowfishは未対応 |
-| Keynote復号 | iwpv2 v2/f1、PBKDF2SHA1/AES128 | 再暗号化なし、Keynote保存なし | 末尾20bytes未解釈、現行15.4の架空文書で検証 |
-| Keynoteの文字書式・表・chart・build | UTF16 run/style・v5セル・疎なgrid・build/chunk・transition | 読取専用、保存を拒否 | 式token/結合/軸の確認済みsubset、未知属性はwire索引 |
+| Keynote復号 | iwpv2 v2/f1、PBKDF2SHA1/AES128 | 再暗号化なし、`.key`への保存なし | 末尾20bytes未解釈、現行15.4の架空文書で検証 |
+| Keynoteの文字書式・表・chart・build | UTF16 run/style・v5セル・疎なgrid・build/chunk・transition | `.key`は読取専用、保存を拒否 | 式token/結合/軸の確認済みsubset、未知属性はwire索引 |
 | ODP埋込chart | local-table/range・疎なseries・軸/全XML構造 | 作成と、値・系列・書式の変更 | 単純A1範囲、外部データ・計算・描画なし |
 | PPTX数式構造 | OMMLの型・引数境界・段落内順序 | 構造かLaTeXの一部から作成・置き換え、読めない構造は元の場所にだけ保存 | TextRun.equation / Slide.addEquation、計算/描画なし |
 | PPTX図形の3D属性 | 直接camera/light・押出し・bevel・色 | 作成・変更・削除、型にない属性は残す | Element.scene3D / shape3D、詳細はNativeDetails、描画なし |
@@ -164,8 +165,8 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | 埋込・外部workbook | 保存済み値・式・shared strings・疎なA1範囲 | 未提供 | 呼出側bytes供給、cacheと別値、再計算なし |
 | Keynote式・結合・chart軸 | TSCE token/cache・merge・UFF/PreUFF軸 | 未提供 | 確認済みUID/handle/入れ子、schema拡張、原本と診断、再計算なし |
 | file-backed reader | ZIP/Keynote directory・位置索引・LRU・変更検出 | 未提供 | 圧縮/展開索引の合計cache予算、モデル/一時領域とRSSは別 |
-| 旧PPT | CFB/live persist・スライド順・寸法・本文 | 保存なし。PPTXとODPへ変換できる | SlideLegacy、旧暗号/形状意味の全解釈なし |
-| 旧Keynote XML・SXI | 基本寸法/順序/本文・XML原本 | 保存なし。PPTXとODPへ変換できる | SlideLegacy、Keynote2/plain/gzipと旧office XML |
+| 旧PPT | CFB/live persist・スライド順・寸法・本文 | 保存なし。PPTX・ODP・`.keyx`へ変換できる | SlideLegacy、旧暗号/形状意味の全解釈なし |
+| 旧Keynote XML・SXI | 基本寸法/順序/本文・XML原本 | 保存なし。PPTX・ODP・`.keyx`へ変換できる | SlideLegacy、Keynote2/plain/gzipと旧office XML |
 | DrawingML式・円弧評価 | 標準17演算・組込変数・調整値・楕円弧 | 未提供 | GeometryEvaluator、宣言順・計算予算・非有限拒否 |
 | Workbook複合参照 | 名前scope・union/intersection・3D・共有式 | 未提供 | 保存値のみ、再計算・旧XLSなし |
 | Content MathML | apply/bind・演算子・変数・数値成分 | 未提供 | EquationNode、未知辞書/拡張と原本保持 |

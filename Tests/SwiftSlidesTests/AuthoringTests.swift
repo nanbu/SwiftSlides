@@ -461,3 +461,30 @@ private func marks(_ data: Data) throws -> [[String]] {
     let path = try #require(parts(p.write().data).keys.first { $0.contains("slides/ssclone") && !$0.contains("_rels") })
     #expect(try String(decoding: #require(parts(p.write().data)[path]), as: UTF8.self).contains("smtClean=\"0\""))
 }
+
+@Test func elementsRefuseWhatPPTXCanNotHold() throws {
+    let frame = Rect(x: 0, y: 0, width: 100, height: 50), shadow = { var e = Effects(); e.shadow = Shadow(color: .black); return e }()
+    var chart = Chart(.column, categories: ["A"]); chart.series = [.init(.values([1]))]
+    let table = Element(id: "e", content: .table(.init(columnWidths: [100], rowHeights: [50], rows: [[.init("1")]])), frame: frame), graph = Element(id: "e", content: .chart(chart), frame: frame)
+    let group = Element(id: "e", content: .group(.init(children: [Element(id: "c", content: .shape(.init(.rectangle)), frame: frame)], childFrame: frame)), frame: frame)
+    let picture = Element(id: "e", content: .image(try Image(data: fixture("fixture.png"))), frame: frame)
+    func deck(_ element: Element, _ change: (inout Element) -> Void = { _ in }) -> Presentation { var e = element; change(&e); return Presentation(slides: [Slide(elements: [e])]) }
+    let created: [(String, Element, (inout Element) -> Void)] = [
+        ("表の効果", table, { $0.effects = shadow }), ("チャートの塗り", graph, { $0.fill = .solid(.black) }), ("チャートの線", graph, { $0.stroke = .init(color: .black, width: 1) }), ("チャートの効果", graph, { $0.effects = shadow }), ("グループの厚み", group, { $0.shape3D = .init() })
+    ]
+    for (name, element, change) in created { _ = try deck(element).write(); #expect(throws: SlideError.self, "\(name)") { try deck(element, change).write() } }
+    // 保存済みの要素を変えるとき。
+    func refuses(_ name: String, _ element: Element, _ change: (inout Element) throws -> Void) throws {
+        var p = try saved(deck(element)); try change(&p.slides[0].elements[0]); #expect(throws: SlideError.self, "\(name)") { try p.write(options: .init(losses: .report)) }
+    }
+    var changed = try saved(deck(picture)); changed.slides[0].elements[0].content = table.content; #expect(throws: SlideError.unsafeEdit("要素の種類の変更は未対応です")) { try changed.write() }
+    try refuses("切り抜く形", picture) { e in guard case .image(var image) = e.content else { return }; image.mask = .inherited; e.content = .image(image) }
+    var model = Slide(); model.addModel3D(.init(.init(data: try box([-1, -1, -1], [1, 1, 1]), contentType: "model/gltf-binary"), poster: try Image(data: fixture("fixture.png"))), frame: frame)
+    try refuses("3Dモデルの回転", model.elements[0]) { $0.rotation = 5 }; try refuses("3Dモデルの反転", model.elements[0]) { $0.isFlippedVertically = true }
+    // 未解釈の要素は、触らない限り残る。
+    var opaque = try Presentation(data: changedFixture { parts in
+        let path = "ppt/slides/slide1.xml"; parts[path] = parts[path]!.replacingUTF8("</p:spTree>", "<u:future xmlns:u=\"urn:fictional\"/></p:spTree>")
+    })
+    guard case .opaque(let value) = opaque.slides[0].elements.last?.content else { Issue.record("未解釈の要素になっていません"); return }
+    opaque.slides[0].elements[opaque.slides[0].elements.count - 1].content = .opaque(.init(kind: value.kind, summary: value.summary + "変更")); #expect(throws: SlideError.self) { try opaque.write(options: .init(losses: .report)) }
+}

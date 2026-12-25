@@ -120,3 +120,8 @@ extension Array where Element == Substring {
     /// 名前と値の組。
     fileprivate var chunked: [(String, String)] { stride(from: 0, to: count - 1, by: 2).map { (String(self[$0]), String(self[$0 + 1])) } }
 }
+
+extension Color {
+    /// RGBの値と不透明度だけで表した色か。
+    package var isPlainRGB: Bool { if case .rgb = self { true } else if case .value(let v) = self, case .sRGB = v.base { v.transforms.allSatisfy { $0.name == "alpha" } } else { false } }
+}

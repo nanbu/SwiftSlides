@@ -58,6 +58,19 @@ func conversionKeepsTheContents(_ name: String, _ format: PresentationFormat) th
     for format in [PresentationFormat.keynote, .ppt, .sxi] { #expect(throws: SlideError.self) { try deck.write(as: format) } }
 }
 
+@Test(arguments: [PresentationFormat.odp, .keyx]) func conversionReportsSectionsAndCustomShows(_ format: PresentationFormat) throws {
+    let data = try changedFixture { parts in
+        let path = "ppt/presentation.xml", text = String(decoding: parts[path]!, as: UTF8.self), p14 = "http://schemas.microsoft.com/office/powerpoint/2010/main"
+        let id = try #require(text.firstMatch(of: /<p:sldId [^>]*\bid="(\d+)"/)?.1)
+        let show = "<p:custShowLst><p:custShow name=\"架空\" id=\"0\"><p:sldLst/></p:custShow></p:custShowLst>"
+        let sections = "<p:extLst><p:ext uri=\"{521415D9-36F7-43E2-AB2F-B90AF26B5E84}\"><p14:sectionLst xmlns:p14=\"\(p14)\"><p14:section name=\"章\" id=\"{00000000-0000-4000-8000-000000000001}\"><p14:sldIdLst><p14:sldId id=\"\(id)\"/></p14:sldIdLst></p14:section></p14:sectionLst></p:ext></p:extLst>"
+        parts[path] = Data(text.replacing(/<p:notesSz[^>]*\/>/, with: { "\($0.output)\(show)" }).replacing("</p:presentation>", with: "\(sections)</p:presentation>").utf8)
+    }
+    let found = try Presentation(data: data).write(as: format, options: .init(losses: .report)).warnings.filter { $0.code == .droppedContent }.compactMap { $0.feature }
+    #expect(found.contains("DOC-005") && found.contains("DOC-006"))
+    let plain = try Presentation(data: fixture("python-pptx.pptx")).write(as: format, options: .init(losses: .report)).warnings.compactMap { $0.feature }
+    #expect(!plain.contains("DOC-005") && !plain.contains("DOC-006"))
+}
 @Test func conversionReportsWhatItPlacesOrFlattens() throws {
     let legacy = try Presentation(data: try fixture("libreoffice-legacy.ppt")), result = try legacy.write(as: .pptx, options: .init(losses: .report))
     #expect(result.warnings.filter { $0.feature == "GEO-001" }.map(\.code) == [.substitutedContent, .substitutedContent])

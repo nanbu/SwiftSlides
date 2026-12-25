@@ -6,7 +6,7 @@ import Foundation
 @_exported import SlideLegacy
 
 extension CodecSet {
-    public static let all = CodecSet([.pptx, .pptm, .odp, .keynote, .ppt, .keynoteLegacy, .sxi])
+    public static let all = CodecSet([.pptx, .pptm, .odp, .keynote, .ppt, .keynoteLegacy, .sxi, .keyx])
 }
 extension Presentation {
     public func write(as format: PresentationFormat? = nil, options: WriteOptions = .init()) throws -> WriteResult {

@@ -59,6 +59,12 @@ enum PPTXAppearance {
             try collect(native.elements, base, into: slide.id); try background(native.backgroundReference, base, slide.id)
         }
         result.losses += losses(presentation)
+        if let path = presentation.storage?.mainPart {
+            // スライドの並びに付く情報は、モデルに含めていない。
+            let root = try reader.tree(path), sections = root.descendants("section", ns: PPTXWriter.sectionNamespace), shows = root.descendants("custShow")
+            if !sections.isEmpty { result.losses.append(.init(code: .unsupportedPart, part: path, element: "sectionLst", message: "セクション", feature: "DOC-005")) }
+            if !shows.isEmpty { result.losses.append(.init(code: .unsupportedPart, part: path, element: "custShowLst", message: "カスタムスライドショー", feature: "DOC-006")) }
+        }
         return result
     }
 

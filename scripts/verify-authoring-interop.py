@@ -3,9 +3,11 @@
 
 --libreoffice also resaves every output with LibreOffice; --keep copies the
 outputs to a folder so that they can be opened in PowerPoint; --schema-dir
-validates every part against the public OOXML schemas (not bundled).
+validates every part against the public OOXML schemas and --keynote-schema-dir
+validates every .keyx package against Apple's schemas (neither is bundled).
 """
 import argparse
+import importlib.util
 import io
 import json
 import re
@@ -31,6 +33,7 @@ R = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
 MC = '{http://schemas.openxmlformats.org/markup-compatibility/2006}'
 OUTPUTS = ['created.pptx', 'edited.pptx', 'charts.pptx', 'chart-edited.pptx', 'charts-edited.pptx', 'layouts.pptx', 'template.pptx', 'motion.pptx', 'motion-edited.pptx',
            'objects.pptx', 'review.pptx', 'review-classic.pptx', 'review-edited.pptx']
+KEYX_OUTPUTS = [name.removesuffix('.pptx') + '.keyx' for name in OUTPUTS]
 ODP_OUTPUTS = ['created.odp', 'charts.odp', 'layouts.odp', 'objects.odp', 'review.odp', 'odp-edited.odp']
 SWIFT = r'''
 import Foundation
@@ -256,6 +259,8 @@ for (name, p) in [("objects.pptx", try objects(image, model: folder.appending(pa
 for name in ["created", "charts", "layouts", "objects", "review"] {
     _ = try Presentation(contentsOf: folder.appending(path: name + ".pptx")).write(to: folder.appending(path: name + ".odp"), as: .odp, options: .init(losses: .report))
 }
+// Keynoteの交換用の形式への書き出し。
+for name in CommandLine.arguments[4...] { _ = try Presentation(contentsOf: folder.appending(path: name)).write(to: folder.appending(path: name).deletingPathExtension().appendingPathExtension("keyx"), as: .keyx, options: .init(losses: .report)) }
 let odpSource = try Data(contentsOf: URL(filePath: CommandLine.arguments[2]).deletingLastPathComponent().appending(path: "libreoffice.odp"))
 var odp = try Presentation(data: odpSource)
 let unchangedODP = try odp.write(); _ = try odp.write(to: folder.appending(path: "odp-converted.pptx"), as: .pptx, options: .init(losses: .report))
@@ -688,11 +693,50 @@ def check_odp(folder, converted):
     assert [str(f) for f in fills] == ['CC0011']
 
 
+def check_keyx(folder, schema_dir):
+    """Read every .keyx package on our own and compare it with what python-pptx reads from the PPTX."""
+    spec = importlib.util.spec_from_file_location('verify_keyx', ROOT / 'scripts/verify-keyx.py')
+    keyx = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(keyx)
+    schemas = keyx.Schemas(schema_dir) if schema_dir else None
+    words = lambda text: ''.join(text.split())
+    def contains(long, short):
+        rest = iter(long)
+        return len(long) - len(short) <= 8 and all(c in rest for c in short)
+    for name in OUTPUTS:
+        main = keyx.check(folder / (name.removesuffix('.pptx') + '.keyx'), schemas)
+        ours, theirs = main['slides'], summary(folder / name)
+        assert len(ours) == len(theirs), name
+        for i, (slide, expected) in enumerate(zip(ours, theirs)):
+            texts, tables, charts = [], [], []
+            for kind, value, _ in keyx.objects([c['object'] for c in slide['contents'] if c.get('placeholder_info', {}).get('defined', {}).get('is_visible', True)]):
+                if kind == 'table':
+                    tables.append([[words(c.get('value', '')) for c in row['cells']] for row in value['content']])
+                elif kind == 'chart':
+                    rows = [[c['number'] for c in row['values'] if c != 'empty'] for row in value['data']['rows']]
+                    charts.append(([n for row in rows for n in row], any(k.startswith('value_axis') for k in value)))
+                elif 'text' in value:
+                    runs = [c.get('run') or c['hyperlink']['run'] for p in value['text']['paragraphs'] for c in p.get('contents', [])]
+                    texts.append(words(''.join(r['string'] for r in runs)))
+            # python-pptx does not see fields, equations and diagrams, whose texts are in the package.
+            missing = [t for t in map(words, expected['texts']) if t not in texts and not any(contains(o, t) for o in texts)]
+            assert not missing, (name, i, missing, texts)
+            assert tables == [[[words(c) for c in row] for row in table] for table in expected['tables']], (name, i, tables, expected['tables'])
+            assert len(charts) == len(expected['charts']), (name, i)
+            for a, b in zip(charts, expected['charts']):
+                # Pie and doughnut charts keep one series. Scatter charts also hold the horizontal values.
+                kept = [all(n in a[0] for n in series) for series in b]
+                assert all(kept) if a[1] else any(kept), (name, i, a, b)
+            assert ''.join(words(c['run']['string']) for p in slide.get('note', {}).get('paragraphs', []) for c in p.get('contents', [])) == words(expected['notes']), (name, i)
+    print('Authoring: %d keyx packages match python-pptx%s' % (len(OUTPUTS), ' and are valid against the Keynote schemas' if schemas else ''))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--libreoffice', action='store_true')
     parser.add_argument('--keep', type=Path)
     parser.add_argument('--schema-dir', type=Path)
+    parser.add_argument('--keynote-schema-dir', type=Path)
     args = parser.parse_args()
     original = FIXTURES / 'python-pptx.pptx'
     with tempfile.TemporaryDirectory(prefix='swiftslides-authoring-') as folder:
@@ -706,7 +750,7 @@ def main():
         make_movie(temp / 'movie.pptx', FIXTURES / 'fixture.png')
         make_box(temp / 'box.glb')
         subprocess.run(['swift', 'run', '--package-path', str(temp), '--scratch-path', str(ROOT / '.build/authoring-interop'),
-                        'Authoring', str(temp), str(original), str(FIXTURES / 'fixture.png')], check=True)
+                        'Authoring', str(temp), str(original), str(FIXTURES / 'fixture.png')] + OUTPUTS, check=True)
         check_created(temp / 'created.pptx')
         check_appearance(temp / 'created.pptx')
         check_macros(temp)
@@ -721,6 +765,7 @@ def main():
         check_review(temp)
         for name in ODP_OUTPUTS:
             check_odp_package(temp / name)
+        check_keyx(temp, args.keynote_schema_dir)
         source = summary(temp / 'odp-converted.pptx')
         assert len(source) == 2 and '顧客集中' in source[0]['texts'] and len(source[0]['tables']) == 1 and len(source[1]['charts']) == 1 and source[0]['notes'] == '架空データの提案資料です。'
         if args.schema_dir:
@@ -728,7 +773,7 @@ def main():
         print('Authoring: python-pptx and ODF package checks passed for created, edited, chart, layout, template, motion, object, review and macro-enabled decks')
         if args.keep:
             args.keep.mkdir(parents=True, exist_ok=True)
-            for name in OUTPUTS + ODP_OUTPUTS + ['macros.pptm', 'without-macros.pptx', 'odp-converted.pptx']:
+            for name in OUTPUTS + ODP_OUTPUTS + KEYX_OUTPUTS + ['macros.pptm', 'without-macros.pptx', 'odp-converted.pptx']:
                 shutil.copyfile(temp / name, args.keep / name)
         if args.libreoffice:
             mac = Path('/Applications/LibreOffice.app/Contents/MacOS/soffice')

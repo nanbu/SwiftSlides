@@ -5,7 +5,7 @@ import SwiftSlides
 private let frame = Rect(x: 60, y: 60, width: 240, height: 180)
 private let namespace = "http://schemas.microsoft.com/office/drawing/2017/model3d"
 /// 頂点の範囲だけを持つ、架空の箱のGLB。
-private func box(_ low: [Double], _ high: [Double], node: [String: Any] = [:], change: (inout [String: Any]) -> Void = { _ in }) throws -> Data {
+func box(_ low: [Double], _ high: [Double], node: [String: Any] = [:], change: (inout [String: Any]) -> Void = { _ in }) throws -> Data {
     var binary = Data(); let corners = (0..<8).map { i in (0..<3).map { i >> $0 & 1 == 0 ? low[$0] : high[$0] } }
     for value in [corners[0], corners[1], corners[3], corners[7]].joined() { withUnsafeBytes(of: Float(value).bitPattern.littleEndian) { binary.append(contentsOf: $0) } }
     var root: [String: Any] = ["asset": ["version": "2.0"], "scene": 0, "scenes": [["nodes": [0]]], "nodes": [node.merging(["mesh": 0]) { a, _ in a }],

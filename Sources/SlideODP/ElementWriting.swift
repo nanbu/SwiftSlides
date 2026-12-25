@@ -355,22 +355,6 @@ extension ODPWritingContext {
 
     // MARK: 表
 
-    /// よく使う表スタイルの見た目。ほかのスタイルは直接の書式だけを残す。
-    func look(_ table: Table, row: Int, column: Int) -> (fill: Fill?, text: TextStyle, borders: CellBorders) {
-        switch table.style {
-        case .plainGrid?: return (nil, .init(), .all(.init(color: .theme(.text1), width: 1)))
-        case .mediumAccent1?:
-            let line = Stroke(color: .theme(.background1), width: 1), isHeader = table.showsHeaderRow && row == 0, isTotal = table.showsTotalRow && row == table.rows.count - 1
-            let isSide = table.showsFirstColumn && column == 0 || table.showsLastColumn && column == table.columnWidths.count - 1
-            var borders = CellBorders.all(line)
-            if isHeader { borders.bottom?.width = 3 }; if isTotal { borders.top?.width = 3 }
-            if isHeader || isTotal || isSide { return (.solid(.theme(.accent1)), .init(bold: true, color: .theme(.background1)), borders) }
-            func tint(_ amount: Int) -> Fill { .solid(.init(.init(base: .scheme("accent1"), transforms: [.init(name: "tint", value: "\(amount)000")]))) }
-            let isBand = table.showsBandedRows && (row - (table.showsHeaderRow ? 1 : 0)).isMultiple(of: 2) || table.showsBandedColumns && column.isMultiple(of: 2)
-            return (tint(isBand ? 40 : 20), .init(), borders)
-        default: return (nil, .init(), .init())
-        }
-    }
     func border(_ stroke: Stroke, element: String) throws -> String {
         if stroke.fill == .none || stroke.width == 0 { return "none" }
         let line = try self.stroke(stroke, element: element)
@@ -409,7 +393,7 @@ extension ODPWritingContext {
         let cell = table.rows[r][c]
         let merge = table.mergedRange(row: r, column: c)
         if let merge, merge.rows.lowerBound != r || merge.columns.lowerBound != c { return ODFNode("table:covered-table-cell") }
-        let look = look(table, row: r, column: c), level = TextLevelStyle(text: Self.defaultText.overlaying(look.text)), levels = cell.text.levelStyles.overlaying(on: Array(repeating: level, count: 9))
+        let look = table.look(row: r, column: c), level = TextLevelStyle(text: Self.defaultText.overlaying(look.text)), levels = cell.text.levelStyles.overlaying(on: Array(repeating: level, count: 9))
         var first = levels[0].paragraph; first.leftMargin = 0; first.indent = 0; first.alignment = first.alignment ?? .left
         let inherited = try cellStyle(parent: nil, fill: look.fill ?? Fill.none, insets: Self.defaultInsets, vertical: .top, borders: look.borders, direction: nil, paragraph: paragraph(first, fontSize: 18, inList: false, element: element.id), text: text(levels[0].text, element: element.id), element: element.id)
         // LibreOfficeはセルの親スタイルを継がないので、同じ値を自動スタイルにも書く。
