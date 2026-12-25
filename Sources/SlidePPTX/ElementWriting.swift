@@ -87,7 +87,12 @@ final class PartEditor {
             try xml.patchEffects(in: properties, from: nil, to: e.effects, order: PPTXXML.shapeOrder)
             return xml.p("grpSp", [:], [xml.p("nvGrpSpPr", [:], [common, xml.p("cNvGrpSpPr"), xml.p("nvPr")]), properties] + (try group.children.map(make)))
         case .opaque: throw SlideError.unsafeEdit("未解釈の要素は別の場所へコピーできません")
-        case .chart, .diagram, .media, .model3D: throw SlideError.unsafeEdit("\(e.content.name)の作成は未対応です")
+        case .chart(let chart):
+            guard e.fill == nil, e.stroke == nil, e.effects == nil else { throw SlideError.unsafeEdit("チャートの要素の塗り・線・効果の保存は未対応です") }
+            let reference = xml.c("chart"); reference.setRel("id", try ChartEditor.create(chart, for: self, elementID: e.id), strict: strict)
+            let data = xml.a("graphicData", ["uri": reference.namespace], [reference])
+            return xml.p("graphicFrame", [:], [xml.p("nvGraphicFramePr", [:], [common, xml.p("cNvGraphicFramePr"), xml.p("nvPr")]), xml.transform(e, p: true), xml.a("graphic", [:], [data])])
+        case .diagram, .media, .model3D: throw SlideError.unsafeEdit("\(e.content.name)の作成は未対応です")
         }
     }
     /// 型はあるが、まだ保存できない属性。元の値のままなら通す。
@@ -185,6 +190,10 @@ final class PartEditor {
             guard new != old else { break }
             guard let table = node.child("graphic")?.child("graphicData")?.child("tbl") else { throw SlideError.unsafeEdit("表構造がありません") }
             try text(elementID: e.id).patch(table, from: old, to: new)
+        case (.chart(let new), .chart(let old)):
+            guard new != old else { break }
+            guard let id = node.child("graphic")?.child("graphicData")?.children.first(where: { chartNamespaces.contains($0.namespace) && $0.name == "chart" })?.rel("id") else { throw SlideError.unsafeEdit("チャートの原本構造がありません") }
+            try ChartEditor.patch(relationship: id, from: old, to: new, for: self, elementID: e.id)
         case (.group(let new), .group(let old)): if new.children != old.children { try patch(new.children, original: old.children, parent: node) }
         default: guard e.content == o.content else { throw SlideError.unsafeEdit("\(e.content.name)の内容の変更は未対応です") }
         }

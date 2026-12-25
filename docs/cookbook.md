@@ -123,6 +123,28 @@ try slide.addConnector(from: .edge(.right, of: plan), to: .edge(.top, of: review
 
 接続点の並びを確認していない図形では、`.edge`はthrowします。`.site`で番号を指定してください。図形を動かしても線は自動で動きません。離れた線は、保存結果の警告`connectorDetached`で分かります。
 
+## チャートを作り、値を直す
+
+```swift
+var chart = Chart(.column, title: "売上と利益率", categories: ["1Q", "2Q", "3Q", "4Q"])
+chart.addSeries(values: [120, 135, 150, 170], name: "売上（百万円）")
+chart.addSeries(values: [0.08, 0.09, nil, 0.12], name: "利益率", kind: .line, axis: .secondary)
+chart.secondaryValueAxis.numberFormat = "0%"
+chart.legend = Chart.Legend(.bottom)
+
+var slide = Slide(name: "業績")
+let id = slide.addChart(chart, frame: Rect(x: 60, y: 120, width: 840, height: 360), alternativeText: "四半期ごとの売上と利益率")
+
+var deck = Presentation(slides: [slide])
+try deck.editSlide(id: slide.id) { slide in
+    try slide.editElement(id: id) { element in
+        try element.editChart { $0.series[0].data = .values([125, 140, 158, 181]) }
+    }
+}
+```
+
+値のない点は`nil`で、0とは区別します。円と散布図のように一緒に描けない組合せは、保存のときにthrowします。保存の前に確かめるときは`validate()`と`Chart.Kind.isAuthorable`を使います。既存の資料で系列や分類の数を変えると、埋込ブックを作り直します。ブックにチャートが使わないセルや式があると、消える内容として`lossyWrite`で知らせます。
+
 ## 表の結合と行・列の増減
 
 ```swift

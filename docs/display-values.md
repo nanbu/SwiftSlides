@@ -10,11 +10,11 @@ SwiftSlidesは、編集できるモデルと、元形式だけにある詳細な
 | D master / layout | 採用 | 共通Element、表・画像、参照鎖、文字既定、色map、showMasterSp、背景参照、themeOverride |
 | E 自由曲線 | 採用、数値パスを優先 | move / line / quadratic / cubic / close。arc / guide式は保持と診断 |
 | F 影 | 採用 | 外側の影の直接値、effectRef、テーマeffect style。合成は呼出側 |
-| G チャート | 採用、cacheを優先 | 2D bar / line / pieを中心に系列、疎な点列、cache / literal / formula、軸、タイトル、凡例、元XML |
+| G チャート | 採用、cacheを優先。0.4.0から作成・変更も保存 | 2D bar / line / pieを中心に系列、疎な点列、cache / literal / formula、軸、タイトル、凡例、元XML |
 | H SmartArt | 採用、保存済みdrawingを優先 | 関連パーツとデータ文字、保存済み図形・文字・接続線を共通Elementへ投影 |
 | I 高度な機能 | 一部の読取を追加 | 追加の色計算、guide評価、円弧評価、内側の影等の合成、追加チャート。自動SmartArt配置・3D・アニメーション再生は後続。遷移とtimingの構造は以下のAPIで取得 |
 
-色変換は順序ごと保存できる。D〜Hは読み取り専用で、変更と新規生成は保存を拒否する。位置など別の値の編集では、元の自由曲線・効果・チャートのXMLを残す。`NativeDetails`の値は原本の写しで、モデルを変更しても変わらない。
+色変換は順序ごと保存できる。自由曲線・効果は0.3.0、チャートは0.4.0から作成・変更を保存できる。master / layoutと図解は読み取り専用で、変更は保存を拒否する。位置など別の値の編集では、元のXMLを残す。`NativeDetails`の値は原本の写しで、モデルを変更しても変わらない。
 
 ## 間隔とフィールド
 
@@ -34,7 +34,7 @@ SwiftSlidesは、編集できるモデルと、元形式だけにある詳細な
 
 ## チャートとSmartArt
 
-`Element.chart`は種類・系列・カテゴリ・軸・タイトル・凡例を返す。値のない点は`nil`で、0へ補わない。参照式、疎な点列、数値にできない字句、点別書式、近似曲線などの細部は`NativeDetails.Element.chart`と`sourceXML(ofElement:onSlide:)`で読む。外部データ・埋込workbookは自動取得・再計算しない。
+`Element.chart`は種類・系列・カテゴリ・軸・タイトル・凡例を返す。値のない点は`nil`で、0へ補わない。点別書式・近似曲線・誤差範囲も返す。参照式、数値にできない字句、手動の配置などの細部は`NativeDetails.Element.chart`と`sourceXML(ofElement:onSlide:)`で読む。外部データ・埋込workbookは自動取得・再計算しない。
 
 `Element.diagram`は項目の木を返す。保存済みの表示用図形は`NativeDetails.Element.diagram`の`elements`にあり、座標はローカル。`drawingFrame` / `drawingChildFrame`から親への配置を行う。表示用図形がない場合は項目の文字と診断だけを使い、自動配置を原本再現とみなさない。Office drawing拡張の根拠は[MS-ODRAWXML](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/06cff208-c6e1-4db7-bb68-665135e5f0de)。
 

@@ -30,6 +30,20 @@ final class PPTXWriter {
         return "\(directory)/swiftslides\(counter).\(suffix)"
     }
     func parse(_ path: String) throws -> MarkupNode { guard var data = parts[path] else { throw SlideError.missingPart(path) }; if unchanged.contains(path), let storage = presentation.storage { data = try storage.archive.read(path) }; return try MarkupNode.parse(data, part: path, limits: presentation.storage?.limits ?? .init()) }
+    /// パーツの現在のbytes。変えていないパーツは原本から読む。
+    func bytes(_ path: String) throws -> Data {
+        guard let data = parts[path] else { throw SlideError.missingPart(path) }
+        return try unchanged.contains(path) ? presentation.storage?.archive.read(path) ?? data : data
+    }
+    /// 編集前の関連が、それぞれのパーツを指す回数。
+    private(set) lazy var referenceCounts: [String: Int] = {
+        var result: [String: Int] = [:]
+        for name in parts.keys where name.hasSuffix(".rels") {
+            guard let source = PPTXInventory.relationshipSource(name), let root = try? parse(name) else { continue }
+            for node in root.children where node.attr("TargetMode") != "External" { if let target = node.attr("Target"), let path = try? OPCPackage.resolve(target, from: source) { result[path, default: 0] += 1 } }
+        }
+        return result
+    }()
     func warning(_ part: String, _ element: String, _ message: String,
                  feature: FeatureID? = nil, slideID: String? = nil, elementID: String? = nil) {
         warnings.add(.rewrittenContent,part:part,element:element,message:message,feature:feature,
@@ -462,6 +476,8 @@ final class PPTXWriter {
                 let notePath = try newNotes(notes,slidePath:path); try addRelationship(editor.rels,type:"notesSlide",target:"/"+notePath)
             }
         }
-        put(path,root.xml); try saveRelationships(path,editor.rels)
+        // 中のパーツだけが変わったときは、スライドのbytesを残す。
+        if try parse(path).xml != root.xml { put(path,root.xml) }
+        try saveRelationships(path,editor.rels)
     }
 }

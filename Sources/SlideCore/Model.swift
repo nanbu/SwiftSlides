@@ -229,6 +229,10 @@ public struct Slide: Sendable, Equatable, Codable, Identifiable {
         var element = Element(content: .image(image), frame: frame)
         element.alternativeText = alternativeText; return add(element)
     }
+    @discardableResult public mutating func addChart(_ chart: Chart, frame: Rect, alternativeText: String? = nil) -> String {
+        var element = Element(content: .chart(chart), frame: frame)
+        element.alternativeText = alternativeText; return add(element)
+    }
     @discardableResult public mutating func addTable(_ table: Table, frame: Rect) -> String { add(.init(content: .table(table), frame: frame)) }
     private mutating func add(_ element: Element) -> String { elements.append(element); return element.id }
 

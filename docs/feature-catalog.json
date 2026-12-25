@@ -1161,7 +1161,7 @@
           "name": "column/bar/line/area/pie/doughnut",
           "phase": "P4",
           "model": "ChartKind",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "全kind・stacking・series書式を詳細台帳で追う"
         },
         {
@@ -1169,7 +1169,7 @@
           "name": "scatter/bubble/radar/stock/surface",
           "phase": "P4",
           "model": "ChartKind",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "x/y/sizeと欠損・scaleを維持"
         },
         {
@@ -1185,7 +1185,7 @@
           "name": "series/category/pointとcache",
           "phase": "P4",
           "model": "ChartData",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "index・欠損・空・値型・表示cacheを区別"
         },
         {
@@ -1193,7 +1193,7 @@
           "name": "埋込Workbook/外部データsource",
           "phase": "P4",
           "model": "ChartDataSource",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "workbook・URI・参照式を整合させる"
         },
         {
@@ -1201,7 +1201,7 @@
           "name": "axes・log/date scale・secondary",
           "phase": "P4",
           "model": "ChartAxis",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "cross・bounds・unitと自動値を区別"
         },
         {
@@ -1209,7 +1209,7 @@
           "name": "legend/title/data labels",
           "phase": "P4",
           "model": "ChartLabels",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "rich text・位置・format・point overrideを維持"
         },
         {
@@ -1217,7 +1217,7 @@
           "name": "trendline/error bars/markers",
           "phase": "P4",
           "model": "ChartStatistics",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "計算指定と元系列への参照を保持"
         },
         {
@@ -1225,7 +1225,7 @@
           "name": "chart layout/style/color schemes",
           "phase": "P4",
           "model": "ChartStyle",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "auto/manual・theme参照・style partsを照合"
         },
         {

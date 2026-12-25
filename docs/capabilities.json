@@ -158,8 +158,8 @@
       "operation": "edit",
       "fixture": "python-pptx.pptx",
       "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
-      "test": "chartMovesButItsContentAndTheThemeStayReadOnly",
-      "scope": "チャートの位置変更でチャートXMLが残ること、チャートの内容・既存テーマ・マスターの変更をそれぞれ拒否することを確認。"
+      "test": "chartMovesWithoutRewritingAndTheThemeStaysReadOnly",
+      "scope": "チャートの位置だけを変えてチャートと埋込ブックのbytesを保持。題名の変更は再読で一致。テーマの変更は保存を拒否。"
     },
     {
       "id": "E17",
@@ -309,7 +309,7 @@
       "fixture": "reading-models.pptx",
       "fixtureSHA256": "101f63e92c97fcf51aad5922d98483a2c6c7c58d7dae78cdec9533082818f9d4",
       "test": "projectionPreservesSourceAndRefusesUnsupportedEdits",
-      "scope": "チャート・図解の変更を拒否。色変換を持つ塗りの変更は再読で一致。既存位置編集では原本を維持。"
+      "scope": "図解の変更とチャート要素への塗りの指定を拒否。色変換を持つ塗りの変更は再読で一致。既存位置編集では原本を維持。"
     },
     {
       "id": "E32",
@@ -359,7 +359,7 @@
       "fixture": "reading-models-strict.pptx",
       "fixtureSHA256": "10452311bd82b52f83c3106709849673a41e0a2adaeecb0c8676fcec4fc46523",
       "test": "projectionPreservesSourceAndRefusesUnsupportedEdits",
-      "scope": "チャート・図解の変更を拒否。色変換を持つ塗りの変更は再読で一致。既存位置編集では原本を維持。 Strictは合成名前空間変種でありStrict producerの証拠ではない。"
+      "scope": "図解の変更とチャート要素への塗りの指定を拒否。色変換を持つ塗りの変更は再読で一致。既存位置編集では原本を維持。 Strictは合成名前空間変種でありStrict producerの証拠ではない。"
     },
     {
       "id": "E37",
@@ -1170,6 +1170,56 @@
       "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "vectorImagesKeepTheirFallbackAndEqualImagesShareOnePart",
       "scope": "SVGと代替画像の組を新規保存し、同じbytesのパーツをまとめることを確認。"
+    },
+    {
+      "id": "chart-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "everyAuthorableChartRoundTrips",
+      "scope": "作れる10種・積上げ・組合せ・副軸の新規チャートを再読し、モデルが一致。キャッシュと埋込ブックの値も一致。実アプリ検証の証拠ではない。"
+    },
+    {
+      "id": "chart-format-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "chartFormattingRoundTrips",
+      "scope": "軸・凡例・ラベル・点別書式・近似曲線・誤差範囲・文字書式を再読し、モデルが一致。"
+    },
+    {
+      "id": "chart-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "advanced-reading.pptx",
+      "fixtureSHA256": "68566f641a4c7b145c62d2931b475fa62cbde889bc0e0cd7bd39e2b51fe0707c",
+      "test": "formatEditKeepsDataAndUnmodeledContent",
+      "scope": "題名と系列の塗りだけを変え、ほかの全パーツと埋込ブックのbytesを保持。"
+    },
+    {
+      "id": "chart-data-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "valueEditChangesOnlyItsCellsAndCache",
+      "scope": "自作のチャートの値・系列名・分類を変え、該当セルとキャッシュだけが変わることを確認。未対応属性とほかのセルを保持。"
+    },
+    {
+      "id": "chart-edit-strict",
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "operation": "edit",
+      "fixture": "advanced-reading-strict.pptx",
+      "fixtureSHA256": "93109eabdf600d5fffcf319977e06da6c431b75a90eeb9a2e40c8d0430d0bb45",
+      "test": "strictChartStaysStrict",
+      "scope": "名前空間をStrictへそろえた合成資料で、値・書式・凡例を変えて再読が一致し、Transitionalの名前空間が混ざらない。"
     }
   ],
   "capabilities": [
@@ -1362,17 +1412,6 @@
         "E10"
       ],
       "notes": "既存要素の位置変更のみを確認。Strict新規生成・スライド追加は提供しない。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlTransitional",
-      "feature": "CHT-001",
-      "operation": "edit",
-      "status": "preserveOnly",
-      "evidence": [
-        "E11"
-      ],
-      "notes": "別スライドの既知要素を位置変更してもチャートXMLを保持。チャートそのものの編集ではない。"
     },
     {
       "format": "pptm",
@@ -1816,17 +1855,6 @@
     },
     {
       "format": "pptx",
-      "profile": "ooxmlTransitional",
-      "feature": "CHT-004",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E31"
-      ],
-      "notes": "チャートの作成と内容の変更は保存を拒否。位置の変更では原本を維持。"
-    },
-    {
-      "format": "pptx",
       "profile": "ooxmlStrict",
       "feature": "TXT-009",
       "operation": "read",
@@ -2002,17 +2030,6 @@
         "appearance-edit-strict"
       ],
       "notes": "影・内側の影・光彩・ぼかしを作成・変更。型にない効果は保持し、消える編集は損失として報告。"
-    },
-    {
-      "format": "pptx",
-      "profile": "ooxmlStrict",
-      "feature": "CHT-004",
-      "operation": "edit",
-      "status": "unsupported",
-      "evidence": [
-        "E36"
-      ],
-      "notes": "チャートの作成と内容の変更は保存を拒否。位置の変更では原本を維持。"
     },
     {
       "format": "pptx",
@@ -4054,6 +4071,195 @@
         "structure-signature"
       ],
       "notes": "明示した呼出しで署名を取り除く。再署名は提供しない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-001",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-create"
+      ],
+      "notes": "縦棒・横棒・折れ線・面・円・ドーナツ・散布図・バブル・レーダー・株価。立体・surface・新しい種類は作れない。描画はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-create"
+      ],
+      "notes": "縦棒・横棒・折れ線・面・円・ドーナツ・散布図・バブル・レーダー・株価。立体・surface・新しい種類は作れない。描画はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-edit",
+        "chart-data-edit",
+        "E11"
+      ],
+      "notes": "書式と種類の変更は元のXMLへの差分だけを書く。立体のチャートは種類を変えない編集だけ。新しい種類に置けない未対応の内容は損失として返す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "CHT-001",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-edit-strict"
+      ],
+      "notes": "書式と値の変更を差分で保存。合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-004",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-create"
+      ],
+      "notes": "疎な値・日付・階層の分類を含む。数を変えない編集は該当セルだけを直す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-data-edit"
+      ],
+      "notes": "疎な値・日付・階層の分類を含む。数を変えない編集は該当セルだけを直す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-create"
+      ],
+      "notes": "最小の埋込ブックを作る。式・解決できない参照があるときは作り直し、消える内容は損失として返す。外部ブックの内容は取得しない。PowerPointの「データの編集」は未確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-data-edit"
+      ],
+      "notes": "最小の埋込ブックを作る。式・解決できない参照があるときは作り直し、消える内容は損失として返す。外部ブックの内容は取得しない。PowerPointの「データの編集」は未確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "CHT-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-edit-strict"
+      ],
+      "notes": "値の変更を保存。合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-format-create"
+      ],
+      "notes": "範囲・目盛・対数・反転・題名・罫線・副軸。文字の分類軸に範囲は指定できない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-006",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-edit"
+      ],
+      "notes": "範囲・目盛・対数・反転・題名・罫線・副軸。文字の分類軸に範囲は指定できない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-007",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-format-create"
+      ],
+      "notes": "位置は種類ごとに使えるものだけを通す。一つの点だけのラベル文字は作れず、元のまま残す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-007",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-edit"
+      ],
+      "notes": "位置は種類ごとに使えるものだけを通す。一つの点だけのラベル文字は作れず、元のまま残す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-008",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-format-create"
+      ],
+      "notes": "近似曲線6種と両側同じ大きさの誤差範囲、点の印。個別の値の誤差範囲は元のまま残す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-008",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-edit"
+      ],
+      "notes": "近似曲線6種と両側同じ大きさの誤差範囲、点の印。個別の値の誤差範囲は元のまま残す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-009",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "chart-format-create"
+      ],
+      "notes": "塗り・線・文字書式。手動の配置とスタイルのパーツは作れず、元のまま残す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "CHT-009",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "chart-edit"
+      ],
+      "notes": "塗り・線・文字書式。手動の配置とスタイルのパーツは作れず、元のまま残す。"
     }
   ]
 }

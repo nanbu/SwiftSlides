@@ -1,7 +1,7 @@
 import Foundation
 import SlideCore
 
-private let chartNamespaces = ["http://schemas.openxmlformats.org/drawingml/2006/chart", "http://purl.oclc.org/ooxml/drawingml/chart"]
+let chartNamespaces = ["http://schemas.openxmlformats.org/drawingml/2006/chart", "http://purl.oclc.org/ooxml/drawingml/chart"]
 extension PPTXReader {
     func partReference(_ id: String, rels: [String:Relationship], part: String, expected: String? = nil) throws -> PartReference {
         guard let rel = rels[id], expected == nil || rel.type == expected else { throw SlideError.invalidRelationship(part:part,detail:"型または参照先が不正: \(id)") }
@@ -52,11 +52,70 @@ extension PPTXReader {
         func gridlines(_ axis: MarkupNode, _ name: String) throws -> Stroke? {
             try child(axis,name).map { try stroke(child($0,"spPr")?.child("ln"),part:path) ?? .init(fill:.solid(.theme(.text1))) }
         }
-        func labels(_ container: MarkupNode) -> SlideCore.Chart.DataLabels? {
-            guard let node = child(container,"dLbls"), flag(node,"delete") != true else { return nil }
+        /// 文字の既定の書式。直接の指定がなければnil。
+        func textProperties(_ node: MarkupNode?) -> SlideCore.TextStyle? {
+            guard let defaults = child(node,"txPr")?.child("p")?.child("pPr")?.child("defRPr") else { return nil }
+            let style = conversion.style(textStyle(defaults,part:path)); return style == .init() ? nil : style
+        }
+        func titleText(_ node: MarkupNode?) -> String? {
+            node.map { title in
+                let paragraphs = title.descendants("p"); return paragraphs.isEmpty ? "" : paragraphs.map { $0.descendants("t").map(\.text).joined() }.joined(separator:"\n")
+            }
+        }
+        func titleStyle(_ node: MarkupNode?) -> SlideCore.TextStyle? {
+            guard let node else { return nil }
+            let paragraph = child(child(node,"tx"),"rich")?.child("p")
+            guard let source = paragraph?.child("r")?.child("rPr") ?? paragraph?.child("pPr")?.child("defRPr") else { return textProperties(node) }
+            let style = conversion.style(textStyle(source,part:path)); return style == .init() ? nil : style
+        }
+        func number(_ node: MarkupNode?, _ name: String) throws -> Double? { try finite(val(node,name).map { $0.replacingOccurrences(of:"%",with:"") },part:path,name:name) }
+        func pointStyles(_ ser: MarkupNode) throws -> [Int: SlideCore.Chart.PointStyle] {
+            var result: [Int: SlideCore.Chart.PointStyle] = [:]
+            for point in ser.children where point.namespace == ns && point.name == "dPt" {
+                guard let index = val(point,"idx").flatMap(Int.init), index >= 0 else { continue }
+                let props = child(point,"spPr")
+                let style = try SlideCore.Chart.PointStyle(fill:conversion.fill(fill(props,part:path)),stroke:stroke(props?.child("ln"),part:path),explosion:number(point,"explosion").map { $0 / 100 })
+                if style != .init() { result[index] = style }
+            }
+            return result
+        }
+        func trendlines(_ ser: MarkupNode) throws -> [SlideCore.Chart.Trendline] {
+            try ser.children.filter { $0.namespace == ns && $0.name == "trendline" }.map { node in
+                let kind: SlideCore.Chart.Trendline.Kind
+                switch val(node,"trendlineType") {
+                case "exp": kind = .exponential
+                case "log": kind = .logarithmic
+                case "power": kind = .power
+                case "poly": kind = .polynomial(order:val(node,"order").flatMap(Int.init) ?? 2)
+                case "movingAvg": kind = .movingAverage(period:val(node,"period").flatMap(Int.init) ?? 2)
+                default: kind = .linear
+                }
+                return try .init(kind,stroke:stroke(child(node,"spPr")?.child("ln"),part:path),showsEquation:flag(node,"dispEq") ?? false)
+            }
+        }
+        /// 両側に同じ大きさを持つY方向の誤差だけを返す。
+        func errorBars(_ ser: MarkupNode) throws -> SlideCore.Chart.ErrorBars? {
+            let bars = ser.children.filter { $0.namespace == ns && $0.name == "errBars" }
+            guard bars.count == 1, let node = bars.first, val(node,"errDir") != "x", val(node,"errBarType") == "both" else { return nil }
+            let value = try number(node,"val"), amount: SlideCore.Chart.ErrorBars.Amount
+            switch (val(node,"errValType"),value) {
+            case ("fixedVal",let value?): amount = .fixed(value)
+            case ("percentage",let value?): amount = .percentage(value / 100)
+            case ("stdDev",let value?): amount = .standardDeviation(value)
+            case ("stdErr",_): amount = .standardError
+            default: return nil
+            }
+            return try .init(amount,stroke:stroke(child(node,"spPr")?.child("ln"),part:path))
+        }
+        /// 全体のラベルがある図で、系列だけがラベルを消しているときは、すべてfalseの値で返す。
+        func labels(_ container: MarkupNode, group: SlideCore.Chart.DataLabels? = nil) -> SlideCore.Chart.DataLabels? {
+            guard let node = child(container,"dLbls") else { return nil }
+            guard flag(node,"delete") != true else { return group == nil ? nil : .init(showsValue:false) }
             let positions: [String: SlideCore.Chart.DataLabels.Position] = ["ctr":.center,"inEnd":.insideEnd,"inBase":.insideBase,"outEnd":.outsideEnd,"t":.above,"b":.below,"l":.left,"r":.right,"bestFit":.bestFit]
-            let result = SlideCore.Chart.DataLabels(showsValue:flag(node,"showVal") ?? false,showsCategory:flag(node,"showCatName") ?? false,showsSeriesName:flag(node,"showSerName") ?? false,showsPercentage:flag(node,"showPercent") ?? false,position:val(node,"dLblPos").flatMap { positions[$0] },numberFormat:child(node,"numFmt")?.attr("formatCode"))
-            return result.showsValue || result.showsCategory || result.showsSeriesName || result.showsPercentage ? result : nil
+            var result = SlideCore.Chart.DataLabels(showsValue:flag(node,"showVal") ?? false,showsCategory:flag(node,"showCatName") ?? false,showsSeriesName:flag(node,"showSerName") ?? false,showsPercentage:flag(node,"showPercent") ?? false,position:val(node,"dLblPos").flatMap { positions[$0] },numberFormat:child(node,"numFmt")?.attr("formatCode"))
+            result.textStyle = textProperties(node)
+            if result.showsValue || result.showsCategory || result.showsSeriesName || result.showsPercentage { return result }
+            return group == nil ? nil : .init(showsValue:false)
         }
         func ratio(_ node: MarkupNode, _ name: String) throws -> Double? { try finite(val(node,name).map { $0.replacingOccurrences(of:"%",with:"") },part:path,name:name).map { $0 / 100 } }
         guard chartNode != nil, plot != nil else { throw SlideError.corruptedPackage("chartのplotAreaがありません") }
@@ -71,7 +130,8 @@ extension PPTXReader {
                     let tx = child(ser,"tx"), props = child(ser,"spPr")
                     var value = ChartSeries(index:val(ser,"idx").flatMap(Int.init),order:val(ser,"order").flatMap(Int.init),title:child(tx,"v")?.text,
                         titleData:try data(tx.flatMap { child($0,"strRef") == nil ? nil : $0 }),categories:try data(child(ser,"cat")),values:try data(child(ser,"val")),fill:try fill(props,part:path),stroke:try stroke(props?.child("ln"),part:path),rawXML:xml(ser))
-                    value.isSmoothed = flag(ser,"smooth"); value.labels = labels(ser)
+                    value.isSmoothed = flag(ser,"smooth"); value.labels = labels(ser,group:labels(group))
+                    value.pointStyles = try pointStyles(ser); value.trendlines = try trendlines(ser); value.errorBars = try errorBars(ser)
                     if let marker = child(ser,"marker"), let symbol = val(marker,"symbol").flatMap(SlideCore.Chart.Marker.Symbol.init(rawValue:)) {
                         let props = child(marker,"spPr")
                         value.marker = try .init(symbol,size:finite(val(marker,"size"),part:path,name:"marker size") ?? 5,fill:conversion.fill(fill(props,part:path)),stroke:stroke(props?.child("ln"),part:path))
@@ -89,7 +149,7 @@ extension PPTXReader {
                 var axis = ChartAxis(kind:group.name,id:val(group,"axId"),crossAxisID:val(group,"crossAx"),position:val(group,"axPos"),minimum:try finite(val(scaling,"min"),part:path,name:"axis min"),maximum:try finite(val(scaling,"max"),part:path,name:"axis max"),logarithmicBase:try finite(val(scaling,"logBase"),part:path,name:"axis logBase"),numberFormat:child(group,"numFmt")?.attr("formatCode"),isDeleted:boolean(val(group,"delete")),rawXML:xml(group))
                 if collectsDetails { axis.properties = try SourceXMLNode(group) }
                 axis.scale = try .init(majorUnit: finite(val(group,"majorUnit"),part:path,name:"majorUnit"), minorUnit: finite(val(group,"minorUnit"),part:path,name:"minorUnit"), crossesAt: finite(val(group,"crossesAt"),part:path,name:"crossesAt"), reversed: val(scaling,"orientation").map { $0 == "maxMin" }, crosses: val(group,"crosses"), majorTickMark: val(group,"majorTickMark"), minorTickMark: val(group,"minorTickMark"), tickLabelPosition: val(group,"tickLblPos"), baseTimeUnit: val(group,"baseTimeUnit"), majorTimeUnit: val(group,"majorTimeUnit"), minorTimeUnit: val(group,"minorTimeUnit"))
-                axis.title = child(group,"title").map { $0.descendants("t").map(\.text).joined() }
+                axis.title = titleText(child(group,"title")); axis.titleStyle = titleStyle(child(group,"title")); axis.labelStyle = textProperties(group); axis.stroke = try stroke(child(group,"spPr")?.child("ln"),part:path)
                 axis.majorGridlines = try gridlines(group,"majorGridlines"); axis.minorGridlines = try gridlines(group,"minorGridlines")
                 axes.append(axis)
                 if val(scaling,"logBase") != nil { warn(path,group,.uninterpretedFormatting,"log軸を保持します。表示の評価は未対応です",feature:"CHT-001") }
@@ -97,9 +157,11 @@ extension PPTXReader {
         }
         var external: PartReference?
         if let ext = child(root,"externalData"), let id = ext.rel("id") { external = try partReference(id,rels:relationships(from:path),part:path); warn(path,ext,.unsupportedContent,"外部・埋込workbookは再計算しません",feature:"CHT-004") }
-        let title = child(chartNode,"title")?.descendants("t").map(\.text).joined()
+        let title = titleText(child(chartNode,"title"))
         var result = Chart(part:reference,groups:groups,axes:axes,title:title,legendPosition:val(child(chartNode,"legend"),"legendPos"),externalData:external,rawXML:xml(root))
         result.legendOverlapsPlot = flag(child(chartNode,"legend"),"overlay"); result.blankDisplay = val(chartNode,"dispBlanksAs"); result.uses1904Dates = flag(root,"date1904")
+        result.titleStyle = titleStyle(child(chartNode,"title")); result.textStyle = textProperties(root); result.legendStyle = textProperties(child(chartNode,"legend"))
+        result.plotFill = conversion.fill(try fill(child(plot,"spPr"),part:path))
         if let view = child(chartNode, "view3D") {
             func n(_ name: String) throws -> Double? { try finite(val(view, name), part: path, name: name) }
             result.view3D = try .init(rotationX: n("rotX"), rotationY: n("rotY"), perspective: n("perspective"), depth: n("depthPercent").map { $0 / 100 }, height: n("hPercent").map { $0 / 100 }, rightAngleAxes: boolean(val(view,"rAngAx")), source: source(view))

@@ -7,7 +7,7 @@ root=Path(__file__).resolve().parents[1]
 consumer_context=tempfile.TemporaryDirectory(prefix='swiftslides-capacity-consumer-')
 consumer=Path(consumer_context.name)
 (consumer/'Sources/Probe').mkdir(parents=True,exist_ok=True)
-(consumer/'Package.swift').write_text('// swift-tools-version: 6.4\nimport PackageDescription\nlet package=Package(name:"Probe",platforms:[.macOS(.v14)],dependencies:[.package(path:'+json.dumps(str(root))+')],targets:[.executableTarget(name:"Probe",dependencies:[.product(name:"SlideCore",package:"SwiftSlides")])],swiftLanguageModes:[.v6])')
+(consumer/'Package.swift').write_text('// swift-tools-version: 6.4\nimport PackageDescription\nlet package=Package(name:"Probe",platforms:[.macOS(.v14)],dependencies:[.package(name:"SwiftSlides",path:'+json.dumps(str(root))+')],targets:[.executableTarget(name:"Probe",dependencies:[.product(name:"SlideCore",package:"SwiftSlides")])],swiftLanguageModes:[.v6])')
 (consumer/'Sources/Probe/main.swift').write_text('''import Foundation
 import SlideCore
 func probe() throws {

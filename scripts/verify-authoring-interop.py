@@ -2,10 +2,13 @@
 """Create and edit a deck through the public API, then check it with python-pptx.
 
 --libreoffice also resaves every output with LibreOffice; --keep copies the
-outputs to a folder so that they can be opened in PowerPoint.
+outputs to a folder so that they can be opened in PowerPoint; --schema-dir
+validates every part against the public OOXML schemas (not bundled).
 """
 import argparse
+import io
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -14,12 +17,16 @@ from pathlib import Path
 
 from lxml import etree
 from pptx import Presentation
+from pptx.enum.chart import XL_CHART_TYPE
 from pptx.enum.dml import MSO_FILL_TYPE
 from pptx.enum.shapes import MSO_SHAPE, MSO_SHAPE_TYPE
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / 'Tests/SwiftSlidesTests/Fixtures'
 A = '{http://schemas.openxmlformats.org/drawingml/2006/main}'
+C = '{http://schemas.openxmlformats.org/drawingml/2006/chart}'
+MC = '{http://schemas.openxmlformats.org/markup-compatibility/2006}'
+OUTPUTS = ['created.pptx', 'edited.pptx', 'charts.pptx', 'chart-edited.pptx', 'charts-edited.pptx']
 SWIFT = r'''
 import Foundation
 import SwiftSlides
@@ -95,11 +102,47 @@ func edit(_ source: URL, _ image: URL) throws -> Presentation {
     p.slides[0].elements[1].fill = .gradient(.init(from: .theme(.accent3), to: .white)); p.slides[0].elements[1].effects = .init(shadow: .init()); p.slides[0].notes = .init("変更したノート")
     return p
 }
+let chartKinds: [Chart.Kind] = [.column, .bar, .line, .area, .pie, .doughnut, .scatter, .bubble, .radar, .stock]
+func charts() throws -> Presentation {
+    var slides: [Slide] = []
+    func add(_ name: String, _ chart: Chart) { var slide = Slide(name: name); slide.addChart(chart, frame: .init(x: 60, y: 60, width: 840, height: 420), alternativeText: name); slides.append(slide) }
+    for kind in chartKinds {
+        var chart = Chart(kind, title: "グラフ \(kind.rawValue)", categories: ["1Q", "2Q & 3Q", "4Q"])
+        switch kind {
+        case .scatter, .bubble: chart.categories = []; for n in 1...2 { chart.addSeries(points: (1...3).map { .init(x: Double($0), y: Double($0 * n), size: kind == .bubble ? Double($0) : nil) }, name: "点\(n)"); chart.series[n - 1].marker = kind == .scatter ? .init(.diamond, size: 9) : nil }
+        case .stock: for (name, base) in [("高値", 30.0), ("安値", 10), ("終値", 20)] { chart.addSeries(values: [base, base + 2, base - 1], name: name) }
+        default: chart.addSeries(values: [12, 15.5, nil], name: "売上"); if kind != .pie { chart.addSeries(values: [4, -2, 6], name: "費用 <税込>") }
+        }
+        chart.legend = .init(.bottom); add(kind.rawValue, chart)
+    }
+    for grouping in [Chart.Grouping.stacked, .percentStacked] { var chart = Chart(.column, grouping: grouping, categories: ["A", "B"]); chart.addSeries(values: [1, 2], name: "一"); chart.addSeries(values: [3, 4], name: "二"); add("column \(grouping.rawValue)", chart) }
+    var mixed = Chart(.column, title: "売上と利益率", categories: ["1Q", "2Q", "3Q"]); mixed.addSeries(values: [120, 135, 150], name: "売上"); mixed.addSeries(values: [0.08, 0.09, 0.12], name: "利益率", kind: .line, axis: .secondary)
+    mixed.secondaryValueAxis.numberFormat = "0%"; mixed.titleStyle = .init(font: .init(size: 20), bold: true); mixed.valueAxis.title = "百万円"; mixed.valueAxis.minimum = 0; mixed.valueAxis.maximum = 200; mixed.valueAxis.majorUnit = 50
+    mixed.series[0].fill = .gradient(.init(from: .theme(.accent1), to: .white)); mixed.series[0].pointStyles = [1: .init(fill: .solid(.rgb("C00000")))]; mixed.series[0].labels = .init(position: .outsideEnd); mixed.series[0].trendlines = [.init(.linear, showsEquation: true)]
+    mixed.series[0].errorBars = .init(.percentage(0.1)); mixed.series[1].marker = .init(.circle, size: 8); mixed.series[1].isSmoothed = true; mixed.columnGap = 0.8; mixed.legend = .init(.top); mixed.textStyle = .init(font: .init(size: 12)); mixed.plotFill = .solid(.theme(.background2)); add("組合せ", mixed)
+    var dated = Chart(.line, categories: .dates((1...3).map { .init(year: 2026, month: $0, day: 1) })); dated.addSeries(values: [1, 3, 2], name: "日次"); add("日付", dated)
+    var nested = Chart(.column, categories: .nested([["東", "1Q"], ["東", "2Q"], ["西", "1Q"]])); nested.addSeries(values: [1, 2, 3], name: "地域"); add("階層", nested)
+    return .init(slides: slides)
+}
+/// python-pptxが作ったグラフの値と、作ったグラフの種類・系列を変える。
+func editCharts(_ source: URL) throws -> (Presentation, Presentation) {
+    var foreign = try Presentation(contentsOf: source), own = try Presentation(data: charts().write().data)
+    let index = foreign.slides[1].elements.firstIndex { $0.chart != nil }!
+    try foreign.slides[1].elements[index].editChart { chart in
+        if case .values(var values) = chart.series[0].data { values[0] = 99.5; chart.series[0].data = .values(values) }
+        chart.series[0].name = "変えた系列"; chart.title = "変えた題名"
+    }
+    try own.slides[0].elements[0].editChart { $0.addSeries(values: [7, 8, 9], name: "追加"); $0.title = nil }
+    try own.slides[1].elements[0].editChart { $0.kind = .line }
+    return (foreign, own)
+}
 let folder = URL(filePath: CommandLine.arguments[1]), image = URL(filePath: CommandLine.arguments[3])
 let created = try create(image), edited = try edit(URL(filePath: CommandLine.arguments[2]), image)
-for (name, p) in [("created.pptx", created), ("edited.pptx", edited)] {
+let (foreignChart, ownChart) = try editCharts(URL(filePath: CommandLine.arguments[2]))
+for (name, p) in [("created.pptx", created), ("edited.pptx", edited), ("charts.pptx", try charts()), ("chart-edited.pptx", foreignChart), ("charts-edited.pptx", ownChart)] {
     let result = try p.write(to: folder.appending(path: name))
-    precondition(result.warnings.isEmpty, "\(result.warnings)")
+    // 系列を増やすと埋込ブックを作り直し、書き換えの警告だけが出る。
+    precondition(result.warnings.allSatisfy { name == "charts-edited.pptx" && $0.code == .rewrittenContent }, "\(result.warnings)")
 }
 var macros = edited; macros.macroProject = .init(data: Data([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) + Data("fictional".utf8), contentType: "application/vnd.ms-office.vbaProject")
 _ = try macros.write(to: folder.appending(path: "macros.pptm"), as: .pptm)
@@ -179,6 +222,113 @@ def check_appearance(path, resaved=False):
     assert [round(v.pt) for v in (line.begin_x, line.begin_y, line.end_x, line.end_y)] == [110, 100, 300, 160]
 
 
+def charts_of(path):
+    return [s.chart for slide in Presentation(path).slides for s in slide.shapes if s.has_chart]
+
+
+def workbook_values(chart):
+    # 埋込ブックを、作成に使ったライブラリとは別に読む。
+    main = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
+    with zipfile.ZipFile(io.BytesIO(chart.part.chart_workbook.xlsx_part.blob)) as book:
+        strings = [''.join(t.text or '' for t in item.iter(main + 't')) for item in etree.fromstring(book.read('xl/sharedStrings.xml'))] if 'xl/sharedStrings.xml' in book.namelist() else []
+        sheet = next(n for n in book.namelist() if n.startswith('xl/worksheets/sheet'))
+        cells = {}
+        for cell in etree.fromstring(book.read(sheet)).iter(main + 'c'):
+            text = ''.join(t.text or '' for t in cell.iter(main + 't')) if cell.get('t') == 'inlineStr' else cell.findtext(main + 'v')
+            if text is not None:
+                cells[cell.get('r')] = strings[int(text)] if cell.get('t') == 's' else text
+        return cells
+
+
+def check_workbook(chart):
+    # 表示用のキャッシュと、式が指すセルが一致する。
+    cells, count = workbook_values(chart), 0
+    for reference in chart._chartSpace.iter(C + 'strRef', C + 'numRef'):
+        sheet, area = reference.findtext(C + 'f').rsplit('!', 1)
+        first, _, last = area.replace('$', '').partition(':')
+        column, start = re.fullmatch(r'([A-Z]+)([0-9]+)', first).groups()
+        for point in reference.iter(C + 'pt'):
+            value, cell = point.findtext(C + 'v'), cells[column + str(int(start) + int(point.get('idx')))]
+            assert value == cell or float(value) == float(cell), (reference.findtext(C + 'f'), value, cell)
+            count += 1
+    assert count > 0
+
+
+def check_charts(path, resaved=False):
+    found = charts_of(path)
+    assert len(found) == 15, len(found)
+    kinds = [XL_CHART_TYPE.COLUMN_CLUSTERED, XL_CHART_TYPE.BAR_CLUSTERED, XL_CHART_TYPE.LINE_MARKERS, XL_CHART_TYPE.AREA, XL_CHART_TYPE.PIE, XL_CHART_TYPE.DOUGHNUT, XL_CHART_TYPE.XY_SCATTER, XL_CHART_TYPE.BUBBLE, XL_CHART_TYPE.RADAR_MARKERS, None,
+             XL_CHART_TYPE.COLUMN_STACKED, XL_CHART_TYPE.COLUMN_STACKED_100, XL_CHART_TYPE.COLUMN_CLUSTERED, XL_CHART_TYPE.LINE_MARKERS, XL_CHART_TYPE.COLUMN_CLUSTERED]
+    if not resaved:
+        for index, (chart, kind) in enumerate(zip(found, kinds)):
+            check_workbook(chart)
+            if kind is not None:
+                assert chart.chart_type in (kind, XL_CHART_TYPE.LINE if kind == XL_CHART_TYPE.LINE_MARKERS else kind), (index, chart.chart_type)
+    assert list(found[0].plots[0].categories) == ['1Q', '2Q & 3Q', '4Q']
+    assert [(s.name, tuple(s.values)) for s in found[0].plots[0].series] == [('売上', (12.0, 15.5, None)), ('費用 <税込>', (4.0, -2.0, 6.0))]
+    assert [tuple(s.values) for s in found[6].plots[0].series] == [(1.0, 2.0, 3.0), (2.0, 4.0, 6.0)]
+    assert len(found[12].plots) == 2 and found[12].chart_title.text_frame.text == '売上と利益率'
+    assert [len(c.plots[0].categories.levels) for c in (found[0], found[14])] == [0, 2] or resaved
+
+
+def check_edited_charts(folder, original):
+    chart, before = (charts_of(p)[0] for p in (folder / 'chart-edited.pptx', original))
+    names = [s.name for s in before.plots[0].series]
+    assert [s.name for s in chart.plots[0].series] == ['変えた系列'] + names[1:] and chart.chart_title.text_frame.text == '変えた題名'
+    assert tuple(chart.plots[0].series[0].values)[0] == 99.5 and tuple(chart.plots[0].series[0].values)[1:] == tuple(before.plots[0].series[0].values)[1:]
+    check_workbook(chart)
+    own = charts_of(folder / 'charts-edited.pptx')
+    assert [s.name for s in own[0].plots[0].series] == ['売上', '費用 <税込>', '追加'] and not own[0].has_title
+    assert own[1].chart_type in (XL_CHART_TYPE.LINE, XL_CHART_TYPE.LINE_MARKERS)
+    for chart in own:
+        check_workbook(chart)
+
+
+def check_schema(paths, directory, original):
+    schemas, count = {}, 0
+    for name in ('pml.xsd', 'dml-main.xsd', 'dml-chart.xsd', 'dml-diagram.xsd', 'sml.xsd'):
+        tree = etree.parse(str(directory / name))
+        schemas[tree.getroot().get('targetNamespace')] = etree.XMLSchema(tree)
+    with zipfile.ZipFile(original) as archive:
+        source = {archive.read(n) for n in archive.namelist()}
+    # 原本がもともと持つ違反（python-pptxの負の軸番号）は、変えずに残すので数えない。
+    inherited = set()
+    for data in source:
+        node = etree.fromstring(data) if data.lstrip().startswith(b'<') else None
+        schema = schemas.get(etree.QName(node).namespace) if node is not None else None
+        if schema is not None and not schema.validate(node):
+            inherited |= {e.message for e in schema.error_log}
+    def check(archive, label):
+        nonlocal count
+        for part in archive.namelist():
+            data = archive.read(part)
+            if part.endswith('.xlsx') and data not in source:
+                check(zipfile.ZipFile(io.BytesIO(data)), label + ' / ' + part)
+            if not part.endswith('.xml') or data in source:
+                continue
+            node = etree.fromstring(data)
+            # Excelも書く`xml:space`は、公開スキーマの文字列型にない。
+            for item in node.iter('{http://schemas.openxmlformats.org/spreadsheetml/2006/main}t'):
+                item.attrib.pop('{http://www.w3.org/XML/1998/namespace}space', None)
+            # 互換用の選択肢は、新しい側を仕様の木に置いて調べる。
+            for choice in list(node.iter(MC + 'AlternateContent')):
+                fallback = choice.find(MC + 'Fallback')
+                parent, position = choice.getparent(), choice.getparent().index(choice)
+                parent.remove(choice)
+                for child in reversed(list(fallback if fallback is not None else [])):
+                    parent.insert(position, child)
+            schema = schemas.get(etree.QName(node).namespace)
+            if schema is not None:
+                errors = [] if schema.validate(node) else [e.message for e in schema.error_log if e.message not in inherited]
+                assert not errors, (label, part, errors[:5])
+                count += 1
+    for path in paths:
+        with zipfile.ZipFile(path) as archive:
+            check(archive, path.name)
+    assert count > 0
+    print('Authoring: %d changed or created parts are valid against the OOXML schemas' % count)
+
+
 def check_macros(folder):
     with zipfile.ZipFile(folder / 'macros.pptm') as file:
         assert 'ppt/vbaProject.bin' in file.namelist() and b'macroEnabled.main+xml' in file.read('[Content_Types].xml')
@@ -207,6 +357,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--libreoffice', action='store_true')
     parser.add_argument('--keep', type=Path)
+    parser.add_argument('--schema-dir', type=Path)
     args = parser.parse_args()
     original = FIXTURES / 'python-pptx.pptx'
     with tempfile.TemporaryDirectory(prefix='swiftslides-authoring-') as folder:
@@ -223,10 +374,14 @@ def main():
         check_appearance(temp / 'created.pptx')
         check_macros(temp)
         check_edited(temp / 'edited.pptx', original)
-        print('Authoring: python-pptx checks passed for created, edited and macro-enabled decks')
+        check_charts(temp / 'charts.pptx')
+        check_edited_charts(temp, original)
+        if args.schema_dir:
+            check_schema([temp / name for name in OUTPUTS], args.schema_dir, original)
+        print('Authoring: python-pptx checks passed for created, edited, chart and macro-enabled decks')
         if args.keep:
             args.keep.mkdir(parents=True, exist_ok=True)
-            for name in ['created.pptx', 'edited.pptx', 'macros.pptm', 'without-macros.pptx']:
+            for name in OUTPUTS + ['macros.pptm', 'without-macros.pptx']:
                 shutil.copyfile(temp / name, args.keep / name)
         if args.libreoffice:
             mac = Path('/Applications/LibreOffice.app/Contents/MacOS/soffice')
@@ -235,10 +390,11 @@ def main():
                 raise RuntimeError('LibreOffice is required for this requested check')
             out = temp / 'resaved'
             subprocess.run([soffice, '-env:UserInstallation=' + (temp / 'profile').as_uri(), '--headless', '--convert-to',
-                            'pptx:Impress MS PowerPoint 2007 XML', '--outdir', str(out), str(temp / 'created.pptx'), str(temp / 'edited.pptx')], check=True, timeout=120)
+                            'pptx:Impress MS PowerPoint 2007 XML', '--outdir', str(out)] + [str(temp / name) for name in OUTPUTS], check=True, timeout=120)
             check_created(out / 'created.pptx', resaved=True)
             check_appearance(out / 'created.pptx', resaved=True)
             check_edited(out / 'edited.pptx', original, resaved=True)
+            check_charts(out / 'charts.pptx', resaved=True)
             print('Authoring: LibreOffice resave checks passed')
 
 

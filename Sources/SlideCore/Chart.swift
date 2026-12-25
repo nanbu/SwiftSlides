@@ -21,7 +21,8 @@ public struct Chart: Sendable, Equatable, Codable {
         public static let sunburst = Self(rawValue: "sunburst")
         public static let funnel = Self(rawValue: "funnel")
         /// 新しく作れる種類か。falseでも、読んだものは元のまま保存できる。
-        public var isAuthorable: Bool { false }
+        public var isAuthorable: Bool { Self.authorable.contains(self) }
+        private static let authorable: Set<Self> = [.column, .bar, .line, .area, .pie, .doughnut, .scatter, .bubble, .radar, .stock]
     }
     public enum Grouping: String, Sendable, Codable { case clustered, stacked, percentStacked }
     public enum BlankDisplay: String, Sendable, Codable { case gap, zero, connect }
@@ -46,18 +47,36 @@ public struct Chart: Sendable, Equatable, Codable {
     public var columnOverlap: Double?
     public var holeSize: Double?
     public var startAngle: Double?
-    /// 外部ブックを参照しているか。
-    public let isLinkedToExternalWorkbook: Bool
+    /// 外部ブックを参照しているか。参照中のデータ変更は保存時にthrowする。
+    public private(set) var isLinkedToExternalWorkbook: Bool
 
-    public init(_ kind: Kind, grouping: Grouping = .clustered, title: String? = nil, categories: Categories = []) { self.init(kind, grouping: grouping, title: title, categories: categories, isLinked: false) }
+    public init(_ kind: Kind, grouping: Grouping = .clustered, title: String? = nil, categories: Categories = []) {
+        self.init(kind, grouping: grouping, title: title, categories: categories, isLinked: false)
+        if kind == .doughnut { holeSize = 0.5 }
+        if [.column, .bar].contains(kind), grouping != .clustered { columnOverlap = 1 }
+    }
     package init(_ kind: Kind, grouping: Grouping, title: String?, categories: Categories, isLinked: Bool) {
         self.kind = kind; self.grouping = grouping; self.title = title; self.categories = categories; isLinkedToExternalWorkbook = isLinked
         titleStyle = nil; series = []; categoryAxis = .init(); valueAxis = .init(); secondaryValueAxis = .init();
         legend = nil; labels = nil; plotFill = nil; textStyle = nil; blankDisplay = .gap; columnGap = nil; columnOverlap = nil; holeSize = nil; startAngle = nil
     }
-    public mutating func addSeries(values: [Double?], name: String? = nil, kind: Kind? = nil, axis: AxisGroup = .primary) { series.append(.init(.values(values), name: name, kind: kind, axis: axis)) }
-    /// 散布図とバブル。
-    public mutating func addSeries(points: [DataPoint], name: String? = nil) { series.append(.init(.points(points), name: name)) }
+    public mutating func addSeries(values: [Double?], name: String? = nil, kind: Kind? = nil, axis: AxisGroup = .primary) {
+        var item = Series(.values(values), name: name, kind: kind, axis: axis)
+        if (kind ?? self.kind) == .stock { item.stroke = Stroke.none }
+        series.append(item)
+    }
+    /// 散布図とバブル。散布図では点だけを描く。線で結ぶときは系列の`stroke`を指定する。
+    public mutating func addSeries(points: [DataPoint], name: String? = nil) {
+        var item = Series(.points(points), name: name)
+        if kind == .scatter { item.stroke = Stroke.none }
+        series.append(item)
+    }
+    /// 外部参照を切り、読み取ったキャッシュを埋込データにする。
+    public mutating func embedData() throws {
+        guard isLinkedToExternalWorkbook else { return }
+        guard series.contains(where: { switch $0.data { case .values(let values): values.contains { $0 != nil }; case .points(let points): !points.isEmpty } }) else { throw SlideError.invalidModel("チャート: 埋め込む値がありません") }
+        isLinkedToExternalWorkbook = false
+    }
     /// 系列と分類の件数、種類ごとのデータの形、範囲、有限値を検査する。
     public func validate() throws {
         func fail(_ message: String) -> SlideError { .invalidModel("チャート: \(message)") }
@@ -72,7 +91,9 @@ public struct Chart: Sendable, Equatable, Codable {
             count = names.count
             guard Set(names.map(\.count)).count <= 1, names.first?.isEmpty != true else { throw fail("分類の階層の深さがそろっていません") }
         }
-        guard ![.pie].contains(kind) || series.count <= 1 else { throw fail("円グラフの系列は一つです") }
+        // ExcelとPowerPointの上限。
+        guard series.count <= 255 else { throw fail("系列は255までです") }
+        guard kind != .pie || series.count <= 1 else { throw fail("円グラフの系列は一つです") }
         for item in series {
             let kind = item.kind ?? kind
             switch item.data {

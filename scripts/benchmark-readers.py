@@ -48,7 +48,7 @@ def main():
          'swift':subprocess.check_output(['swift','--version'],text=True).splitlines(),'runs':3,'cache':'warm filesystem; fresh process for every sample','shapesPerSlide':10,'images':0,'datasets':[]}
  with tempfile.TemporaryDirectory(prefix='swiftslides-reader-measure-') as folder:
   p=Path(folder);(p/'Sources/Measure').mkdir(parents=True)
-  (p/'Package.swift').write_text('// swift-tools-version: 6.4\nimport PackageDescription\nlet package=Package(name:"Measure",platforms:[.macOS(.v14)],dependencies:[.package(path:'+json.dumps(str(ROOT))+')],targets:[.executableTarget(name:"Measure",dependencies:[.product(name:"SwiftSlides",package:"SwiftSlides")])],swiftLanguageModes:[.v6])')
+  (p/'Package.swift').write_text('// swift-tools-version: 6.4\nimport PackageDescription\nlet package=Package(name:"Measure",platforms:[.macOS(.v14)],dependencies:[.package(name:"SwiftSlides",path:'+json.dumps(str(ROOT))+')],targets:[.executableTarget(name:"Measure",dependencies:[.product(name:"SwiftSlides",package:"SwiftSlides")])],swiftLanguageModes:[.v6])')
   (p/'Sources/Measure/main.swift').write_text(SOURCE)
   subprocess.run(['swift','build','-c','release','--disable-sandbox','--package-path',str(p)],check=True,stdout=sys.stderr)
   binary=subprocess.check_output(['swift','build','-c','release','--package-path',str(p),'--show-bin-path'],text=True).strip()+'/Measure'

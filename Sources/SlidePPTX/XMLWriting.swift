@@ -27,11 +27,13 @@ extension MarkupNode {
 /// 文字列はすべてMarkupNodeのescapeを通り、数値は書く前に検査する。
 struct PPTXXML {
     let strict: Bool
+    /// チャートの名前空間。描画はStrictでチャートはTransitionalのファイルもあるため、別に持つ。
+    let chartNamespace: String
     /// 画像を文書へ加え、このパーツからの関連IDを返す。画像を置けない場所ではnil。
     let assetID: ((Asset) throws -> String)?
     /// モデルに現れない内容が一緒に消えるときに呼ぶ。
     let lose: ((_ element: String, _ message: String, _ feature: FeatureID) -> Void)?
-    init(strict: Bool = false, assetID: ((Asset) throws -> String)? = nil, lose: ((String, String, FeatureID) -> Void)? = nil) { self.strict = strict; self.assetID = assetID; self.lose = lose }
+    init(strict: Bool = false, chartNamespace: String? = nil, assetID: ((Asset) throws -> String)? = nil, lose: ((String, String, FeatureID) -> Void)? = nil) { self.strict = strict; self.chartNamespace = chartNamespace ?? chartNamespaces[strict ? 1 : 0]; self.assetID = assetID; self.lose = lose }
 
     // DrawingML ST_ShapeType names from the public format specification.
     static let validPresets: Set<String> = ["line","lineInv","triangle","rtTriangle","rect","diamond","parallelogram","trapezoid","nonIsoscelesTrapezoid","pentagon","hexagon","heptagon","octagon","decagon","dodecagon","star4","star5","star6","star7","star8","star10","star12","star16","star24","star32","roundRect","round1Rect","round2SameRect","round2DiagRect","snipRoundRect","snip1Rect","snip2SameRect","snip2DiagRect","plaque","ellipse","teardrop","homePlate","chevron","pieWedge","pie","blockArc","donut","noSmoking","rightArrow","leftArrow","upArrow","downArrow","stripedRightArrow","notchedRightArrow","bentUpArrow","leftRightArrow","upDownArrow","leftUpArrow","leftRightUpArrow","quadArrow","leftArrowCallout","rightArrowCallout","upArrowCallout","downArrowCallout","leftRightArrowCallout","upDownArrowCallout","quadArrowCallout","bentArrow","uturnArrow","circularArrow","leftCircularArrow","leftRightCircularArrow","curvedRightArrow","curvedLeftArrow","curvedUpArrow","curvedDownArrow","swooshArrow","cube","can","lightningBolt","heart","sun","moon","smileyFace","irregularSeal1","irregularSeal2","foldedCorner","bevel","frame","halfFrame","corner","diagStripe","chord","arc","leftBracket","rightBracket","leftBrace","rightBrace","bracketPair","bracePair","straightConnector1","bentConnector2","bentConnector3","bentConnector4","bentConnector5","curvedConnector2","curvedConnector3","curvedConnector4","curvedConnector5","callout1","callout2","callout3","accentCallout1","accentCallout2","accentCallout3","borderCallout1","borderCallout2","borderCallout3","accentBorderCallout1","accentBorderCallout2","accentBorderCallout3","wedgeRectCallout","wedgeRoundRectCallout","wedgeEllipseCallout","cloudCallout","cloud","ribbon","ribbon2","ellipseRibbon","ellipseRibbon2","leftRightRibbon","verticalScroll","horizontalScroll","wave","doubleWave","plus","flowChartProcess","flowChartDecision","flowChartInputOutput","flowChartPredefinedProcess","flowChartInternalStorage","flowChartDocument","flowChartMultidocument","flowChartTerminator","flowChartPreparation","flowChartManualInput","flowChartManualOperation","flowChartConnector","flowChartPunchedCard","flowChartPunchedTape","flowChartSummingJunction","flowChartOr","flowChartCollate","flowChartSort","flowChartExtract","flowChartMerge","flowChartOfflineStorage","flowChartOnlineStorage","flowChartMagneticTape","flowChartMagneticDisk","flowChartMagneticDrum","flowChartDisplay","flowChartDelay","flowChartAlternateProcess","flowChartOffpageConnector","actionButtonBlank","actionButtonHome","actionButtonHelp","actionButtonInformation","actionButtonForwardNext","actionButtonBackPrevious","actionButtonEnd","actionButtonBeginning","actionButtonReturn","actionButtonDocument","actionButtonSound","actionButtonMovie","gear6","gear9","funnel","mathPlus","mathMinus","mathMultiply","mathDivide","mathEqual","mathNotEqual","cornerTabs","squareTabs","plaqueTabs","chartX","chartStar","chartPlus"]
@@ -53,6 +55,13 @@ struct PPTXXML {
     }
     func a(_ name: String, _ attributes: KeyValuePairs<String, String?> = [:], _ children: [MarkupNode] = []) -> MarkupNode { make("a", strict ? NS.strictA : NS.a, name, attributes, children) }
     func p(_ name: String, _ attributes: KeyValuePairs<String, String?> = [:], _ children: [MarkupNode] = []) -> MarkupNode { make("p", strict ? NS.strictP : NS.p, name, attributes, children) }
+
+    /// チャートの要素。値を一つだけ持つものは`val`へ書く。
+    func c(_ name: String, _ value: String? = nil, _ children: [MarkupNode] = []) -> MarkupNode {
+        let node = MarkupNode(name: name, namespace: chartNamespace, qualifiedName: "c:" + name, namespaces: ["c": chartNamespace, "a": strict ? NS.strictA : NS.a, "r": strict ? NS.strictR : NS.r])
+        if let value { node.set("val", value) }
+        node.content = children.map(MarkupNode.Content.node); return node
+    }
 
     static func emu(_ value: Double) -> String { String(Int64((value * 12_700).rounded())) }
     static func scaled(_ value: Double, _ scale: Double, _ range: ClosedRange<Double>, _ name: String) throws -> String {

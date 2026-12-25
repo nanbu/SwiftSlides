@@ -53,6 +53,10 @@ precondition(flow.elements.last?.id == joined && flow.elements.last?.frame == Re
 do { try flow.addConnector(from: .edge(.right, of: first), to: .site(0, of: "missing")); fatalError("missing element") } catch SlideError.elementNotFound(id: "missing") {}
 var secured = Presentation(); secured.macroProject = Asset(data: Data(), contentType: "application/vnd.ms-office.vbaProject"); secured.removeSignatures()
 precondition(secured.signatureStatus == .unsigned && secured.macroProject != nil)
+var figures = Chart(.column, title: "Sales", categories: ["Q1", "Q2"]); figures.addSeries(values: [1, nil], name: "A"); figures.addSeries(values: [0.1, 0.2], kind: .line, axis: .secondary)
+figures.series[0].pointStyles = [0: Chart.PointStyle(fill: .solid(.black))]; figures.series[1].marker = Chart.Marker(.circle, size: 7); figures.legend = Chart.Legend(.bottom); try figures.validate()
+var board = Slide(); let chartID = board.addChart(figures, frame: Rect(x: 0, y: 0, width: 300, height: 200), alternativeText: "Sales"); try board.editElement(id: chartID) { try $0.editChart { $0.kind = .bar; $0.series[1].kind = .bar } }
+precondition(board.elements[0].chart?.kind == .bar && Chart.Kind.stock.isAuthorable && !Chart.Kind.waterfall.isAuthorable)
 let policies: [LossPolicy] = [.reject, .report, .allow(["TXT-003"])]
 precondition(WriteOptions().losses == policies[0])
 func nativeValues(_ p: Presentation, slide: String, element: String) throws -> (NativeDetails.Element?, SourceXMLNode?) {
@@ -317,7 +321,7 @@ def main():
         (directory / 'Package.swift').write_text('''// swift-tools-version: 6.4
 import PackageDescription
 let package = Package(name: "APIClient", platforms: [.macOS(.v14)],
-    dependencies: [.package(path: %s)], targets: [%s])
+    dependencies: [.package(name: "SwiftSlides", path: %s)], targets: [%s])
 ''' % (json.dumps(str(ROOT)), targets))
         for name, products, body in CONFIGURATIONS:
             source = directory / 'Sources' / name / 'main.swift'

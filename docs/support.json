@@ -77,11 +77,18 @@
     "test": "inheritedPartsTablesChartsAndSavedDiagram"
   },
   {
-    "feature": "Chart/SmartArt/OLE",
-    "read": "chart・保存済みdiagram、OLEはopaque",
+    "feature": "SmartArt/OLE",
+    "read": "保存済みdiagram、OLEはopaque",
     "write": "原本を保持・内容の変更を拒否",
-    "boundary": "Element.chart / diagram、描画・再計算なし",
+    "boundary": "Element.diagram、描画・自動配置なし",
     "test": "inheritedPartsTablesChartsAndSavedDiagram"
+  },
+  {
+    "feature": "チャート",
+    "read": "系列・分類・軸・書式・埋込ブックの値",
+    "write": "作成・変更（10種と組合せ）、キャッシュと埋込ブックを一緒に更新",
+    "boundary": "Slide.addChart / Element.editChart、立体は種類を変えない編集だけ、描画・再計算なし",
+    "test": "everyAuthorableChartRoundTrips"
   },
   {
     "feature": "アニメーション・遷移・拡張XML",
@@ -331,7 +338,7 @@
   {
     "feature": "ChartML追加データ",
     "read": "scatter/bubble・多段カテゴリ・書式構造",
-    "write": "原本保持・変更を拒否",
+    "write": "点別書式・近似曲線・誤差範囲は作成・変更、ほかは原本を保持",
     "boundary": "疎なindexとlevelを保持、再計算/描画なし",
     "test": "scatterBubbleAndMultilevelChartStructures"
   },

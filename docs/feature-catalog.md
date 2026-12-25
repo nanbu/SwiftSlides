@@ -273,15 +273,15 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 
 | ID | 機能 | API/モデル案 | 工程 | 現行PPTX | 固有の受入条件 |
 |---|---|---|---|---|---|
-| CHT-001 | column/bar/line/area/pie/doughnut | ChartKind | P4 | 原本保持中心 | 全kind・stacking・series書式を詳細台帳で追う |
-| CHT-002 | scatter/bubble/radar/stock/surface | ChartKind | P4 | 原本保持中心 | x/y/sizeと欠損・scaleを維持 |
+| CHT-001 | column/bar/line/area/pie/doughnut | ChartKind | P4 | 部分対応 | 全kind・stacking・series書式を詳細台帳で追う |
+| CHT-002 | scatter/bubble/radar/stock/surface | ChartKind | P4 | 部分対応 | x/y/sizeと欠損・scaleを維持 |
 | CHT-003 | 新しいchart typesと組合せchart | ExtendedChart | P5 | 原本保持中心 | histogram等の拡張schemaと対象版を別検証 |
-| CHT-004 | series/category/pointとcache | ChartData | P4 | 原本保持中心 | index・欠損・空・値型・表示cacheを区別 |
-| CHT-005 | 埋込Workbook/外部データsource | ChartDataSource | P4 | 原本保持中心 | workbook・URI・参照式を整合させる |
-| CHT-006 | axes・log/date scale・secondary | ChartAxis | P4 | 原本保持中心 | cross・bounds・unitと自動値を区別 |
-| CHT-007 | legend/title/data labels | ChartLabels | P4 | 原本保持中心 | rich text・位置・format・point overrideを維持 |
-| CHT-008 | trendline/error bars/markers | ChartStatistics | P4 | 原本保持中心 | 計算指定と元系列への参照を保持 |
-| CHT-009 | chart layout/style/color schemes | ChartStyle | P4 | 原本保持中心 | auto/manual・theme参照・style partsを照合 |
+| CHT-004 | series/category/pointとcache | ChartData | P4 | 部分対応 | index・欠損・空・値型・表示cacheを区別 |
+| CHT-005 | 埋込Workbook/外部データsource | ChartDataSource | P4 | 部分対応 | workbook・URI・参照式を整合させる |
+| CHT-006 | axes・log/date scale・secondary | ChartAxis | P4 | 部分対応 | cross・bounds・unitと自動値を区別 |
+| CHT-007 | legend/title/data labels | ChartLabels | P4 | 部分対応 | rich text・位置・format・point overrideを維持 |
+| CHT-008 | trendline/error bars/markers | ChartStatistics | P4 | 部分対応 | 計算指定と元系列への参照を保持 |
+| CHT-009 | chart layout/style/color schemes | ChartStyle | P4 | 部分対応 | auto/manual・theme参照・style partsを照合 |
 | CHT-010 | 3D chartのcamera/light/depth | Chart3D | P5 | 原本保持中心 | 2D fallbackの外観差を診断 |
 | CHT-011 | interactive chartとデータsets | InteractiveChart | P6 | 対象外 | controls・sets・Magic Chartの動作を版別に試験 |
 | CHT-012 | 表/SwiftSheetsとのデータ交換 | ChartDataAdapter | P4 | 未実装 | 式/cache/date epoch/number formatの差を診断 |

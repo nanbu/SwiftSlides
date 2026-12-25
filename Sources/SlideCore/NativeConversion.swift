@@ -285,6 +285,7 @@ package struct ModelConversion {
         var result = Chart(first.map(kind) ?? .init(rawValue: "unknown"), grouping: grouping(first?.grouping), title: native.title, categories: .labels([]), isLinked: native.externalData?.externalTarget != nil)
         let source = native.groups.lazy.flatMap(\.series).first { $0.categories != nil }
         if ![.scatter, .bubble].contains(result.kind) { result.categories = try categories(source?.categories) }
+        var ordered: [(order: Int?, series: Chart.Series)] = []
         for group in native.groups {
             let groupKind = kind(group), isSecondary = !group.axisIDs.isEmpty && first.map { Set($0.axisIDs).isDisjoint(with: group.axisIDs) } == true
             for item in group.series {
@@ -302,14 +303,18 @@ package struct ModelConversion {
                 if grouping(group.grouping) != result.grouping { series.grouping = grouping(group.grouping) }
                 series.numberFormat = (item.values ?? item.yValues)?.formatCode; series.fill = fill(item.fill); series.stroke = item.stroke
                 series.isSmoothed = item.isSmoothed ?? false; series.marker = item.marker; series.labels = item.labels
-                result.series.append(series)
+                series.pointStyles = item.pointStyles ?? [:]; series.trendlines = item.trendlines ?? []; series.errorBars = item.errorBars
+                ordered.append((item.order, series))
             }
         }
+        // 組合せグラフの系列は、種類をまたいで番号の順に並ぶ。
+        result.series = Self.seriesOrder(ordered.map(\.order)).map { ordered[$0].series }
         func axis(_ native: NativeDetails.ChartAxis) -> Chart.Axis {
             var result = Chart.Axis(title: native.title, minimum: native.minimum, maximum: native.maximum, majorUnit: native.scale?.majorUnit, numberFormat: native.numberFormat, isVisible: native.isDeleted != true)
             result.minorUnit = native.scale?.minorUnit; result.logarithmBase = native.logarithmicBase; result.isReversed = native.scale?.reversed ?? false
             result.labelPosition = native.scale?.tickLabelPosition.flatMap { ["low": .low, "high": .high, "none": Chart.Axis.LabelPosition.none][$0] } ?? .nextToAxis
             result.majorGridlines = native.majorGridlines; result.minorGridlines = native.minorGridlines
+            result.titleStyle = native.titleStyle; result.labelStyle = native.labelStyle; result.stroke = native.stroke
             return result
         }
         func belongs(_ axis: NativeDetails.ChartAxis) -> Bool { first.map { $0.axisIDs.isEmpty || axis.id.map($0.axisIDs.contains) ?? true } ?? true }
@@ -319,10 +324,28 @@ package struct ModelConversion {
         else if primary.count > 1 { result.categoryAxis = axis(primary.removeFirst()) }
         if let value = primary.first { result.valueAxis = axis(value) }
         if let secondary = valueAxes.first(where: { !belongs($0) || $0.kind == "secondary-y" }) { result.secondaryValueAxis = axis(secondary) }
-        if let position = native.legendPosition { result.legend = .init(["l": .left, "t": .top, "b": .bottom, "tr": .topRight, "start": .left, "top": .top, "bottom": .bottom][position] ?? .right, overlapsPlot: native.legendOverlapsPlot ?? false) }
+        if let position = native.legendPosition { result.legend = .init(["l": .left, "t": .top, "b": .bottom, "tr": .topRight, "start": .left, "top": .top, "bottom": .bottom][position] ?? .right, overlapsPlot: native.legendOverlapsPlot ?? false); result.legend?.textStyle = native.legendStyle }
+        result.titleStyle = native.titleStyle; result.textStyle = native.textStyle; result.plotFill = native.plotFill
         result.labels = first?.labels; result.blankDisplay = ["zero": .zero, "span": .connect][native.blankDisplay ?? ""] ?? .gap
-        result.columnGap = first?.columnGap; result.columnOverlap = first?.columnOverlap; result.holeSize = first?.holeSize; result.startAngle = first?.startAngle
+        let groups = native.groups.lazy
+        result.columnGap = groups.compactMap(\.columnGap).first; result.columnOverlap = groups.compactMap(\.columnOverlap).first; result.holeSize = groups.compactMap(\.holeSize).first; result.startAngle = groups.compactMap(\.startAngle).first
         return result
+    }
+    /// 番号がそろっていれば番号の順、欠けや重複があれば元の順。
+    package static func seriesOrder(_ orders: [Int?]) -> [Int] {
+        let values = orders.compactMap(\.self)
+        guard values.count == orders.count, Set(values).count == values.count else { return Array(orders.indices) }
+        return orders.indices.sorted { orders[$0]! < orders[$1]! }
+    }
+    /// 日付のシリアル値。1900年方式の架空の2月29日を数える。
+    package static func serial(_ date: Chart.CalendarDate, uses1904: Bool) throws -> Double {
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let parts = DateComponents(year: date.year, month: date.month, day: date.day), start = DateComponents(year: uses1904 ? 1904 : 1899, month: uses1904 ? 1 : 12, day: uses1904 ? 1 : 30)
+        guard let value = calendar.date(from: parts), let epoch = calendar.date(from: start), calendar.dateComponents([.year, .month, .day], from: value) == parts,
+              let days = calendar.dateComponents([.day], from: epoch, to: value).day else { throw SlideError.invalidModel("チャート: 日付が不正です") }
+        let serial = !uses1904 && days < 61 ? days - 1 : days
+        guard serial >= (uses1904 ? 0 : 1) else { throw SlideError.invalidModel("チャート: 1900年より前の日付は保存できません") }
+        return Double(serial)
     }
     private static func dates(_ serials: [Double], uses1904: Bool) -> [Chart.CalendarDate]? {
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 0)!
