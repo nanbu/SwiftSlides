@@ -87,13 +87,16 @@ private func edit(_ p: inout Presentation, _ change: (inout Model3D) -> Void) th
 @Test func impossibleModelsAreRefused() throws {
     let cases: [(String, () throws -> Model3D)] = [
         ("種類", { try Model3D(.init(data: cube(), contentType: "video/mp4"), poster: Image(data: fixture("fixture.png"))) }), ("回転", { try model(cube(), rotation: .init(x: 360)) }), ("非数", { try model(cube(), rotation: .init(y: .nan)) }),
+        ("GLBでない形", { try model(JSONSerialization.data(withJSONObject: ["asset": ["version": "2.0"], "scenes": [["nodes": [0]]], "nodes": [["mesh": 0]], "meshes": [["primitives": [["attributes": ["POSITION": 0]]]]],
+            "accessors": [["componentType": 5126, "count": 1, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 1]]]] as [String: Any])) }),
+        ("頂点の型", { try model(box([0, 0, 0], [1, 1, 1]) { $0["accessors"] = [["bufferView": 0, "componentType": 5126, "count": 12, "type": "SCALAR"]] }) }), ("小さすぎる形", { try model(box([0, 0, 0], [1e-20, 1e-20, 1e-20])) }),
         ("GLBでない", { try model(Data("{\"asset\":{\"version\":\"2.0\"}}".utf8)) }), ("形がない", { try model(box([0, 0, 0], [0, 0, 0])) }), ("節がない", { try model(box([0, 0, 0], [1, 1, 1]) { $0["scenes"] = [[String: Any]()] }) }),
         ("外部のバッファ", { try model(box([0, 0, 0], [1, 1, 1]) { $0["buffers"] = [["byteLength": 48], ["byteLength": 4, "uri": "other.bin"]] }) }), ("遠い位置", { try model(box([1e9, 0, 0], [1e9 + 128, 1, 1])) }),
         ("外部の資源", { try Model3D(.init(link: #require(URL(string: "https://example.com/a.glb")), contentType: "model/gltf-binary"), poster: Image(data: fixture("fixture.png"))) }),
         ("画像の切り抜き", { var value = try model(cube()); value.poster.crop.left = 0.1; return value }), ("画像の形", { var value = try model(cube()); value.poster.mask = .ellipse; return value })
     ]
     for (name, make) in cases { let p = try deck(make()); #expect(throws: SlideError.self, "\(name)") { try p.write(options: .init(losses: .report)) } }
-    let changes: [(String, (inout Element) -> Void)] = [("塗り", { $0.fill = .solid(.rgb("112233")) }), ("回転", { $0.rotation = 10 }), ("反転", { $0.isFlippedHorizontally = true }), ("枠", { $0.frame?.width = 0 }), ("立体", { $0.scene3D = .init() })]
+    let changes: [(String, (inout Element) -> Void)] = [("塗り", { $0.fill = .solid(.rgb("112233")) }), ("回転", { $0.rotation = 10 }), ("反転", { $0.isFlippedHorizontally = true }), ("枠", { $0.frame?.width = 0 }), ("大きすぎる枠", { $0.frame?.width = 2e5; $0.frame?.height = 2e5 }), ("立体", { $0.scene3D = .init() })]
     for (name, change) in changes {
         var made = try deck(model(cube())); change(&made.slides[0].elements[0]); #expect(throws: SlideError.self, "新規: \(name)") { try made.write(options: .init(losses: .report)) }
         var edited = try saved(deck(model(cube()))); change(&edited.slides[0].elements[0]); #expect(throws: SlideError.self, "既存: \(name)") { try edited.write(options: .init(losses: .report)) }

@@ -141,7 +141,7 @@
 | GEO-009 | 整列・分布・grid配置 | Layout | P1 | 基本範囲あり | 変換座標とgap、負の領域を検査 |
 | GEO-010 | clip・mask・複雑なshape outline | ClipPath | P3 | 原本保持中心 | clipと形本体を混同しない |
 | GEO-011 | ガイド・グリッド・snap設定 | Guides | P3 | 原本保持中心 | 編集補助情報を描画内容と分離 |
-| GEO-012 | 3D scene・camera・light・bevel | Scene3D | P5 | 原本保持中心 | 2Dにflattenするとき外観差を診断 |
+| GEO-012 | 3D scene・camera・light・bevel | Scene3D | P5 | 部分対応 | 2Dにflattenするとき外観差を診断 |
 
 ## PNT 色・塗り・線・効果
 
@@ -203,7 +203,7 @@
 | TXT-018 | autofit・font scaling・overflow | TextFit | P8 | 原本保持中心 | 不足環境はunknown、計測結果と元値を分離 |
 | TXT-019 | text warp・WordArt相当 | TextWarp | P5 | 原本保持中心 | warp geometryと編集文字を維持 |
 | TXT-020 | 日付・slide番号等のfields | Field | P3 | 部分対応 | 原式・表示cache・更新規則を保持 |
-| TXT-021 | inline図形・数式・アンカー | InlineObject | P5 | 原本保持中心 | anchor/rangeと表示対象を再接続 |
+| TXT-021 | inline図形・数式・アンカー | InlineObject | P5 | 部分対応 | anchor/rangeと表示対象を再接続 |
 | TXT-022 | 検索・置換・本文抽出のscope | TextSearch | P1 | 部分対応 | 本文・notes・表の位置を正確に返す |
 
 ## IMG 画像・ベクトル・フォント
@@ -300,13 +300,13 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 
 | ID | 機能 | API/モデル案 | 工程 | 現行PPTX | 固有の受入条件 |
 |---|---|---|---|---|---|
-| OBJ-001 | SmartArt/diagramデータとlayout | Diagram | P5 | 原本保持中心 | data/layout/style/colors/描画cacheの依存を保全 |
+| OBJ-001 | SmartArt/diagramデータとlayout | Diagram | P5 | 部分対応 | data/layout/style/colors/描画cacheの依存を保全 |
 | OBJ-002 | diagramの再配置・編集 | DiagramLayout | P8 | 未実装 | 実アプリ同等性が未確認なら外観差を診断 |
 | OBJ-003 | OLE埋込/linked document | EmbeddedObject | P5 | 原本保持中心 | 元binaryとpreview、関係を維持 |
 | OBJ-004 | ActiveX/form control | Control | P7 | 原本保持中心 | プロパティ・資源を保持し実行しない |
-| OBJ-005 | OMML/MathML/LaTeX数式 | Equation | P5 | 原本保持中心 | 原式と表示資源、各方言を分離 |
+| OBJ-005 | OMML/MathML/LaTeX数式 | Equation | P5 | 部分対応 | 原式と表示資源、各方言を分離 |
 | OBJ-006 | ink/手描きstroke | Ink | P5 | 原本保持中心 | pressure/time/pathと元resourceを保持 |
-| OBJ-007 | 3D model資源と配置 | Model3D | P5 | 原本保持中心 | model format・poster・cameraを別に保持 |
+| OBJ-007 | 3D model資源と配置 | Model3D | P5 | 部分対応 | model format・poster・cameraを別に保持 |
 | OBJ-008 | 画像gallery・interactive object | Gallery | P6 | 対象外 | item順・control・buildと変換差を試験 |
 | OBJ-009 | custom XML/任意extension | OpaquePart | P1 | 原本保持中心 | 未編集bytesと依存参照を保全 |
 | OBJ-010 | AlternateContentの選択と保持 | AlternateContent | P1 | 原本保持中心 | active branchだけで全分岐を上書きしない |
@@ -402,7 +402,7 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 
 | ID | 機能 | API/モデル案 | 工程 | 現行PPTX | 固有の受入条件 |
 |---|---|---|---|---|---|
-| REV-001 | コメント本文・著者・日時・位置 | Comment | P5 | 原本保持中心 | ID・time zone・anchorを保持 |
+| REV-001 | コメント本文・著者・日時・位置 | Comment | P5 | 部分対応 | ID・time zone・anchorを保持 |
 | REV-002 | 返信thread・解決状態・mentions | CommentThread | P5 | 原本保持中心 | 形式/版ごとの支援範囲を分ける |
 | REV-003 | 変更履歴・共同編集関連metadata | RevisionMetadata | P7 | 原本保持中心 | 存在する情報を保持しserver機能と区別 |
 | REV-004 | 代替文・title・decorative flag | Accessibility | P3 | 部分対応 | 画像以外の対象と未指定を維持 |

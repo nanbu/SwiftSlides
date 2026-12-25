@@ -79,9 +79,16 @@
   {
     "feature": "SmartArt/OLE",
     "read": "保存済みdiagram、OLEはopaque",
-    "write": "原本を保持・内容の変更を拒否",
-    "boundary": "Element.diagram、描画・自動配置なし",
-    "test": "inheritedPartsTablesChartsAndSavedDiagram"
+    "write": "SmartArtは項目の文字だけを変更、OLEは原本を保持",
+    "boundary": "Element.editDiagram、項目の増減・並べ替え・書式の変更は拒否、描画・自動配置なし",
+    "test": "diagramTextIsEditedInTheDataAndTheDrawing"
+  },
+  {
+    "feature": "図形で作る図解",
+    "read": "ふつうの図形のグループとして読む",
+    "write": "手順・循環・階層・一覧を作成",
+    "boundary": "Slide.addShapeDiagram、文字の計測なし",
+    "test": "diagramsOfShapesAreLaidOut"
   },
   {
     "feature": "チャート",
@@ -310,9 +317,9 @@
   {
     "feature": "コメント",
     "read": "従来コメント・新thread/reply・作者・位置",
-    "write": "原本を保持・変更を拒否",
-    "boundary": "Slide.comments、元の構造はNativeDetails",
-    "test": "modernCommentsAndExternalVideoRetainDescriptors"
+    "write": "作成・返信・解決・固定先・変更・削除（新しい形式と従来形式）",
+    "boundary": "Slide.addComment / editComment、WriteOptions.commentStyle、従来形式で表せない内容は損失",
+    "test": "newCommentsRoundTrip"
   },
   {
     "feature": "ODPセルの型付き値・式",
@@ -401,16 +408,23 @@
   {
     "feature": "PPTX数式構造",
     "read": "OMMLの型・引数境界・段落内順序",
-    "write": "数式を残した周囲の編集・削除、作成は拒否",
-    "boundary": "TextRun.equation、構造はNativeDetails、計算/描画なし",
-    "test": "ommlStructureAndInlineOrder"
+    "write": "構造かLaTeXの一部から作成・置き換え、読めない構造は元の場所にだけ保存",
+    "boundary": "TextRun.equation / Slide.addEquation、計算/描画なし",
+    "test": "everyMathStructureRoundTrips"
   },
   {
     "feature": "PPTX図形の3D属性",
     "read": "直接camera/light・押出し・bevel・色",
-    "write": "原本保持・変更/新規生成を拒否",
+    "write": "作成・変更・削除、型にない属性は残す",
     "boundary": "Element.scene3D / shape3D、詳細はNativeDetails、描画なし",
-    "test": "scene3DDirectValuesAndOmissions"
+    "test": "solidsLinksAndDecorationRoundTrip"
+  },
+  {
+    "feature": "3Dモデル（GLB）",
+    "read": "資源・代わりの画像・向き",
+    "write": "埋込の作成、枠・向き・代わりの画像の変更",
+    "boundary": "Slide.addModel3D、資源の入れ替え・外部参照・描画なし",
+    "test": "modelsAreCreatedWithTheirView"
   },
   {
     "feature": "ODP MathML数式",

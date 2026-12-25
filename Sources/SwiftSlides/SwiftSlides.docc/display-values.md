@@ -11,7 +11,7 @@ SwiftSlidesは、編集できるモデルと、元形式だけにある詳細な
 | E 自由曲線 | 採用、数値パスを優先 | move / line / quadratic / cubic / close。arc / guide式は保持と診断 |
 | F 影 | 採用 | 外側の影の直接値、effectRef、テーマeffect style。合成は呼出側 |
 | G チャート | 採用、cacheを優先。0.4.0から作成・変更も保存 | 2D bar / line / pieを中心に系列、疎な点列、cache / literal / formula、軸、タイトル、凡例、元XML |
-| H SmartArt | 採用、保存済みdrawingを優先 | 関連パーツとデータ文字、保存済み図形・文字・接続線を共通Elementへ投影 |
+| H SmartArt | 採用、保存済みdrawingを優先 | 関連パーツとデータ文字、保存済み図形・文字・接続線を共通Elementへ投影。0.7.0から項目の文字を変更できる |
 | I 高度な機能 | 一部の読取を追加 | 追加の色計算、guide評価、円弧評価、内側の影等の合成、追加チャート。自動SmartArt配置・3D・アニメーション再生は後続。遷移とtimingの構造は以下のAPIで取得 |
 
 色変換は順序ごと保存できる。自由曲線・効果は0.3.0、チャートは0.4.0、master / layoutとテーマは0.5.0から作成・変更を保存できる。図解は読み取り専用で、変更は保存を拒否する。位置など別の値の編集では、元のXMLを残す。`NativeDetails`の値は原本の写しで、モデルを変更しても変わらない。
@@ -53,13 +53,13 @@ ODPの`TableCell.value`と`formula`は、表示文字とは別に`NativeDetails.
 
 `Element.media`は音声・動画の参照を返し、内部のbytesは`asset(at:)`で取得する。外部の参照は取得しない。`Slide.comments`は従来形式と新形式のコメントを、作者・本文・返信・日時・位置（pt）とともに一つの型で返す。解釈していない内容は`NativeDetails.NativeFeatureDescriptor`と診断で示す。
 
-塗り・効果・画像の切り抜きは変更して保存できる。画面切り替え、アニメーション、埋込の音声・動画は0.6.0から作成・変更を保存できる。コメントは読み取り専用。`scripts/verify-advanced-reading.py`が公開CLIの値をPython標準XML parserで照合する。アプリの再保存で削られた値は復元しない。
+塗り・効果・画像の切り抜きは変更して保存できる。画面切り替え、アニメーション、埋込の音声・動画は0.6.0から、コメントは0.7.0から作成・変更を保存できる。`scripts/verify-advanced-reading.py`が公開CLIの値をPython標準XML parserで照合する。アプリの再保存で削られた値は復元しない。
 
 ## 追加の読み取り入口
 
-PPTXの数式は`TextRun.equation`で段落内の位置を返す。構造は`NativeDetails.TextRun.equation`にあり、OMMLの分数・根号・添字・総和・行列等を、引数境界付きの`EquationNode`として返す。段落内のrun順を保ち、`source`には未知書式とAlternateContentの未選択Choice/Fallbackも残す。`run.text`と`lexicalText`はtextノードを連結した字句であり、分数線・総和記号等を補った線形式ではない。計算・LaTeX変換・描画は提供しない。同じ段落の文字を変えても元の数式は残り、数式のrunを取り除いた保存もできる。数式の作成・変更・別の段落への移動は拒否する。
+PPTXの数式は`TextRun.equation`で段落内の位置を返す。構造は`NativeDetails.TextRun.equation`にあり、OMMLの分数・根号・添字・総和・行列等を、引数境界付きの`EquationNode`として返す。段落内のrun順を保ち、`source`には未知書式とAlternateContentの未選択Choice/Fallbackも残す。`run.text`と`lexicalText`は、型だけで作り直せる数式では括弧や記号を補った文字、ほかはtextノードを連結した字句になる。計算と描画は提供しない。0.7.0から、数式を構造かLaTeXの一部から作って保存できる。構造を読めない数式は、元の場所にある限りそのまま残る。
 
-PPTXの`NativeDetails.Element.scene3D`は直接camera preset/FOV/zoom・camera/lightの回転・light rig/direction、`shape3D`は深さ・押出し・輪郭幅・材質・上下bevel・色を返す。寸法はpt、角度は度、zoomは100%=1、省略はnil。backdropと未知属性は各`source`を参照する。明示resolveElementの継承、model3D資源参照と文字3Dを追加。chartの3D view・壁・床は`NativeDetails.Chart`にある。描画は対象外で、投影の変更・新規保存は拒否する。合成fixtureと独立XML照合による限定検査であり、実アプリ互換性は未検証。
+PPTXの`NativeDetails.Element.scene3D`は直接camera preset/FOV/zoom・camera/lightの回転・light rig/direction、`shape3D`は深さ・押出し・輪郭幅・材質・上下bevel・色を返す。寸法はpt、角度は度、zoomは100%=1、省略はnil。backdropと未知属性は各`source`を参照する。明示resolveElementの継承、model3D資源参照と文字3Dを追加。chartの3D view・壁・床は`NativeDetails.Chart`にある。描画は対象外。図形の立体は0.7.0から作成・変更を保存でき、型にない属性は残る。
 
 `resolveElement(slideID:elementID:)`はlayout/masterのplaceholderとtheme matrix/fontの限定継承、background、colorMap、theme、属性ごとのoriginsを返す。元Elementを変えず、未知・曖昧参照をdiagnosticsに残す。`NativeDetails.Chart`は散布図・バブルの値、多段カテゴリ、書式の構造を持つ。新形式コメントのrich textとanchorは`NativeDetails.Slide.commentThreads`で読む。
 

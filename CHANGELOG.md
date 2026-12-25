@@ -2,6 +2,20 @@
 
 SemVerに従う。1.0未満ではAPI変更をminorで示し、互換性を保証しない。バージョン定数・README・この台帳を同時に更新する。
 
+## [0.7.0] — 2026-12-26
+
+作成・編集APIの段階6。0.6.0への追加だけで、既存のAPIは変えていない。
+
+- `Slide.addComment`と`Slide.editComment`で、コメント・返信・解決・固定先（スライド、要素、文字の範囲）を作成・変更・削除できる。既定は新しい形式で、`WriteOptions.commentStyle`に`.classic`を渡すと従来形式で書く。すでにコメントを持つスライドでは、元の形式を保つ。
+- `Slide.addEquation`と`TextRun.equation`で、数式を`MathExpression`かLaTeXの一部から作れる。作れる命令は`Equation.supportedLaTeXCommands`で分かり、対応しない命令は位置を付けて拒否する。
+- `Element.editDiagram`で、既存のSmartArtの文字を変えられる。データと、保存済みの表示用の図形を一緒に直す。
+- `Slide.addShapeDiagram`で、手順・循環・階層・一覧の図解を、ふつうの図形と接続線のグループとして作れる。
+- `Element.shape3D`と`scene3D`（厚み・面取り・素材・見る向き・照明）、要素のリンク、装飾の指定を保存できる。
+- `Slide.addModel3D`でGLBの3Dモデルを埋め込み、枠・向き・代わりの画像を変えられる。読み取りも`.model3D`で返す。0.6.0では`.opaque`だった。
+- スライドへのリンクを相対パスで書く。これまでの書き方は、LibreOfficeが外部のURLとして読んでいた。
+- 読んだ数式の`lexicalText`が、作り直せる数式では括弧や記号も含むようになった。`expression`が`nil`だった数式の一部を読めるようにした。
+- 表示用の図形への参照がスライド側だけにあるSmartArtでも、保存済みの図形を読む。
+
 ## [0.6.0] — 2026-12-25
 
 作成・編集APIの段階5。0.5.0への追加だけで、既存のAPIは変えていない。

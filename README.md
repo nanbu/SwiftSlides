@@ -3,12 +3,12 @@
 提案書・分析資料をSwiftで作成し、PowerPointファイルを読み書きするMITライブラリ。
 テキスト、図形、線、フォント、レイアウトを同じ価値モデルで扱います。
 
-**0.6.0** — 開発中。 API互換性は未保証。PowerPointの全仕様への完全対応を意味しません。
+**0.7.0** — 開発中。 API互換性は未保証。PowerPointの全仕様への完全対応を意味しません。
 Swift 6.4+（Swift 6言語モード）、macOS 14+、iOS 17+。Foundation/FoundationXMLとシステムzlib、外部Swift依存なし。
 
 [APIリファレンス](https://nanbu.github.io/SwiftSlides/) · [復号APIのガイド](Sources/SlideDecrypt/SlideDecrypt.docc/SlideDecrypt.md) · [作例](docs/cookbook.md) · [仕様](docs/implementation-spec.md) · [形式設計](docs/format-design.md) · [検証](docs/verification.md)
 
-設計資料: [形式調査](docs/format-research.md) · [機能台帳](docs/feature-catalog.md) · [API将来設計](docs/api-design.md) · [作成・編集APIの設計（段階5まで実装）](docs/authoring-api.md) · [0.1.0からの移行](docs/api-migration.md) · [実装計画](docs/implementation-roadmap.md) · [APIの共通規約とSwiftSheets比較](docs/api-consistency.md)。原本の参照inventory、保存計画、スライドの明示的な複製・取り込みを提供します。選択readerとODP・Keynoteの読取専用codec、独立製品SlideDecryptの復号入口を提供します。機能別の現行能力とfixtureの証拠は[詳細能力台帳](docs/capabilities.json)に記録しています。Keynoteの実アプリ確認は検証時点の最新版だけを対象にします。
+設計資料: [形式調査](docs/format-research.md) · [機能台帳](docs/feature-catalog.md) · [API将来設計](docs/api-design.md) · [作成・編集APIの設計（段階6まで実装）](docs/authoring-api.md) · [0.1.0からの移行](docs/api-migration.md) · [実装計画](docs/implementation-roadmap.md) · [APIの共通規約とSwiftSheets比較](docs/api-consistency.md)。原本の参照inventory、保存計画、スライドの明示的な複製・取り込みを提供します。選択readerとODP・Keynoteの読取専用codec、独立製品SlideDecryptの復号入口を提供します。機能別の現行能力とfixtureの証拠は[詳細能力台帳](docs/capabilities.json)に記録しています。Keynoteの実アプリ確認は検証時点の最新版だけを対象にします。
 
 ```swift
 import Foundation
@@ -37,7 +37,7 @@ print(result.warnings)
 タグ公開前はmainを参照し、再現性のためPackage.resolvedのrevisionを固定します。
 
 ```swift
-.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "0.6.0")
+.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "0.7.0")
 // target dependency:
 .product(name: "SwiftSlides", package: "SwiftSlides")
 ```
@@ -106,7 +106,8 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | ノート・メタデータ | 対応 | 対応 | notes / Metadata |
 | テーマ・script別フォント | マスターごとに読取 | 色・フォント・名前の変更を差分で保存 | SlideMaster.theme / Theme / Font、効果・線・塗りの組は元のまま |
 | マスター・レイアウト・プレースホルダー | 直接要素・表・参照鎖・文字既定 | 標準の6レイアウト、レイアウトの追加・変更・削除・切り替え、枠への文字・画像・表・チャート | addSlide / setText / setContent / editLayout / changeLayout、マスターそのものの増減なし |
-| SmartArt/OLE | 保存済みdiagram、OLEはopaque | 原本を保持・内容の変更を拒否 | Element.diagram、描画・自動配置なし |
+| SmartArt/OLE | 保存済みdiagram、OLEはopaque | SmartArtは項目の文字だけを変更、OLEは原本を保持 | Element.editDiagram、項目の増減・並べ替え・書式の変更は拒否、描画・自動配置なし |
+| 図形で作る図解 | ふつうの図形のグループとして読む | 手順・循環・階層・一覧を作成 | Slide.addShapeDiagram、文字の計測なし |
 | チャート | 系列・分類・軸・書式・埋込ブックの値 | 作成・変更（10種と組合せ）、キャッシュと埋込ブックを一緒に更新 | Slide.addChart / Element.editChart、立体は種類を変えない編集だけ、描画・再計算なし |
 | 画面切り替え・アニメーション | 効果・時刻・timing木・拡張XML | 作成・変更・並べ替え、解釈しない効果は保持・移動・削除 | Slide.transition / animations / addAnimation、元の時間構造はNativeDetails、再生なし |
 | PPTM・マクロ | 保持/警告 | 追加・別文書からの移動・除去、PPTX⇔PPTM | Presentation.macroProject、実行・解析・VBAの生成なし |
@@ -139,7 +140,7 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | 画像crop | 上下左右の倍率・負値 | 作成・変更、元画像のbytesは不変 | Image.crop |
 | セルの個別辺・対角罫線 | 各辺と明示noFill | 単色・グラデーション・模様と明示的ななし | TableCell.borders: CellBorders |
 | 音声・動画 | 内部/外部参照・content type | 埋込の作成・差し替え・再生設定、外部参照は保持だけ | Slide.addMedia / Element.editMedia、再生・変換・表紙の抽出なし |
-| コメント | 従来コメント・新thread/reply・作者・位置 | 原本を保持・変更を拒否 | Slide.comments、元の構造はNativeDetails |
+| コメント | 従来コメント・新thread/reply・作者・位置 | 作成・返信・解決・固定先・変更・削除（新しい形式と従来形式） | Slide.addComment / editComment、WriteOptions.commentStyle、従来形式で表せない内容は損失 |
 | ODPセルの型付き値・式 | 型・字句キャッシュ・通貨・原本式 | 未提供 | TableCell.value / formula、再計算なし |
 | PPTX表の展開予算 | 文書/選択slideのmaxTableCells | 対象外 | source master/layoutは読取呼出ごとの予算 |
 | PPTX継承style | placeholder・theme matrix・フォントと出典 | 読取結果のみ、原本に適用しない | resolveElement、曖昧/未知参照は診断 |
@@ -152,8 +153,9 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | Keynote復号 | iwpv2 v2/f1、PBKDF2SHA1/AES128 | 再暗号化なし、Keynote保存なし | 末尾20bytes未解釈、現行15.4の架空文書で検証 |
 | Keynoteの文字書式・表・chart・build | UTF16 run/style・v5セル・疎なgrid・build/chunk・transition | 読取専用、保存を拒否 | 式token/結合/軸の確認済みsubset、未知属性はwire索引 |
 | ODP埋込chart | local-table/range・疎なseries・軸/全XML構造 | 読取専用、保存を拒否 | 単純A1範囲、外部データ・計算・描画なし |
-| PPTX数式構造 | OMMLの型・引数境界・段落内順序 | 数式を残した周囲の編集・削除、作成は拒否 | TextRun.equation、構造はNativeDetails、計算/描画なし |
-| PPTX図形の3D属性 | 直接camera/light・押出し・bevel・色 | 原本保持・変更/新規生成を拒否 | Element.scene3D / shape3D、詳細はNativeDetails、描画なし |
+| PPTX数式構造 | OMMLの型・引数境界・段落内順序 | 構造かLaTeXの一部から作成・置き換え、読めない構造は元の場所にだけ保存 | TextRun.equation / Slide.addEquation、計算/描画なし |
+| PPTX図形の3D属性 | 直接camera/light・押出し・bevel・色 | 作成・変更・削除、型にない属性は残す | Element.scene3D / shape3D、詳細はNativeDetails、描画なし |
+| 3Dモデル（GLB） | 資源・代わりの画像・向き | 埋込の作成、枠・向き・代わりの画像の変更 | Slide.addModel3D、資源の入れ替え・外部参照・描画なし |
 | ODP MathML数式 | 内部object・inline・token/引数順・annotation原本 | 未提供 | NativeDetails.Element.equation / TextRun.equation、計算/描画なし |
 | ODP高度図形 | 16命令・viewBox・modifier/guide・text area | 未提供 | EnhancedGeometryとGeometryEvaluator、独自座標評価、未知pathは未解決 |
 | 追加文字外観とDrawingML効果 | 間隔・baseline・caps・strike・underline・効果tree | 文字の書式と効果は対応、効果treeの合成は原本を保持 | TextStyle / NativeDetails.DrawingEffect、未知属性は原本 |

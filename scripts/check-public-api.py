@@ -66,6 +66,13 @@ moving.addAnimation(.entrance(.fade), to: heading, start: .afterPrevious); movin
 var playback = Media.Playback(start: .automatically, volume: 0.6); playback.trimStart = .seconds(2)
 let clip = moving.addMedia(Media(video: Asset(data: Data([0]), contentType: "video/mp4"), playback: playback), frame: Rect(x: 0, y: 50, width: 160, height: 90)); moving.addAnimation(.exit(.fade), to: clip)
 try moving.removeElement(id: clip); precondition(moving.animations.count == 2 && moving.transition?.effect.isAuthorable == true)
+var reviewed = Slide(); let target = reviewed.addText("Plan", frame: Rect(x: 0, y: 0, width: 100, height: 40)); let note = reviewed.addComment("Check", author: "Fictional", created: Date(timeIntervalSince1970: 0), on: .element(target))
+try reviewed.editComment(id: note) { $0.replies.append(.init("Done", author: .init("Other", initials: "O"), created: Date(timeIntervalSince1970: 60))); $0.isResolved = true }
+reviewed.addEquation(try Equation(latex: "\\\\frac{1}{2}"), frame: Rect(x: 0, y: 50, width: 100, height: 40)); reviewed.addEquation(Equation(.fraction(.number("1"), .number("2"))), frame: Rect(x: 0, y: 90, width: 100, height: 40))
+try reviewed.addShapeDiagram(ShapeDiagram(.process, nodes: [.init("A"), .init("B", children: [.init("C")])]), frame: Rect(x: 0, y: 140, width: 400, height: 100))
+func modelAPI(_ data: Data, _ poster: Image, _ slide: inout Slide) { slide.addModel3D(Model3D(Asset(data: data, contentType: "model/gltf-binary"), poster: poster, rotation: .init(x: 10)), frame: Rect(x: 0, y: 0, width: 10, height: 10)) }
+try reviewed.editElement(id: target) { $0.shape3D = Shape3D(topBevel: .init(.softRound), depth: 10, material: .metal); $0.scene3D = Scene3D(camera: .isometricTopUp); $0.isDecorative = true; $0.link = .external("https://example.com") }
+precondition(reviewed.comments[0].isResolved && WriteOptions(commentStyle: .classic).commentStyle == .classic && Equation.supportedLaTeXCommands.contains("\\\\frac"))
 let policies: [LossPolicy] = [.reject, .report, .allow(["TXT-003"])]
 precondition(WriteOptions().losses == policies[0])
 func nativeValues(_ p: Presentation, slide: String, element: String) throws -> (NativeDetails.Element?, SourceXMLNode?) {

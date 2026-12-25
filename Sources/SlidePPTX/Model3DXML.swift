@@ -29,9 +29,7 @@ enum Model3DXML {
     }
     /// 図形やスライドを指さない、書式の定まった箇所。
     static func isKnown(_ node: MarkupNode, in parent: MarkupNode?) -> Bool {
-        if node.namespace == namespace { return true }
-        guard node.namespace == markupCompatibilityNamespace else { return false }
-        return frame(in: node) != nil || parent.map { frame(in: $0) != nil } == true
+        node.namespace == namespace || frame(in: node) != nil || parent.map { frame(in: $0) != nil } == true
     }
     static func rotation(_ model: MarkupNode) -> NativeDetails.Rotation3D? {
         guard let node = model.child("trans", ns: namespace)?.child("rot", ns: namespace) else { return nil }

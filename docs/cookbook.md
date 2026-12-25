@@ -172,6 +172,49 @@ slide.addMedia(.init(video: video, poster: try Image(contentsOf: URL(filePath: "
 
 表紙は渡したものを使います。動画からは取り出しません。省くと無地の画像を付け、警告`posterSubstituted`で知らせます。
 
+## コメントを付ける
+
+```swift
+let author = SlideComment.Author("架空 花子", initials: "花")
+let title = slide.addText("架空の計画", frame: .init(x: 60, y: 60, width: 600, height: 60))
+let comment = slide.addComment("数字を確かめる", author: author, created: Date(), on: .element(title))
+try slide.editComment(id: comment) {
+    $0.replies.append(.init("確かめました", author: "架空 太郎", created: Date()))
+    $0.isResolved = true
+}
+let data = try presentation.write(options: .init(commentStyle: .threaded)).data
+```
+
+LibreOfficeで読ませるときは`commentStyle: .classic`を指定します。従来形式には返信・解決・要素への固定がないため、使っていれば損失として保存を止めます。
+
+## 数式を入れる
+
+```swift
+let formula = try Equation(latex: #"x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}"#)
+slide.addEquation(formula, frame: .init(x: 80, y: 200, width: 500, height: 80), style: .init(font: .init(size: 28)))
+```
+
+文中に入れるときは、`TextRun(equation:)`を段落に加えます。使える命令は`Equation.supportedLaTeXCommands`にあります。
+
+## 図解を作る・直す
+
+```swift
+let flow = ShapeDiagram(.process, nodes: [.init("受付", children: [.init("本人確認")]), .init("審査"), .init("契約")])
+try slide.addShapeDiagram(flow, frame: .init(x: 60, y: 180, width: 840, height: 160))
+```
+
+ふつうの図形と接続線のグループになるので、どのアプリでも直せます。既存のSmartArtは、`element.editDiagram { $0.nodes[0].text = .init("申込") }`で文字だけを変えられます。
+
+## 3Dモデルを置く
+
+```swift
+let model = Model3D(try Asset(contentsOf: URL(filePath: "part.glb")), poster: try Image(contentsOf: URL(filePath: "part.png")),
+                    rotation: .init(x: 20, y: 30))
+slide.addModel3D(model, frame: .init(x: 280, y: 90, width: 400, height: 360), alternativeText: "部品の外観")
+```
+
+`poster`は、モデルを描く前と、3Dモデルを読まないアプリで見える画像です。ライブラリは描かないので、同じ向きの画像を渡します。
+
 ## 表の結合と行・列の増減
 
 ```swift
@@ -550,7 +593,7 @@ for element in slide.elements {
     for paragraph in element.text?.paragraphs ?? [] {
         for run in paragraph.runs {
             if let equation = run.equation {
-                // 字句の連結。分数線や総和記号を補った線形式ではない。
+                // 作り直せる数式では、括弧や記号を補った文字。
                 print(equation.lexicalText)
             }
         }
@@ -561,7 +604,7 @@ for element in slide.elements {
 }
 ```
 
-数式の構造（分数・添字・行列など）は`NativeDetails.TextRun.equation`の`root`にある。数式に触れない編集は、数式を元のまま残して保存する。数式の作成・変更と3Dの変更・新規保存は拒否する。位置や表幅の変更では原本を保持する。計算・描画は提供しない。実効値はresolveElementで解決する。
+数式の構造（分数・添字・行列など）は`NativeDetails.TextRun.equation`の`root`にある。数式に触れない編集は、数式を元のまま残して保存する。位置や表幅の変更では原本を保持する。計算・描画は提供しない。実効値はresolveElementで解決する。
 
 ODPの埋込数式・高度図形を読む場合:
 
