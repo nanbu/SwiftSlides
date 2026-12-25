@@ -54,19 +54,21 @@ final class PartEditor {
 
     func make(_ e: Element) throws -> MarkupNode {
         try Task.checkCancellation()
-        try refuseUnsaved(e, comparedTo: nil)
+        try checkSolid(e, comparedTo: nil)
         try checkPlaceholder(e)
         let e = try inheritance.map { try e.placed(in: $0) } ?? e
         guard e.frame != nil || e.placeholder != nil else { throw SlideError.invalidModel("新規要素にはframeが必要です") }
         let xml = xml(elementID: e.id), id = originalIDs.contains(e.id) && UInt32(e.id) != nil ? e.id : nextID(); written[e.id] = id
         let common = xml.p("cNvPr", ["id": id, "name": e.name, "descr": e.alternativeText, "hidden": e.isHidden ? "1" : nil])
+        try patchCommon(common, e, from: nil)
         func properties(_ geometry: ShapeGeometry) throws -> MarkupNode {
             let node = xml.p("spPr")
             if e.frame != nil { node.content.append(.node(xml.transform(e))) }
             if e.placeholder == nil || geometry != .inherited { node.content.append(.node(try xml.geometry(geometry))) }
             try xml.patchFill(node, from: nil, to: e.fill, order: PPTXXML.shapeOrder)
             try xml.patchStroke(in: node, named: "ln", from: nil, to: e.stroke, order: PPTXXML.shapeOrder)
-            try xml.patchEffects(in: node, from: nil, to: e.effects, order: PPTXXML.shapeOrder); return node
+            try xml.patchEffects(in: node, from: nil, to: e.effects, order: PPTXXML.shapeOrder)
+            try xml.patchSolid(in: node, scene: (nil, e.scene3D), shape: (nil, e.shape3D), order: PPTXXML.shapeOrder); return node
         }
         let holder = xml.p("nvPr"); patchPlaceholder(holder, to: e, xml: xml)
         /// 枠はグループに入れられない。
@@ -94,6 +96,7 @@ final class PartEditor {
             let properties = xml.p("grpSpPr", [:], [xml.transform(e, childFrame: group.childFrame)])
             try xml.patchFill(properties, from: nil, to: e.fill, order: PPTXXML.shapeOrder)
             try xml.patchEffects(in: properties, from: nil, to: e.effects, order: PPTXXML.shapeOrder)
+            try xml.patchSolid(in: properties, scene: (nil, e.scene3D), shape: (nil, nil), order: PPTXXML.shapeOrder)
             return xml.p("grpSp", [:], [xml.p("nvGrpSpPr", [:], [common, xml.p("cNvGrpSpPr"), xml.p("nvPr")]), properties] + (try group.children.map(make)))
         case .opaque: throw SlideError.unsafeEdit("未解釈の要素は別の場所へコピーできません")
         case .chart(let chart):
@@ -105,11 +108,14 @@ final class PartEditor {
         case .diagram, .model3D: throw SlideError.unsafeEdit("\(e.content.name)の作成は未対応です")
         }
     }
-    /// 型はあるが、まだ保存できない属性。元の値のままなら通す。
-    private func refuseUnsaved(_ e: Element, comparedTo o: Element?) throws {
-        guard e.scene3D == o?.scene3D, e.shape3D == o?.shape3D else { throw SlideError.unsafeEdit("図形の立体の保存は未対応です") }
-        guard e.link == o?.link else { throw SlideError.unsafeEdit("要素のリンクの保存は未対応です") }
-        guard e.isDecorative == (o?.isDecorative ?? false) else { throw SlideError.unsafeEdit("装飾の指定の保存は未対応です") }
+    /// 立体を持てるのは、図形・線・画像・音声と動画の表紙。グループは見る向きだけを持つ。
+    private func checkSolid(_ e: Element, comparedTo o: Element?) throws {
+        guard e.scene3D != o?.scene3D || e.shape3D != o?.shape3D else { return }
+        switch e.content {
+        case .shape, .connector, .image, .media: break
+        case .group: guard e.shape3D == o?.shape3D else { throw SlideError.unsafeEdit("グループには厚みと素材を指定できません") }
+        default: throw SlideError.unsafeEdit("\(e.content.name)には立体を指定できません")
+        }
     }
 
     // MARK: プレースホルダー
@@ -179,7 +185,7 @@ final class PartEditor {
     }
     private func patch(_ e: Element, original o: Element, node: MarkupNode) throws {
         guard e.content.name == o.content.name else { throw SlideError.unsafeEdit("要素の種類の変更は未対応です") }
-        try refuseUnsaved(e, comparedTo: o)
+        try checkSolid(e, comparedTo: o)
         let xml = xml(elementID: e.id)
         if e.placeholder != o.placeholder {
             try checkPlaceholder(e)
@@ -187,14 +193,15 @@ final class PartEditor {
             patchPlaceholder(holder, to: e, xml: xml)
             for lock in head.children.flatMap(\.children) where lock.isA && ["spLocks", "picLocks", "graphicFrameLocks"].contains(lock.name) { lock.set("noGrp", e.placeholder == nil ? nil : "1") }
         }
-        if e.name != o.name || e.alternativeText != o.alternativeText || e.isHidden != o.isHidden {
-            guard let common = node.children.first(where: { $0.isP && $0.name.hasPrefix("nv") })?.child("cNvPr") else { throw SlideError.unsafeEdit("この要素の名前・代替文・表示の変更は未対応です") }
+        if e.name != o.name || e.alternativeText != o.alternativeText || e.isHidden != o.isHidden || e.link != o.link || e.isDecorative != o.isDecorative {
+            guard let common = node.children.first(where: { $0.isP && $0.name.hasPrefix("nv") })?.child("cNvPr") else { throw SlideError.unsafeEdit("この要素の名前・代替文・表示・リンク・装飾の変更は未対応です") }
             if e.name != o.name { common.set("name", e.name) }
             if e.alternativeText != o.alternativeText { common.set("descr", e.alternativeText) }
             if e.isHidden != o.isHidden { common.set("hidden", e.isHidden ? "1" : nil) }
+            try patchCommon(common, e, from: o)
         }
         try patchPlacement(e, original: o, node: node)
-        if e.fill != o.fill || e.stroke != o.stroke || e.effects != o.effects {
+        if e.fill != o.fill || e.stroke != o.stroke || e.effects != o.effects || e.scene3D != o.scene3D || e.shape3D != o.shape3D {
             let properties = try properties(of: node, e)
             if e.fill != o.fill { try xml.patchFill(properties, from: o.fill, to: e.fill, order: PPTXXML.shapeOrder) }
             if e.stroke != o.stroke {
@@ -202,6 +209,7 @@ final class PartEditor {
                 try xml.patchStroke(in: properties, named: "ln", from: o.stroke, to: e.stroke, order: PPTXXML.shapeOrder)
             }
             try xml.patchEffects(in: properties, from: o.effects, to: e.effects, order: PPTXXML.shapeOrder)
+            try xml.patchSolid(in: properties, scene: (o.scene3D, e.scene3D), shape: (o.shape3D, e.shape3D), order: PPTXXML.shapeOrder)
         }
         switch (e.content, o.content) {
         case (.shape(let new), .shape(let old)):

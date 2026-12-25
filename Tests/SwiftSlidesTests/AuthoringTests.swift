@@ -314,8 +314,6 @@ private func marks(_ data: Data) throws -> [[String]] {
     let base = try Presentation(data: fixture()), image = try Image(data: fixture("fixture.png"))
     let shape = try #require(base.slides[0].elements.firstIndex { $0.preset == "roundRect" }), picture = try #require(base.slides[0].elements.firstIndex { $0.image != nil })
     let changes: [(String, Int, (inout Element) throws -> Void)] = [
-        ("link", shape, { $0.link = .external("https://example.com") }),
-        ("decorative", shape, { $0.isDecorative = true }),
         ("kind", picture, { $0.content = .shape(.init()) })
     ]
     for (name, index, change) in changes {
