@@ -1,7 +1,7 @@
 #!/bin/bash
-# Run the full pre-publish check suite. CI runs this same script, so the list
-# lives in one place. Locally, the python-pptx interop checks are skipped when
-# python-pptx is missing; in CI (CI is set) a missing python-pptx is a failure.
+# Run the full pre-publish check suite. scripts/ci runs this same script on
+# macOS and Linux, so the list lives in one place. The python-pptx interop checks are skipped when
+# python-pptx is missing; with CI set, a missing python-pptx is a failure.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

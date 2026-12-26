@@ -59,6 +59,29 @@ def self_test():
     print('Public-content negative controls: %d passed' % len(bad))
 
 
+def check_history(root, revisions):
+    """Check every file of every revision, reading each distinct name and content once."""
+    first = {}
+    for revision in revisions:
+        tracked = subprocess.check_output(['git', 'ls-tree', '-r', '-z', revision], cwd=root).split(b'\0')
+        for entry in filter(None, tracked):
+            info, name = entry.split(b'\t', 1)
+            _, kind, identity = info.split()
+            if kind != b'blob': raise RuntimeError('unexpected Git entry: ' + entry.decode())
+            first.setdefault((name.decode(), identity), revision)
+    errors = []
+    with subprocess.Popen(['git', 'cat-file', '--batch'], cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as reader:
+        for (name, identity), revision in first.items():
+            reader.stdin.write(identity + b'\n'); reader.stdin.flush()
+            header = reader.stdout.readline().split()
+            if len(header) != 3 or header[1] != b'blob': raise RuntimeError('unreadable Git object: ' + name)
+            data = reader.stdout.read(int(header[2])); reader.stdout.read(1)
+            errors += [revision[:8] + ' ' + problem for problem in check_file(name, data)]
+        reader.stdin.close()
+    if reader.returncode: raise RuntimeError('git cat-file failed')
+    return errors
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--self-test', action='store_true')
@@ -76,11 +99,7 @@ def main():
     if args.history:
         revisions = subprocess.check_output(['git', 'rev-list', '--all'], cwd=root).decode().splitlines()
         if not revisions: raise RuntimeError('empty Git-history evaluation set')
-        for revision in revisions:
-            tracked = subprocess.check_output(['git', 'ls-tree', '-r', '--name-only', '-z', revision], cwd=root).decode().split('\0')
-            for name in filter(None, tracked):
-                data = subprocess.check_output(['git', 'show', revision + ':' + name], cwd=root)
-                errors += [revision[:8] + ' ' + problem for problem in check_file(name, data)]
+        errors += check_history(root, revisions)
     if errors:
         print('\n'.join(errors), file=sys.stderr)
         return 1

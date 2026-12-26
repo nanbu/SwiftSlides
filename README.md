@@ -188,7 +188,7 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 
 架空のpython-pptx由来fixtureと独立した期待値、壊れたZIP/XML/参照の負例、圧縮済bytes保全を検査します。
 macOSのテスト・release build、python-pptxの相互検証、LibreOffice再保存、PowerPoint実アプリで修復なしの作例表示を検証しました。
-CIはPRをLinuxで、mainとタグをmacOS/Linuxで検査。iOS実行・全種類のPowerPointファイルとの互換性は未検証です。
+マージとタグの前に、Macの上でmacOSとLinuxの両方を検査。iOS実行・全種類のPowerPointファイルとの互換性は未検証です。
 
 既定上限:10,000 ZIP entries、合計512MiB展開、1 part128MiB、XML深さ128、2,000,000 nodes。
 上限はプロセスメモリ保証ではありません。DTD/ENTITYを拒否し、外部URLは取得せず、VBAを実行しません。
