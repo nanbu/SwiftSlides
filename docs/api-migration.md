@@ -1,5 +1,16 @@
 # 移行
 
+## 0.9.1から0.10.0
+
+宣言の書き換えは要らない。次の動作に頼っている箇所だけを確かめる。
+
+| 0.9.1 | 0.10.0 |
+|---|---|
+| キャンセル済みのTaskで同期の`write`などが`CancellationError`を投げる | 最後まで進む。止めたいときは`async`版を使うか、呼ぶ前に`Task.checkCancellation()`を呼ぶ |
+| ODPの`dc:creator`にも`creator`を書く | `lastModifiedBy`を書く。両方に同じ名前を残すなら、両方に指定する |
+| PPTXの分類・状態・版・識別子をODPで知らせずに落とす | `MTA-001`の損失になる。認めるなら`losses: .allow(["MTA-001"])` |
+| `deck.slides.removeAll { $0.id == id }` | そのまま使える。リンクも外すなら`try deck.removeSlide(id: id)` |
+
 ## 0.1.0から0.2.0
 
 破壊的変更は0.2.0に集めた。互換用の別名はない。0.1.0のモデルのJSONは読まない。

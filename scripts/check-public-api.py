@@ -25,6 +25,12 @@ let count = try p.editSlide(id: "slide") { slide in
     }
 }
 precondition(count == 1 && p.plainText == "after")
+var ordered = Presentation(slides: [Slide(id: "a"), Slide(id: "b")], metadata: Metadata(lastModifiedBy: "Editor", created: Date(timeIntervalSince1970: 0)))
+let unordered = ordered; ordered.slides[0].addTable(Table(rows: [["Region", "\\(1)"]], columnWidths: [40, 40]), frame: Rect(x: 0, y: 0, width: 80, height: 30), name: "table", alternativeText: "Sales")
+precondition(ordered != unordered && ordered.slide(id: "a")?.element(id: ordered.slides[0].elements[0].id)?.name == "table")
+try ordered.moveSlide(id: "a", to: 1); try ordered.removeSlide(id: "b"); precondition(ordered.slides.map(\\.id) == ["a"])
+precondition(Set([Color.black, .black]).count == 1 && PresentationFormat.allCases.contains(.odp))
+let failure: any Error = SlideError.slideNotFound(id: "x"); precondition(failure.localizedDescription == SlideError.slideNotFound(id: "x").description)
 let spacing = ParagraphStyle(lineSpacing: .points(18)).overlaying(.init(lineSpacing: .percentage(0)))
 precondition(spacing.lineSpacing == .percentage(0))
 let field = TextField(.slideNumber, cachedText: "1")

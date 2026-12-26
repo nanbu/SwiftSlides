@@ -218,8 +218,7 @@ slide.addModel3D(model, frame: .init(x: 280, y: 90, width: 400, height: 360), al
 ## 表の結合と行・列の増減
 
 ```swift
-var table = Table(columnWidths: [120, 80, 80], rowHeights: [30, 30],
-    rows: [[TableCell("地域"), TableCell("売上"), TableCell()], [TableCell("東"), TableCell("120"), TableCell("130")]])
+var table = Table(rows: [["地域", "売上", ""], ["東", "120", "130"]], columnWidths: [120, 80, 80], rowHeight: 30)
 try table.merge(TableRange(rows: 0..<1, columns: 1..<3))
 try table.insertRows(at: 2, count: 2)
 table[2, 0].text = TextBody("西")
@@ -449,6 +448,29 @@ try deck.editSlide(id: slideID) { slide in
 ```
 
 グループのchildrenもIDで検索します。対象不在・重複ID・対象のID変更・クロージャーの失敗では変更を反映しません。モデルの編集だけでは元形式の保存可否は保証しません。
+
+## スライドを探す・移す・消す
+
+```swift
+var deck = try Presentation(contentsOf: URL(filePath: "input.pptx"))
+let ids = deck.slides.map(\.id)
+print(deck.slide(id: ids[0])?.name ?? "")
+try deck.moveSlide(id: ids[1], to: 0)
+try deck.removeSlide(id: ids[0])
+```
+
+`moveSlide`の`to:`は、移した後の位置です。`removeSlide`は、ほかのスライドから消すスライドへのリンクも取り除きます。カスタムスライドショーなど、モデルに現れない参照が残る場合は、保存で拒否します。要素は`Slide.element(id:)`で探せます。グループの中も対象です。
+
+## 文書情報を書く
+
+```swift
+var deck = try Presentation(contentsOf: URL(filePath: "input.pptx"))
+deck.metadata.lastModifiedBy = "編集部"
+deck.metadata.modified = Date()
+try deck.write(to: URL(filePath: "output.pptx"))
+```
+
+日時や名前は自動では入りません。ODPには分類・状態・版・識別子の置き場所がなく、指定すると`MTA-001`の損失になります。
 
 ## 複数の編集を検査してから確定する
 

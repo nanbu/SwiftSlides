@@ -2,6 +2,33 @@
 
 SemVerに従う。1.0未満ではAPI変更をminorで示し、互換性を保証しない。バージョン定数・README・この台帳を同時に更新する。
 
+## [0.10.0] — 2026-12-26
+
+公開済みの宣言は変えていない。動作の変更は、次の節にまとめた。
+
+### 動作の変更
+
+- 同期の読み書きと編集は、キャンセル済みのTaskの中でも最後まで進む。0.9.1までは`CancellationError`になり、画面を閉じるときの保存などが失われることがあった。キャンセルに応じるのは`async`の入口だけになる。`transaction`などを途中で止めるには、クロージャーの中で`Task.checkCancellation()`を呼ぶ。
+- `editSlide(id:_:)`は、対象ではないスライドの中の要素IDを検査しない。文書全体の検査は、これまでどおり保存と`transaction`が行う。
+- ODPの`creator`は`meta:initial-creator`だけに書く。`dc:creator`は、新しい`lastModifiedBy`に対応する。ODPから作成者の名前を消すには、両方をnilにする。
+- `Metadata`の`category`・`contentStatus`・`version`・`identifier`と、整数ではない`revision`は、ODPへ変換すると`MTA-001`の損失になる。0.9.1までは、これらを知らせずに落としていた。既定の`losses: .reject`では、変換が止まる。
+- 日時や最終更新者だけを持つ文書も、Keynoteの交換形式への書き出しで`MTA-001`の損失になる。
+- ほかのスライドへのリンクを外してから元のスライドを消すと、PPTXで保存できる。0.9.1までは、リンクを外しても拒否していた。
+
+### 追加
+
+- `SlideError`が`LocalizedError`に準拠し、`localizedDescription`に説明文が出る。
+- `Presentation`が`Equatable`に、`Color`・`Rect`・`Slide`などの値型が`Hashable`に、`PresentationFormat`が`CaseIterable`に準拠する。
+- `Presentation.slide(id:)`・`moveSlide(id:to:)`・`removeSlide(id:)`と`Slide.element(id:)`。`removeSlide`は、ほかのスライドからのリンクも取り除く。
+- 要素を加えるすべての関数が、`name:`と`alternativeText:`を受け取る。
+- 同じ高さの行で表を作る`Table(rows:columnWidths:rowHeight:style:)`と、文字列リテラルの`TableCell`。
+- `Metadata`に、最終更新者・作成日時・更新日時・印刷日時・改訂番号・言語・分類・状態・版・識別子を加えた。
+
+### 改善
+
+- IDを指定した編集を速くした。100枚×50要素の全要素を一つずつ変える時間は、Mac Studioで5,980ミリ秒から116ミリ秒になった（[測定](docs/performance.md)）。
+- 文書情報の保存は、変えた項目だけを書き換える。
+
 ## [0.9.1] — 2026-12-26
 
 APIの変更はない。
