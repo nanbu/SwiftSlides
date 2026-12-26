@@ -2,6 +2,63 @@
 
 この仕様はAPIと対応境界の正典。初期開発版、API互換性は未保証。
 
+## 0.10.0の契約: 日常の編集と標準プロトコル
+
+公開済みの宣言は変えない。動作が変わるのは、同期APIのキャンセルと、文書情報の扱いである。前の版の節と食い違う点は本節を優先する。
+
+### キャンセル
+
+- Taskのキャンセルに応じるのは`async`の入口だけとする。`read` / `inspect` / `write` / `planWrite` / `convert` / `asset` / `SlideReader`などの`async`版は、開始前と処理の境界で確認し、`CancellationError`を投げる。
+- 同期の入口は、キャンセル済みのTaskの中でも最後まで進む。画面を閉じる処理などから呼んだ同期の保存が、途中で失われない。
+- `editSlide` / `editElement` / `transaction` / `duplicateSlide` / `importSlide`と`FileTarget`の同期`write`には、`async`版がないか、同期の入口として呼ばれるため、キャンセルでは止まらない。止めたい処理は、クロージャーの中で`Task.checkCancellation()`を呼ぶ。throwした編集は反映しない。
+- 内部の確認はTask localで切り替える。第三者codecの中で呼ぶ`Task.checkCancellation()`は変わらない。
+
+### IDを指定した編集の検査範囲
+
+- `editSlide(id:_:)`は、全スライドのIDと、対象スライドの中の要素IDを検査する。ほかのスライドの中の要素IDは検査しない。文書全体の検査は`write` / `planWrite` / `transaction`が行う。
+- `editElement(id:_:)`は、スライドの中の要素IDをクロージャーの前に検査する。後の検査は、子の要素が変わったときだけ行う。
+- 空・重複・欠落・IDの変更をクロージャーの前後で拒否することと、throwで何も変えないことは維持する。
+
+### 標準プロトコル
+
+- `SlideError`は`LocalizedError`に準拠する。`errorDescription`は`description`と同じ。
+- `PresentationFormat`は`CaseIterable`に準拠する。`allCases`は形式名の一覧で、codecの登録や読み書きの可否を表さない。
+- 作成・編集に使う値型は`Hashable`に準拠する。元形式の詳細値・評価用の型は対象外。
+- `Presentation`は`Equatable`に準拠する。内容（寸法・スライド・マスター・文書情報・最初の番号・マクロ・署名の除去）と、保存に使う元の情報（元形式・原本のbytes・ノートの読み取り省略・複製と取り込みの原本）がすべて同じなら等しい。`readWarnings`と`packageParts`は比べない。等しい文書は`SavePlan`の照合でも同じになる。
+
+### スライドの操作と検索
+
+- `Presentation.slide(id:)`と`Slide.element(id:)`は、なければnilを返す。要素はグループの中も探す。
+- `Presentation.moveSlide(id:to:)`は、移した後の位置を受け取る。範囲外は`invalidModel`、対象がなければ`slideNotFound`。
+- `Presentation.removeSlide(id:)`は、スライドと、ほかのスライド・ノート・表・コメント・マスター・レイアウトから、そのスライドへのリンクを取り除く。文字と図形は残す。モデルに現れない参照（カスタムスライドショー、図形のアクションなど）が残れば、これまでどおり保存で`unsafeEdit`として拒否する。
+- 配列から直接消したときの動作は変えない。残したリンクは保存で拒否する。
+
+### 要素と表の作成
+
+- `addText` / `addEquation` / `addShape` / `addLine` / `addConnector` / `addImage` / `addChart` / `addTable` / `addMedia` / `addModel3D` / `addShapeDiagram`は、すべて`name:`と`alternativeText:`を受け取る。既定は空の名前と、代替文なし。
+- `Table(rows:columnWidths:rowHeight:style:)`は、すべての行を同じ高さで作る。既定の高さは29.2ポイント（PowerPointの新しい表と同じ）。
+- `TableCell`は文字列リテラルで書ける。
+
+### 文書情報
+
+`Metadata`に10項目を加える。値は指定されたものだけを保存し、日時や名前を自動で入れない。
+
+| 項目 | PPTX / PPTM（`core.xml`） | ODP（`meta.xml`） |
+|---|---|---|
+| `lastModifiedBy` | `cp:lastModifiedBy` | `dc:creator` |
+| `created` | `dcterms:created` | `meta:creation-date` |
+| `modified` | `dcterms:modified` | `dc:date` |
+| `lastPrinted` | `cp:lastPrinted` | `meta:print-date` |
+| `revision` | `cp:revision` | `meta:editing-cycles`（0以上の整数だけ） |
+| `language` | `dc:language` | `dc:language` |
+| `category` / `contentStatus` / `version` | `cp:`の同じ名前 | 置き場所なし。`MTA-001`の損失 |
+| `identifier` | `dc:identifier` | 置き場所なし。`MTA-001`の損失 |
+
+- 保存では、変えた項目だけを書き換える。読めない日時はnilになり、変えなければ原本のまま残る。
+- 日時はUTCで書き、秒未満はミリ秒まで残す。時差のない日時はUTCとして読む。
+- ODPの`creator`は`meta:initial-creator`に書く。0.9.1までは`dc:creator`にも書いていた。`meta:initial-creator`がない文書では、`dc:creator`を`creator`と`lastModifiedBy`の両方として読む。`creator`がnilで`lastModifiedBy`があるときは、空の`meta:initial-creator`を書いて区別する。名前を文書から消すには、両方をnilにする。
+- Keynoteの交換形式には文書情報が残らない（`MTA-001`）。KeynoteとPPTからは読み取らない。
+
 ## 0.9.1の契約: Keynoteの音声と動画の再生設定
 
 `.key`の音声と動画から、`Media.playback`と動画の表紙を読む。
@@ -400,7 +457,7 @@ ODPはSlideODP、KeynoteはSlideKeynoteの読取専用codec。暗号文書は独
 
 `readAll(contentsOf:options:maxConcurrentReads:) async throws -> [ReadResult]`は構造化TaskGroupで同時文書数を制限する（既定4、正の整数のみ）。結果は入力URL順。失敗・親キャンセルで残りをキャンセルし、子Taskの終了を待ってthrowする。上限は同時処理数で、結果全体・プロセスRSS・全ファイル合計の予算ではない。各ファイルにはPackageLimitsを個別適用する。単一文書内の並行解析は未提供。選択readerの需要駆動AsyncSequenceは下記Hの契約を持つ。
 
-キャンセルは開始前、ZIP entry、展開・圧縮chunk、XML callback、スライド・要素処理の境界で協調的に確認する。`CancellationError`を破損・空データ・警告へ変換しない。第三者codecが確認しない区間、Foundationのファイル読書き、XML文字列生成など単一同期処理を強制中断する契約ではない。URL保存はencode後、一時fileへの64KiB書込境界、fsync前、renameによるatomic確定直前にキャンセルを確認する。最後の確認を通過した後のキャンセルでは保存が成功し得る。確定後にキャンセルエラーを返さない。同一URLの並行書込を直列化する責任は呼出側にある。
+`async`の入口のキャンセルは開始前、ZIP entry、展開・圧縮chunk、XML callback、スライド・要素処理の境界で協調的に確認する。`CancellationError`を破損・空データ・警告へ変換しない。第三者codecが確認しない区間、Foundationのファイル読書き、XML文字列生成など単一同期処理を強制中断する契約ではない。URL保存はencode後、一時fileへの64KiB書込境界、fsync前、renameによるatomic確定直前にキャンセルを確認する。最後の確認を通過した後のキャンセルでは保存が成功し得る。確定後にキャンセルエラーを返さない。同一URLの並行書込を直列化する責任は呼出側にある。
 
 `CodecSet.capabilities(for:)`は登録codecの`CodecCapabilities`を返し、未登録形式は`noCodec`をthrowする。inspect/read/create/edit/preserve/convert/render/playの状態はsupported / partial / preserveOnly / unsupported / notApplicable / unverified。未記載はunverified。第三者codecには全項目unverifiedの既定値を提供する。
 
@@ -479,7 +536,7 @@ Data入口の`Presentation(data:format:options:)`、`Presentation.read(_:format:
 
 `Presentation.editSlide(id:_:)`、`Slide.editElement(id:_:)`、`Element.editText(_:)`はクロージャーの戻り値を返し、正常終了時だけ変更を反映する。対象不在は`slideNotFound(id:)` / `elementNotFound(id:)`、重複・空ID・対象のID変更は`invalidModel`、中身の種類違いは`contentMismatch`で拒否する。elementの検索はgroupのchildrenも含む。slide IDは文書内、element IDはgroupも含めスライド内で一意。同名slideと別slide間の同じelement IDは許容する。editTextは図形だけに使え、opaque・画像・表・connectorへ文字を追加しない。失敗時は値と原本保持情報を維持する。
 
-これらの編集はIDの整合性を検査するモデル操作であり、全書式・元形式の保存可否はwrite/planWriteで検査する。`CodecSet.transaction(_:options:_:)`とumbrellaの`Presentation.transaction(options:_:)`は複数の編集を仮の値へ適用し、現在の元形式（新規ならPPTX、編集後にマクロがあればPPTM）でエンコード検査が成功した場合だけ文書へ反映する。戻り値は検査で生成した`WriteResult(data,warnings)`。`losses`の既定は`write`と同じ`.reject`。クロージャー失敗・不正モデル・危険編集・損失による拒否・キャンセルでは文書を変更しない。ファイルへは保存しない。エンコード時間と出力Dataのメモリが必要で、COW編集の高速性は未測定。第三者codecの検査内容はそのwrite契約に従う。
+これらの編集はIDの整合性を検査するモデル操作であり、全書式・元形式の保存可否はwrite/planWriteで検査する。`CodecSet.transaction(_:options:_:)`とumbrellaの`Presentation.transaction(options:_:)`は複数の編集を仮の値へ適用し、現在の元形式（新規ならPPTX、編集後にマクロがあればPPTM）でエンコード検査が成功した場合だけ文書へ反映する。戻り値は検査で生成した`WriteResult(data,warnings)`。`losses`の既定は`write`と同じ`.reject`。クロージャー失敗・不正モデル・危険編集・損失による拒否では文書を変更しない。ファイルへは保存しない。エンコード時間と出力Dataのメモリが必要で、COW編集の高速性は未測定。第三者codecの検査内容はそのwrite契約に従う。
 
 Presentation(data:)/contentsOf、read、inspect。CodecSetで個別リンクも同じ操作。
 OPCのroot relationshipからmainPart、スライドrelationshipから順序を解決。固定パスを仮定しない。
@@ -578,7 +635,7 @@ PowerPoint実アプリとiOS実行は実際に検証するまで未検証と明�
 
 `SlideReader(data:/contentsOf:codecs:options:)`は不変snapshotと形式別索引を保持する。`summary`、`slideDescriptors`、`slide(id:)`、`asset(at:)`、需要駆動の`slides(selection:)`を提供する。結果は`SlideReadResult(slide,warnings)`で、部分Presentationを生成しない。PPTXはheader/ZIP索引を共有し、本文は要求した1枚だけ解析する。ODPは単一content.xmlを開く時に走査しpage XMLとstyle索引を保持するのでindexは文書サイズに比例する。全CRC検査・file監視・bounded asset cacheは提供しない。URL入口はファイルをmemoryへ読み取るsnapshotで、元URLの後日の変更には影響されない。
 
-`FileTarget`は出力Dataを同じディレクトリの専用一時fileへ分割書込みし、キャンセル・write/fsync/rename失敗では元の保存先を保持する。確定直前にキャンセル確認し、rename後にキャンセル失敗を返さない。既存URL保存とSavePlan保存も同じ経路を使う。これはエンコード済Dataのsinkで、StreamingWriter・メモリ一定のエンコードではない。失敗検査はENOSPCの注入と専用16MiB HFS+ volumeでの実容量不足を別々に確認する。既存fileのpermissionは維持するがACL/xattr転送、directory fsyncによる停電耐性は保証しない。
+`FileTarget`は出力Dataを同じディレクトリの専用一時fileへ分割書込みし、`async`版のキャンセル・write/fsync/rename失敗では元の保存先を保持する。確定直前にキャンセル確認し、rename後にキャンセル失敗を返さない。既存URL保存とSavePlan保存も同じ経路を使う。これはエンコード済Dataのsinkで、StreamingWriter・メモリ一定のエンコードではない。失敗検査はENOSPCの注入と専用16MiB HFS+ volumeでの実容量不足を別々に確認する。既存fileのpermissionは維持するがACL/xattr転送、directory fsyncによる停電耐性は保証しない。
 
 ## Keynoteの原本索引と読取（G・追加実装）
 
