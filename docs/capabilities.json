@@ -228,7 +228,7 @@
       "operation": "edit",
       "fixture": "macro.pptm",
       "fixtureSHA256": "4ad887cd5337aa89f666766bc6bf69c834c2d0ebb153960b92a5c4d56c52846c",
-      "test": "macroDuplicatePreservesVBAAndCloneCancellationIsAtomic",
+      "test": "macroDuplicatePreservesVBAAndFinishesInACancelledTask",
       "scope": "架空VBAを持つPPTMの同文書内複製と元VBA圧縮payload保持。マクロの実行・別資料取り込みは行わない。"
     },
     {
