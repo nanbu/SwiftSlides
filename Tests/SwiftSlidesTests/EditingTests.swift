@@ -91,6 +91,33 @@ private enum EditingFailure: Error { case stopped }
     #expect(deck.slides[0] == original[0])
 }
 
+@Test func idEditingChecksTheEditedSlideAndLeavesOthersToTheWriter() throws {
+    var deck = textPresentation(), other = deck.slides[0]; other.id = "other"; other.elements.append(other.elements[0])
+    deck.slides.append(other)
+    // 対象ではないスライドの重複は、保存で拒否する。
+    try deck.editSlide(id: deck.slides[0].id) { $0.name = "編集" }
+    #expect(deck.slides[0].name == "編集")
+    #expect(throws: SlideError.self) { try deck.write() }
+    #expect(throws: SlideError.self) { try deck.transaction { _ in } }
+    #expect(throws: SlideError.self) { try deck.editSlide(id: "other") { _ in Issue.record("重複したまま呼ばれました") } }
+}
+
+@Test func nestedElementEditingIsAtomicAndRefusesNewDuplicates() throws {
+    func text(_ id: String) -> Element { Element(id: id, content: .shape(.init(text: .init(id)))) }
+    func group(_ id: String, _ children: [Element]) -> Element { Element(id: id, content: .group(.init(children: children, childFrame: .init(x: 0, y: 0, width: 1, height: 1)))) }
+    var slide = Slide(elements: [text("a"), group("outer", [text("b"), group("inner", [text("c")])])])
+    try slide.editElement(id: "c") { try $0.editText { $0 = .init("変更") } }
+    #expect(slide.plainText.contains("変更") && slide.elements[1].children[1].children[0].id == "c")
+    let original = slide
+    #expect(throws: CocoaError.self) { try slide.editElement(id: "c") { $0.name = "破棄"; throw CocoaError(.userCancelled) } }
+    // 葉をグループに変えて、既存のIDを中へ入れる。
+    #expect(throws: SlideError.self) { try slide.editElement(id: "c") { $0.content = group("x", [text("a")]).content } }
+    #expect(throws: SlideError.self) { try slide.editElement(id: "inner") { $0.content = group("x", [text("b")]).content } }
+    #expect(slide == original)
+    try slide.editElement(id: "inner") { $0.content = group("x", [text("d")]).content }
+    #expect(slide.elements[1].children[1].children.map(\.id) == ["d"])
+}
+
 @Test func contentEditingRefusesWrongKindsWithoutCallingBody() throws {
     let image = Image(asset: .init(data: Data([1]), contentType: "image/png")), point = Connector.End.point(.init(x: 0, y: 0))
     for content in [Element.Content.image(image), .table(.init(columnWidths:[10],rowHeights:[10],rows:[[TableCell("A")]])), .group(.init(children: [], childFrame: .init(x: 0, y: 0, width: 1, height: 1))), .connector(.init(start: point, end: point))] {

@@ -3,8 +3,8 @@ import Foundation
 extension Presentation {
     /// 指定IDのスライドを編集し、正常終了時だけ反映する。保存可否はwriterで検査する。
     @discardableResult public mutating func editSlide<R>(id: String, _ body: (inout Slide) throws -> R) throws -> R {
-        try validateIdentities()
-        guard let index = slides.firstIndex(where: { $0.id == id }) else { throw SlideError.slideNotFound(id: id) }
+        let index = try slideIndex(id: id)
+        try validateElementIdentities(slides[index].elements)
         var candidate = slides[index]
         let result = try body(&candidate)
         guard candidate.id == id else { throw SlideError.invalidModel("編集中のスライドIDは変更できません") }
@@ -12,6 +12,18 @@ extension Presentation {
         try OperationCancellation.check()
         slides[index] = candidate
         return result
+    }
+
+    /// 全スライドのIDを確かめ、対象の位置を返す。中の要素は調べない。
+    package func slideIndex(id: String) throws -> Int {
+        var ids: Set<String> = [], found: Int?
+        ids.reserveCapacity(slides.count)
+        for (index, slide) in slides.enumerated() {
+            guard !slide.id.isEmpty, ids.insert(slide.id).inserted else { throw SlideError.invalidModel("空または重複したスライドID") }
+            if slide.id == id { found = index }
+        }
+        guard let found else { throw SlideError.slideNotFound(id: id) }
+        return found
     }
 
     package func validateIdentities() throws {
@@ -33,11 +45,19 @@ extension [Element] {
     package mutating func edit<R>(id: String, _ body: (inout Element) throws -> R) throws -> R {
         try validateElementIdentities(self)
         guard let path = elementPath(id: id, in: self) else { throw SlideError.elementNotFound(id: id) }
-        var candidate = self
-        let result = try editElementValue(in: &candidate, path: path[...], body: body)
-        try validateElementIdentities(candidate)
-        try OperationCancellation.check()
-        self = candidate
+        // 対象だけを写して編集する。throwしたら、まだ何も変えていない。
+        let original = path.dropFirst().reduce(self[path[0]]) { $0.children[$1] }
+        var element = original
+        let result = try body(&element)
+        guard element.id == id else { throw SlideError.invalidModel("編集中の要素IDは変更できません") }
+        if element.children.isEmpty && original.children.isEmpty {
+            try replaceElement(in: &self, path: path[...], with: element)
+        } else {
+            var candidate = self
+            try replaceElement(in: &candidate, path: path[...], with: element)
+            try validateElementIdentities(candidate)
+            self = candidate
+        }
         return result
     }
 }
@@ -83,34 +103,30 @@ extension CodecSet {
 }
 
 private func validateElementIdentities(_ elements: [Element]) throws {
-    var ids: Set<String> = []
-    var pending = elements.map { ($0, 0) }
-    while let (element, depth) = pending.popLast() {
-        try OperationCancellation.check()
+    func visit(_ elements: [Element], depth: Int, _ ids: inout Set<String>) throws {
         guard depth <= 128 else { throw SlideError.invalidModel("要素の階層が深すぎます") }
-        guard !element.id.isEmpty, ids.insert(element.id).inserted else { throw SlideError.invalidModel("空または重複した要素ID") }
-        pending.append(contentsOf: element.children.map { ($0, depth + 1) })
+        for index in elements.indices {
+            guard !elements[index].id.isEmpty, ids.insert(elements[index].id).inserted else { throw SlideError.invalidModel("空または重複した要素ID") }
+            if case .group(let group) = elements[index].content, !group.children.isEmpty { try visit(group.children, depth: depth + 1, &ids) }
+        }
     }
+    try OperationCancellation.check()
+    var ids = Set<String>(minimumCapacity: elements.count)
+    try visit(elements, depth: 0, &ids)
 }
 
 private func elementPath(id: String, in elements: [Element]) -> [Int]? {
     for index in elements.indices {
         if elements[index].id == id { return [index] }
-        if let child = elementPath(id: id, in: elements[index].children) { return [index] + child }
+        if case .group(let group) = elements[index].content, let child = elementPath(id: id, in: group.children) { return [index] + child }
     }
     return nil
 }
 
-private func editElementValue<R>(in elements: inout [Element], path: ArraySlice<Int>,
-                               body: (inout Element) throws -> R) throws -> R {
+private func replaceElement(in elements: inout [Element], path: ArraySlice<Int>, with element: Element) throws {
     let index = path.first!
-    if path.count > 1 {
-        guard case .group(var group) = elements[index].content else { throw SlideError.invalidModel("要素の階層が不正です") }
-        let result = try editElementValue(in: &group.children, path: path.dropFirst(), body: body)
-        elements[index].content = .group(group); return result
-    }
-    let id = elements[index].id
-    let result = try body(&elements[index])
-    guard elements[index].id == id else { throw SlideError.invalidModel("編集中の要素IDは変更できません") }
-    return result
+    guard path.count > 1 else { elements[index] = element; return }
+    guard case .group(var group) = elements[index].content else { throw SlideError.invalidModel("要素の階層が不正です") }
+    try replaceElement(in: &group.children, path: path.dropFirst(), with: element)
+    elements[index].content = .group(group)
 }
