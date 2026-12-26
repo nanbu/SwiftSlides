@@ -84,11 +84,17 @@ public enum SlideError: Error, Sendable, Equatable, CustomStringConvertible, Loc
 }
 /// 宣言サイズとXML解析量の上限。プロセスメモリ予算ではない。
 public struct PackageLimits: Sendable {
+    /// 文書の中のパーツの数の上限。
     public var maxEntries: Int
+    /// 展開した大きさの合計の上限（bytes）。
     public var maxExpandedBytes: Int
+    /// 一つのパーツを展開した大きさの上限（bytes）。
     public var maxPartBytes: Int
+    /// XMLの入れ子の深さの上限。
     public var maxXMLDepth: Int
+    /// XMLの要素の数の上限。
     public var maxXMLNodes: Int
+    /// 表のセルの数の上限。
     public var maxTableCells: Int
     public init(maxEntries: Int = 10_000, maxExpandedBytes: Int = 512 << 20, maxPartBytes: Int = 128 << 20, maxXMLDepth: Int = 128, maxXMLNodes: Int = 2_000_000, maxTableCells: Int = 1_000_000) {
         self.maxEntries = maxEntries; self.maxExpandedBytes = maxExpandedBytes; self.maxPartBytes = maxPartBytes; self.maxXMLDepth = maxXMLDepth; self.maxXMLNodes = maxXMLNodes; self.maxTableCells = maxTableCells
@@ -96,9 +102,11 @@ public struct PackageLimits: Sendable {
 }
 /// モデルを構築せず検査する際の設定。
 public struct InspectOptions: Sendable {
+    /// 読み取る量の上限。
     public var limits: PackageLimits
     public init(limits: PackageLimits = .init()) { self.limits = limits }
 }
+/// 文書を読み取るときの設定。
 public struct ReadOptions: Sendable {
     /// 展開済み索引パーツの共有cache上限。file readerの圧縮cacheBytesとは別枠。
     public var indexedCacheBytes: Int = 8 << 20
@@ -107,7 +115,9 @@ public struct ReadOptions: Sendable {
     public var geometryProvider: (@Sendable (CustomGeometryRequest) throws -> EnhancedGeometry?)?
     /// 外部workbookを呼出側が明示的に供給する。libraryはネットワーク取得しない。
     public var workbookProvider: (@Sendable (PartReference) throws -> Data)?
+    /// 読み取る量の上限。
     public var limits: PackageLimits
+    /// 発表者のノートを読むか。falseでも、同じ形式への保存では元のノートを残す。
     public var includesNotes: Bool
     public init(limits: PackageLimits = .init(), includesNotes: Bool = true,
                 indexedCacheBytes: Int = 8 << 20, odfTransformAngleUnit: ODFTransformAngleUnit = .radians,
@@ -147,10 +157,13 @@ public enum LossPolicy: Sendable, Hashable, Codable {
         }
     }
 }
+/// 文書を保存するときの設定。
 public struct WriteOptions: Sendable, Hashable, Codable {
+    /// 保存で失う内容の扱い。
     public var losses: LossPolicy
     /// PPTXのコメントの形式。すでにコメントを持つスライドでは元の形式を保ち、ODPには影響しない。
     public var commentStyle: CommentStyle
+    /// 出力を圧縮するか。
     public var compress: Bool
     public init(losses: LossPolicy = .reject, commentStyle: CommentStyle = .threaded, compress: Bool = true) {
         self.losses = losses; self.commentStyle = commentStyle; self.compress = compress
@@ -169,24 +182,35 @@ public struct WriteOptions: Sendable, Hashable, Codable {
 }
 /// 機械的に判定できる警告。part/element単位に件数を集約する。
 public struct ReadResult: Sendable {
+    /// 読み取った文書。
     public var presentation: Presentation
+    /// 読み取ったときの警告。
     public var warnings: [SlideDiagnostic] { presentation.readWarnings }
+    /// 原本をどれだけ保持しているかの概要。
     public var preservationSummary: PreservationSummary { presentation.preservationSummary }
     public init(presentation: Presentation) { self.presentation = presentation }
 }
 /// 保存結果のbytesと編集に伴う警告。
 public struct WriteResult: Sendable {
+    /// 書き出した文書。
     public let data: Data
+    /// 書き出したときの警告。
     public let warnings: [SlideDiagnostic]
     public init(data: Data, warnings: [SlideDiagnostic] = []) { self.data = data; self.warnings = warnings }
 }
 /// 全スライドをモデル化せずに取得する情報。
 public struct PresentationSummary: Sendable, Codable {
+    /// 文書の形式。
     public var format: PresentationFormat
+    /// スライドの大きさ。
     public var size: Size
+    /// スライドの数。
     public var slideCount: Int
+    /// 文書の題名や作成者などの情報。
     public var metadata: Metadata
+    /// 文書の中のパーツの一覧。
     public var parts: [PackagePart]
+    /// パーツを展開した大きさの合計（bytes）。
     public var expandedBytes: Int { parts.reduce(0) { $0 + $1.expandedSize } }
     public init(format: PresentationFormat, size: Size, slideCount: Int, metadata: Metadata, parts: [PackagePart]) { self.format = format; self.size = size; self.slideCount = slideCount; self.metadata = metadata; self.parts = parts }
 }
@@ -203,10 +227,13 @@ extension PresentationCodec {
     /// 従来の第三者codecは能力を宣言しなくても利用できる。
     public var capabilities: CodecCapabilities { .init(format: format) }
 }
+/// 一つの形式の読み書き。使う形式だけを`CodecSet`に渡す。
 public struct Codec: Sendable {
     package let implementation: any PresentationCodec
     package let identity = UUID()
+    /// 対応する形式。
     public var format: PresentationFormat { implementation.format }
+    /// 独自の実装から作る。
     public init(_ implementation: any PresentationCodec) { self.implementation = implementation }
 }
 /// アプリがリンクする形式を明示的に選ぶ。
@@ -214,6 +241,7 @@ public struct CodecSet: Sendable {
     private let codecs: [PresentationFormat: Codec]
     /// 最初の登録順。再登録では実装だけを置き換える。
     public let formats: [PresentationFormat]
+    /// 使う形式を選ぶ。同じ形式を重ねると、後のものを使う。
     public init(_ codecs: [Codec]) {
         var implementations: [PresentationFormat: Codec] = [:]
         var formats: [PresentationFormat] = []
@@ -223,33 +251,47 @@ public struct CodecSet: Sendable {
         self.codecs = implementations
         self.formats = formats
     }
+    /// その形式が登録されているか。
     public func contains(_ format: PresentationFormat) -> Bool { codecs[format] != nil }
+    /// その形式のcodec。登録がなければ`noCodec`。
     public func codec(for format: PresentationFormat) throws -> Codec {
         guard let codec = codecs[format] else { throw SlideError.noCodec(for: format) }
         return codec
     }
     package func codec(_ format: PresentationFormat) throws -> any PresentationCodec { try codec(for: format).implementation }
+    /// その形式で何ができるか。登録がなければ`noCodec`。
     public func capabilities(for format: PresentationFormat) throws -> CodecCapabilities { try codec(format).capabilities }
+    /// 文書を読み取り、警告とともに返す。形式を省くと内容から判定する。
     public func read(_ data: Data, format: PresentationFormat? = nil, options: ReadOptions = .init()) throws -> ReadResult { try readSync(data, format: format, options: options) }
+    /// ファイルを読み取り、警告とともに返す。形式を省くと内容から判定する。
     public func read(contentsOf url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init()) throws -> ReadResult { try readURLSync(url, format: format, options: options) }
+    /// スライドをモデルにせず、文書の概要だけを読む。
     public func inspect(_ data: Data, format: PresentationFormat? = nil, options: InspectOptions = .init()) throws -> PresentationSummary { try inspectSync(data, format: format, options: options) }
+    /// スライドをモデルにせず、ファイルの概要だけを読む。
     public func inspect(contentsOf url: URL, format: PresentationFormat? = nil, options: InspectOptions = .init()) throws -> PresentationSummary { try inspectURLSync(url, format: format, options: options) }
+    /// 文書を書き出す。形式を省くと元の形式、新しい文書ではPPTXになる。
     public func write(_ presentation: Presentation, as format: PresentationFormat? = nil, options: WriteOptions = .init()) throws -> WriteResult { try writeSync(presentation, format: format, options: options) }
     /// atomicでbytesを保存する。警告を戻り値に含める。
     public func write(_ presentation: Presentation, to url: URL, as format: PresentationFormat? = nil, options: WriteOptions = .init()) throws -> WriteResult { try writeURLSync(presentation, to: url, format: format, options: options) }
 
     /// 読み取って別の形式で保存する。読み取りと保存の両方の警告を返す。読み取りの警告は、失う内容に数えない。
     public func convert(_ source: URL, to output: URL, as format: PresentationFormat, readOptions: ReadOptions = .init(), writeOptions: WriteOptions = .init()) throws -> WriteResult { try convertSync(source, to: output, format: format, readOptions: readOptions, writeOptions: writeOptions) }
+    /// ファイルを読み取り、別の形式で保存する。読み取りと書き込みの警告を返す。
     @concurrent public func convert(_ source: URL, to output: URL, as format: PresentationFormat, readOptions: ReadOptions = .init(), writeOptions: WriteOptions = .init()) async throws -> WriteResult { try OperationCancellation.observing { try convertSync(source, to: output, format: format, readOptions: readOptions, writeOptions: writeOptions) } }
 
     /// 呼出元Actorを占有せず解析する。キャンセルは協調的。
     @concurrent public func read(_ data: Data, format: PresentationFormat? = nil, options: ReadOptions = .init()) async throws -> ReadResult { try OperationCancellation.observing { try readSync(data, format: format, options: options) } }
+    /// ファイルを読み取り、警告とともに返す。形式を省くと内容から判定する。
     @concurrent public func read(contentsOf url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init()) async throws -> ReadResult { try OperationCancellation.observing { try readURLSync(url, format: format, options: options) } }
+    /// スライドをモデルにせず、文書の概要だけを読む。
     @concurrent public func inspect(_ data: Data, format: PresentationFormat? = nil, options: InspectOptions = .init()) async throws -> PresentationSummary { try OperationCancellation.observing { try inspectSync(data, format: format, options: options) } }
+    /// スライドをモデルにせず、ファイルの概要だけを読む。
     @concurrent public func inspect(contentsOf url: URL, format: PresentationFormat? = nil, options: InspectOptions = .init()) async throws -> PresentationSummary { try OperationCancellation.observing { try inspectURLSync(url, format: format, options: options) } }
+    /// 文書を書き出す。形式を省くと元の形式、新しい文書ではPPTXになる。
     @concurrent public func write(_ presentation: Presentation, as format: PresentationFormat? = nil, options: WriteOptions = .init()) async throws -> WriteResult { try OperationCancellation.observing { try writeSync(presentation, format: format, options: options) } }
     /// 一時fileへの分割書込境界とatomic確定直前にキャンセル確認。確定後には確認しない。
     @concurrent public func write(_ presentation: Presentation, to url: URL, as format: PresentationFormat? = nil, options: WriteOptions = .init()) async throws -> WriteResult { try OperationCancellation.observing { try writeURLSync(presentation, to: url, format: format, options: options) } }
+    /// 複数のファイルを、同時に読む数を限って読み取る。結果は渡した順に並び、一つでも失敗するとthrowする。
     @concurrent public func readAll(contentsOf urls: [URL], format: PresentationFormat? = nil, options: ReadOptions = .init(), maxConcurrentReads: Int = 4) async throws -> [ReadResult] {
         try await boundedMap(urls, maxConcurrent: maxConcurrentReads) { url in
             try await self.read(contentsOf: url, format: format, options: options)

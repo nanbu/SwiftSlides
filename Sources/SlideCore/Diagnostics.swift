@@ -30,7 +30,9 @@ public struct DiagnosticCode: RawRepresentable, Sendable, Hashable, Codable, Exp
     public static let posterSubstituted: Self = "posterSubstituted"
 }
 
+/// 読み取りと書き込みのどちらで生じたか。
 public enum DiagnosticStage: String, Sendable, Codable { case read, write }
+/// 診断の重さ。`error`は保存を止める理由。
 public enum DiagnosticSeverity: String, Sendable, Codable { case information, warning, error }
 /// 未解釈の原本保持と意味の解決・書換えを区別する。
 public enum DiagnosticAction: String, Sendable, Codable {
@@ -45,9 +47,13 @@ public enum DiagnosticAction: String, Sendable, Codable {
 
 /// 判明した位置だけを記録する。sourceElementはXML名等でありモデルIDではない。
 public struct DiagnosticLocation: Sendable, Hashable, Codable {
+    /// 文書の中のパーツのパス。
     public var part: String
+    /// 元形式での要素の名前。
     public var sourceElement: String
+    /// スライドのID。分からなければnil。
     public var slideID: String?
+    /// 要素のID。分からなければnil。
     public var elementID: String?
     public init(part: String, sourceElement: String, slideID: String? = nil, elementID: String? = nil) {
         self.part = part; self.sourceElement = sourceElement; self.slideID = slideID; self.elementID = elementID
@@ -56,13 +62,21 @@ public struct DiagnosticLocation: Sendable, Hashable, Codable {
 
 /// 読み書きの警告を機能・位置・処理内容とともに示す。
 public struct SlideDiagnostic: Sendable, Hashable, Codable {
+    /// 診断の種類。判定にはこの値を使う。
     public var code: DiagnosticCode
+    /// 関係する機能のID。分からなければnil。
     public var feature: FeatureID?
+    /// 診断の重さ。
     public var severity: DiagnosticSeverity
+    /// 読み取りと書き込みのどちらで生じたか。
     public var stage: DiagnosticStage
+    /// その内容をどう扱ったか。
     public var action: DiagnosticAction
+    /// 生じた場所。
     public var location: DiagnosticLocation
+    /// 同じ場所で生じた回数。
     public var count: Int
+    /// 人が読む説明。版によって変わるので、判定には使わない。
     public var message: String
     public init(code: DiagnosticCode, feature: FeatureID? = nil, severity: DiagnosticSeverity = .warning,
                 stage: DiagnosticStage, action: DiagnosticAction, location: DiagnosticLocation, count: Int = 1, message: String) {

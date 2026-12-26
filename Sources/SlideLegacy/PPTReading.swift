@@ -11,7 +11,10 @@ package struct PPTLegacyCodec: SlideReadingCodec {
     package func inspect(_ data: Data, options: InspectOptions) throws -> PresentationSummary { try LegacyPPTSource(data, options: .init(limits: options.limits)).summary }
     package func write(_ presentation: Presentation, options: WriteOptions) throws -> WriteResult { throw SlideError.unsafeEdit(detail: "旧PPTは読取専用です") }
 }
-extension Codec { public static let ppt = Codec(PPTLegacyCodec()) }
+extension Codec {
+    /// PowerPoint 97〜2003のPPTの読み取り。
+    public static let ppt = Codec(PPTLegacyCodec())
+}
 
 private struct PPTRecord {
     let type: UInt16, instance: UInt16, version: UInt16, offset: Int, payload: Range<Int>

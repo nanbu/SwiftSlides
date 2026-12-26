@@ -77,10 +77,15 @@ extension Element {
         if case .shape(let value) = content { shape = value }
         return try edit("shape", shape.map { $0.text ?? TextBody() }, { text in var shape = shape!; shape.text = text; return .shape(shape) }, body)
     }
+    /// 画像を編集する。画像でなければ`contentMismatch`、throwすると何も変えない。
     @discardableResult public mutating func editImage<R>(_ body: (inout Image) throws -> R) throws -> R { try edit("image", image, Content.image, body) }
+    /// 表を編集する。表でなければ`contentMismatch`、throwすると何も変えない。
     @discardableResult public mutating func editTable<R>(_ body: (inout Table) throws -> R) throws -> R { try edit("table", table, Content.table, body) }
+    /// チャートを編集する。チャートでなければ`contentMismatch`、throwすると何も変えない。
     @discardableResult public mutating func editChart<R>(_ body: (inout Chart) throws -> R) throws -> R { try edit("chart", chart, Content.chart, body) }
+    /// SmartArtを編集する。SmartArtでなければ`contentMismatch`、throwすると何も変えない。
     @discardableResult public mutating func editDiagram<R>(_ body: (inout Diagram) throws -> R) throws -> R { try edit("diagram", diagram, Content.diagram, body) }
+    /// 音声または動画を編集する。種類が違えば`contentMismatch`、throwすると何も変えない。
     @discardableResult public mutating func editMedia<R>(_ body: (inout Media) throws -> R) throws -> R { try edit("media", media, Content.media, body) }
 }
 

@@ -2,44 +2,71 @@ import Foundation
 
 /// ポイント単位のサイズ。1 pt = 1/72 inch = 12,700 EMU。
 public struct Size: Sendable, Hashable, Codable {
+    /// 幅（pt）。
     public var width: Double
+    /// 高さ（pt）。
     public var height: Double
     public init(width: Double, height: Double) { self.width = width; self.height = height }
+    /// 16:9の標準の大きさ。960×540ポイント。
     public static let widescreen = Size(width: 960, height: 540)
+    /// 4:3の標準の大きさ。720×540ポイント。
     public static let standard = Size(width: 720, height: 540)
 }
+/// ポイント単位の位置。右と下が正。
 public struct Point: Sendable, Hashable, Codable {
+    /// 左端からの距離（pt）。
     public var x: Double
+    /// 上端からの距離（pt）。
     public var y: Double
     public init(x: Double, y: Double) { self.x = x; self.y = y }
 }
 /// ポイント単位の矩形。グループ内では親のローカル座標。
 public struct Rect: Sendable, Hashable, Codable {
+    /// 左端の位置（pt）。
     public var x: Double
+    /// 上端の位置（pt）。
     public var y: Double
+    /// 幅（pt）。
     public var width: Double
+    /// 高さ（pt）。
     public var height: Double
     public init(x: Double, y: Double, width: Double, height: Double) { self.x = x; self.y = y; self.width = width; self.height = height }
+    /// 左端の位置。`x`と同じ。
     public var minX: Double { x }
+    /// 上端の位置。`y`と同じ。
     public var minY: Double { y }
+    /// 右端の位置。
     public var maxX: Double { x + width }
+    /// 下端の位置。
     public var maxY: Double { y + height }
+    /// 横の中央の位置。
     public var midX: Double { x + width / 2 }
+    /// 縦の中央の位置。
     public var midY: Double { y + height / 2 }
+    /// 大きさ。
     public var size: Size { .init(width: width, height: height) }
+    /// 各辺を内側へ縮めた矩形を返す。負の値では広がる。
     public func inset(by i: Insets) -> Rect { .init(x: x + i.left, y: y + i.top, width: width - i.left - i.right, height: height - i.top - i.bottom) }
 }
 /// 各辺からの長さ（pt）または割合。
 public struct Insets: Sendable, Hashable, Codable {
+    /// 上辺からの長さ。
     public var top: Double
+    /// 左辺からの長さ。
     public var left: Double
+    /// 下辺からの長さ。
     public var bottom: Double
+    /// 右辺からの長さ。
     public var right: Double
     public init(top: Double = 0, left: Double = 0, bottom: Double = 0, right: Double = 0) { self.top = top; self.left = left; self.bottom = bottom; self.right = right }
+    /// 四辺を同じ長さにする。
     public init(_ all: Double) { self.init(top: all, left: all, bottom: all, right: all) }
+    /// 四辺とも0。
     public static let zero = Insets()
 }
+/// 要素の集まり。子の座標は、グループの中のローカル座標。
 public struct Group: Sendable, Hashable, Codable {
+    /// グループの中の要素。後のものほど前面に重なる。
     public var children: [Element]
     /// 子の座標領域。`Element.frame`へ縮尺して配置される。
     public var childFrame: Rect
@@ -49,11 +76,13 @@ public struct Group: Sendable, Hashable, Codable {
 public struct OpaqueContent: Sendable, Hashable, Codable {
     /// 元形式での種類（`oleObj`、`contentPart`など）。
     public let kind: String
+    /// 内容の短い説明。表示や調査に使う。
     public let summary: String
     package init(kind: String, summary: String) { self.kind = kind; self.summary = summary }
 }
 /// スライド上の一つの要素。共通の属性と、種類ごとの`content`を持つ。idはスライド内で一意。
 public struct Element: Sendable, Hashable, Codable, Identifiable {
+    /// 要素の種類と、その内容。
     public enum Content: Sendable, Hashable, Codable {
         indirect case shape(Shape)
         indirect case connector(Connector)
@@ -83,18 +112,23 @@ public struct Element: Sendable, Hashable, Codable, Identifiable {
         case isHidden, fill, stroke, box = "extra", alternativeText, isDecorative
     }
     public var id: String
+    /// 要素の名前。選択ウィンドウに出る。重複してもよい。
     public var name: String
     private var contentStorage: Content
     private var frameStorage: Rect?
     private var rotationStorage: Double
     private var flipHStorage: Bool
     private var flipVStorage: Bool
+    /// 表示しないか。
     public var isHidden: Bool
+    /// 塗り。nilは継承、`.none`は塗りなし。
     public var fill: Fill?
+    /// 輪郭または線。nilは継承、`.none`は線なし。
     public var stroke: Stroke?
     private var box: Box<Extra>?
     /// 画像だけでなく、チャート・動画・図解にも付ける。
     public var alternativeText: String?
+    /// 飾りか。trueの要素は、読み上げの対象から外れる。
     public var isDecorative: Bool
 
     private subscript<T: Equatable>(extra key: WritableKeyPath<Extra, T?>) -> T? {
@@ -105,17 +139,26 @@ public struct Element: Sendable, Hashable, Codable, Identifiable {
             value[keyPath: key] = newValue; box = value == Extra() ? nil : Box(value)
         }
     }
+    /// 影や光彩。nilは継承、`.none`は効果なし。
     public var effects: Effects? { get { self[extra: \.effects] } set { self[extra: \.effects] = newValue } }
+    /// 立体を見る向きと照明。
     public var scene3D: Scene3D? { get { self[extra: \.scene3D] } set { self[extra: \.scene3D] = newValue } }
+    /// 立体の厚みと素材。
     public var shape3D: Shape3D? { get { self[extra: \.shape3D] } set { self[extra: \.shape3D] = newValue } }
+    /// 要素をクリックしたときのリンク。
     public var link: Link? { get { self[extra: \.link] } set { self[extra: \.link] = newValue } }
+    /// レイアウトの枠への結び付き。nilは枠ではない要素。
     public var placeholder: Placeholder? { get { self[extra: \.placeholder] } set { self[extra: \.placeholder] = newValue } }
 
+    /// 要素の種類と内容。種類ごとの編集には`editTable`などを使う。
     public var content: Content { get { contentStorage } set { contentStorage = newValue; adoptConnectorPoints() } }
     /// nilは継承または未指定。サイズを計算した結果ではない。
     public var frame: Rect? { get { frameStorage } set { frameStorage = newValue; updateConnectorPoints() } }
+    /// 回転（時計回りの度）。
     public var rotation: Double { get { rotationStorage } set { rotationStorage = newValue; updateConnectorPoints() } }
+    /// 左右を反転するか。
     public var isFlippedHorizontally: Bool { get { flipHStorage } set { flipHStorage = newValue; updateConnectorPoints() } }
+    /// 上下を反転するか。
     public var isFlippedVertically: Bool { get { flipVStorage } set { flipVStorage = newValue; updateConnectorPoints() } }
 
     /// frameを省いた接続線は、両端の位置からframeを決める。
@@ -165,13 +208,21 @@ public struct Element: Sendable, Hashable, Codable, Identifiable {
         flipHStorage = b.x < a.x; flipVStorage = b.y < a.y
     }
 
+    /// 図形の文字。図形でなければnil。
     public var text: TextBody? { if case .shape(let shape) = contentStorage { shape.text } else { nil } }
+    /// 画像。画像でなければnil。
     public var image: Image? { if case .image(let image) = contentStorage { image } else { nil } }
+    /// 表。表でなければnil。
     public var table: Table? { if case .table(let table) = contentStorage { table } else { nil } }
+    /// チャート。チャートでなければnil。
     public var chart: Chart? { if case .chart(let chart) = contentStorage { chart } else { nil } }
+    /// SmartArt。SmartArtでなければnil。
     public var diagram: Diagram? { if case .diagram(let diagram) = contentStorage { diagram } else { nil } }
+    /// 音声または動画。どちらでもなければnil。
     public var media: Media? { if case .media(let media) = contentStorage { media } else { nil } }
+    /// グループの中の要素。グループでなければ空。
     public var children: [Element] { if case .group(let group) = contentStorage { group.children } else { [] } }
+    /// 図形・表・図解・グループの文字を、改行でつないだもの。
     public var plainText: String {
         switch contentStorage {
         case .shape(let shape): shape.text?.plainText ?? ""
@@ -185,15 +236,23 @@ public struct Element: Sendable, Hashable, Codable, Identifiable {
 /// 一枚のスライド。idはPresentation内で一意。既存スライドのidentityを維持する。
 public struct Slide: Sendable, Hashable, Codable, Identifiable {
     public var id: String
+    /// スライドの名前。重複してもよい。
     public var name: String
+    /// スライドショーで飛ばすか。
     public var isHidden: Bool
+    /// 背景。nilはレイアウトから継承する。
     public var background: Fill?
+    /// 要素。後のものほど前面に重なる。
     public var elements: [Element]
+    /// 発表者のノート。nilはノートなし。
     public var notes: TextBody?
+    /// このスライドへ切り替わるときの動き。nilは指定なし。
     public var transition: SlideTransition?
     /// 再生順。未解釈の項目も`.unmodeled`として順番に残る。
     public var animations: [SlideAnimation]
+    /// コメント。
     public var comments: [SlideComment]
+    /// マスターとレイアウトの図形を表示するか。nilは指定なし。
     public var showsMasterShapes: Bool?
     /// `Presentation.masters`のレイアウトを指すID。nilなら白紙のレイアウトに結び付く。変えるには`changeLayout(ofSlide:to:)`を使う。
     public package(set) var layoutID: String?
@@ -201,6 +260,7 @@ public struct Slide: Sendable, Hashable, Codable, Identifiable {
         self.id = id; self.name = name; self.elements = elements; self.notes = notes; self.background = background
         isHidden = false; transition = nil; animations = []; comments = []; showsMasterShapes = nil; layoutID = nil
     }
+    /// すべての要素の文字を、改行でつないだもの。ノートは含まない。
     public var plainText: String { elements.map(\.plainText).filter { !$0.isEmpty }.joined(separator: "\n") }
     /// テキストボックスを末尾へ追加し、そのIDを返す。
     @discardableResult public mutating func addText(_ text: String, frame: Rect, style: TextStyle = .init(), alignment: TextAlignment? = nil, name: String = "", alternativeText: String? = nil) -> String {
@@ -211,6 +271,7 @@ public struct Slide: Sendable, Hashable, Codable, Identifiable {
         var run = TextRun(equation: equation); run.style = style
         return add(.init(name: name, content: .shape(.init(text: .init(paragraphs: [.init(runs: [run])]), isTextBox: true)), frame: frame), alternativeText)
     }
+    /// 図形を末尾へ追加し、そのIDを返す。
     @discardableResult public mutating func addShape(_ geometry: ShapeGeometry = .rectangle, frame: Rect, fill: Fill? = nil, stroke: Stroke? = nil, text: TextBody? = nil, name: String = "", alternativeText: String? = nil) -> String {
         var element = Element(name: name, content: .shape(.init(geometry, text: text)), frame: frame)
         element.fill = fill; element.stroke = stroke; return add(element, alternativeText)
@@ -238,9 +299,11 @@ public struct Slide: Sendable, Hashable, Codable, Identifiable {
     @discardableResult public mutating func addModel3D(_ model: Model3D, frame: Rect, name: String = "", alternativeText: String? = nil) -> String {
         add(.init(name: name, content: .model3D(model), frame: frame), alternativeText)
     }
+    /// チャートを末尾へ追加し、そのIDを返す。
     @discardableResult public mutating func addChart(_ chart: Chart, frame: Rect, name: String = "", alternativeText: String? = nil) -> String {
         add(.init(name: name, content: .chart(chart), frame: frame), alternativeText)
     }
+    /// 表を末尾へ追加し、そのIDを返す。
     @discardableResult public mutating func addTable(_ table: Table, frame: Rect, name: String = "", alternativeText: String? = nil) -> String {
         add(.init(name: name, content: .table(table), frame: frame), alternativeText)
     }
@@ -292,16 +355,22 @@ public struct Slide: Sendable, Hashable, Codable, Identifiable {
 }
 /// 文書プロパティ。日時・作者は指定された値だけを保存する。
 public struct Metadata: Sendable, Hashable, Codable {
+    /// 題名。
     public var title: String?
+    /// 主題。
     public var subject: String?
     /// 最初に作った人。
     public var creator: String?
     public var description: String?
+    /// キーワード。区切り方は文書のまま。
     public var keywords: String?
     /// 最後に保存した人。
     public var lastModifiedBy: String?
+    /// 作成した日時。
     public var created: Date?
+    /// 最後に保存した日時。自動では変わらない。
     public var modified: Date?
+    /// 最後に印刷した日時。
     public var lastPrinted: Date?
     /// 保存した回数など、文書が持つ改訂の番号。ODPには0以上の整数だけを保存できる。
     public var revision: String?
@@ -325,7 +394,9 @@ public struct Metadata: Sendable, Hashable, Codable {
 }
 /// 形式中立のスライド文書。読み取った原本は値と共に保持される。
 public struct Presentation: Sendable {
+    /// スライドの大きさ。すべてのスライドに共通。
     public var size: Size
+    /// スライド。配列の順に並ぶ。
     public var slides: [Slide]
     /// PPTXのマスターとレイアウト。ほかの形式では空。
     public var masters: [SlideMaster]
@@ -334,14 +405,19 @@ public struct Presentation: Sendable {
         get { masters.first?.theme ?? .init() }
         set { if masters.isEmpty { masters = [.standard(theme: newValue, size: size)] } else { masters[0].theme = newValue } }
     }
+    /// 文書の題名や作成者などの情報。
     public var metadata: Metadata
+    /// 最初のスライドの番号。nilは指定なしで、1から始まる。
     public var firstSlideNumber: Int?
     /// マクロの`vbaProject.bin`。nilにするとマクロを取り除く。実行・解析・生成はしない。
     /// マクロを持つ文書は`write(as: .pptm)`で保存する。
     public var macroProject: Asset?
     package var removesSignatures = false
+    /// 読み取ったときの形式。新しく作った文書ではnil。
     public package(set) var sourceFormat: PresentationFormat?
+    /// 読み取ったときの警告。その後の編集は反映しない。
     public package(set) var readWarnings: [SlideDiagnostic]
+    /// 読み取った文書の中のパーツの一覧。新しく作った文書では空。
     public package(set) var packageParts: [PackagePart]
     package var storage: Preservation?
     package var slideClones: [String: SlideClone] = [:]
@@ -351,11 +427,13 @@ public struct Presentation: Sendable {
         self.size = size; self.slides = slides; masters = [.standard(theme: theme, size: size)]; self.metadata = metadata
         firstSlideNumber = nil; macroProject = nil; sourceFormat = nil; readWarnings = []; packageParts = []; storage = nil
     }
+    /// すべてのスライドの文字。スライドの間は空行で区切る。
     public var plainText: String { slides.map(\.plainText).joined(separator: "\n\n") }
     /// 文書の中のパーツを必要時に展開・CRC検査する。
     public func asset(at path: String) throws -> Data {
         try assetSync(at: path)
     }
+    /// 読み取った文書の中のパーツを、必要なときに展開して返す。
     @concurrent public func asset(at path: String) async throws -> Data { try OperationCancellation.observing { try assetSync(at: path) } }
     private func assetSync(at path: String) throws -> Data {
         try OperationCancellation.check()
@@ -372,6 +450,7 @@ public struct Presentation: Sendable {
         guard let data = try asset.suppliedData() else { throw SlideError.missingPart(path: "外部の資源は取得しません") }
         return data
     }
+    /// 電子署名の有無。
     public enum SignatureStatus: Sendable, Hashable {
         case unsigned
         /// 有効性は検証していない。
@@ -398,9 +477,13 @@ public struct Presentation: Sendable {
 }
 /// パッケージパーツの検査情報。expandedSizeは宣言値でありメモリ使用量ではない。
 public struct PackagePart: Sendable, Hashable, Codable {
+    /// 文書の中のパス。
     public var path: String
+    /// 内容の種類。分からなければnil。
     public var contentType: String?
+    /// 圧縮された大きさ（bytes）。
     public var compressedSize: Int
+    /// 展開したときの大きさ（bytes）。文書に書かれた値。
     public var expandedSize: Int
     public init(path: String, contentType: String?, compressedSize: Int, expandedSize: Int) { self.path = path; self.contentType = contentType; self.compressedSize = compressedSize; self.expandedSize = expandedSize }
 }

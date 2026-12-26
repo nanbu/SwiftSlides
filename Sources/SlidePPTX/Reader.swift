@@ -37,7 +37,9 @@ package struct PPTXCodec: PreservationInspectingCodec, SlideImportingCodec {
     }
 }
 extension Codec {
+    /// PPTXの読み書き。
     public static let pptx = Codec(PPTXCodec())
+    /// マクロを持つPPTMの読み書き。
     public static let pptm = Codec(PPTXCodec(macroEnabled: true))
 }
 

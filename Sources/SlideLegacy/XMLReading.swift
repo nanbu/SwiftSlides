@@ -12,7 +12,9 @@ package struct LegacyXMLCodec: SlideReadingCodec {
     package func write(_ presentation: Presentation, options: WriteOptions) throws -> WriteResult { throw SlideError.unsafeEdit(detail: "旧XML codecは読取専用です") }
 }
 extension Codec {
+    /// XMLを使う、古いKeynoteの形式の読み取り。
     public static let keynoteLegacy = Codec(try! LegacyXMLCodec(format: .keynoteLegacy))
+    /// OpenOffice.org 1.xのSXIの読み取り。
     public static let sxi = Codec(try! LegacyXMLCodec(format: .sxi))
 }
 private struct LegacyXMLSource: NativeSlideSource {

@@ -3,13 +3,17 @@ import Foundation
 /// 文書順のスライドidentity。本文を含まない。
 public struct SlideDescriptor: Sendable, Equatable, Codable, Identifiable {
     public let id: String
+    /// スライドの名前。
     public let name: String
+    /// 文書の中の順番。0起点。
     public let index: Int
     public init(id: String, name: String = "", index: Int) { self.id = id; self.name = name; self.index = index }
 }
 /// 一枚の読取結果。部分文書の誤保存を避けるためPresentationにはしない。
 public struct SlideReadResult: Sendable {
+    /// 読み取ったスライド。
     public let slide: Slide
+    /// このスライドを読み取ったときの警告。
     public let warnings: [SlideDiagnostic]
     public init(slide: Slide, warnings: [SlideDiagnostic] = []) { self.slide = slide; self.warnings = warnings }
 }
@@ -37,9 +41,13 @@ public enum SlideSelection: Sendable { case all, ids([String]) }
 public struct SlideReader: Sendable {
     private let source: any PresentationSlideSource
     private let indices: [String:Int]
+    /// 文書の概要。
     public var summary: PresentationSummary { source.summary }
+    /// cacheの使われ方。cacheを持たない形式ではnil。
     public var cacheStatistics: ReadingCacheStatistics? { source.cacheStatistics }
+    /// 文書の順の、スライドのIDと名前。
     public var slideDescriptors: [SlideDescriptor] { source.slideDescriptors }
+    /// メモリの中の文書を開く。形式を省くと内容から判定する。
     public init(data: Data, codecs: CodecSet, format: PresentationFormat? = nil, options: ReadOptions = .init()) throws {
         try OperationCancellation.check()
         let format = try format ?? PresentationFormat.detect(data,limits:options.limits)
@@ -97,6 +105,7 @@ public struct SlideReader: Sendable {
         }
         return indices
     }
+    /// 指定したスライドだけを読み取る。
     public func slide(id: String) throws -> SlideReadResult {
         try OperationCancellation.check()
         guard let index = indices[id] else { throw SlideError.slideNotFound(id: id) }
@@ -111,7 +120,9 @@ public struct SlideReader: Sendable {
     public func nativeDetails(ofElement elementID: String, onSlide slideID: String) throws -> NativeDetails.Element? {
         try nativeDetails(ofSlide: slideID)?.element(id: elementID)
     }
+    /// 文書の中のパーツを、必要なときに展開して返す。
     public func asset(at path: String) throws -> Data { try assetSync(at: path) }
+    /// 文書の中のパーツを、必要なときに展開して返す。
     @concurrent public func asset(at path: String) async throws -> Data { try OperationCancellation.observing { try assetSync(at: path) } }
     private func assetSync(at path: String) throws -> Data {
         try OperationCancellation.check()
@@ -119,6 +130,7 @@ public struct SlideReader: Sendable {
         try OperationCancellation.check()
         return result
     }
+    /// 指定したスライドだけを読み取る。
     @concurrent public func slide(id: String) async throws -> SlideReadResult { try OperationCancellation.observing { try slideSync(id:id) } }
     private func slideSync(id: String) throws -> SlideReadResult { try slide(id:id) }
     /// next()ごとに一枚だけ読む。background producerや先読みはない。
@@ -137,6 +149,7 @@ public struct SlideReader: Sendable {
             try await self.slide(id: id)
         }
     }
+    /// 一枚ずつ読み取る`AsyncSequence`。
     public struct SlideSequence: AsyncSequence, Sendable {
         public typealias Element = SlideReadResult
         fileprivate let reader: SlideReader
@@ -157,15 +170,19 @@ public struct SlideReader: Sendable {
 }
 
 extension CodecSet {
+    /// メモリの中の文書を、スライドごとに読むために開く。
     public func slideReader(_ data: Data, format: PresentationFormat? = nil, options: ReadOptions = .init()) throws -> SlideReader {
         try SlideReader(data: data, codecs: self, format: format, options: options)
     }
+    /// ファイルを、スライドごとに読むために開く。
     public func slideReader(contentsOf url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init(), access: SlideReader.Access = .inMemory) throws -> SlideReader {
         try SlideReader(contentsOf: url, codecs: self, format: format, options: options, access: access)
     }
+    /// メモリの中の文書を、スライドごとに読むために開く。
     @concurrent public func slideReader(_ data: Data, format: PresentationFormat? = nil, options: ReadOptions = .init()) async throws -> SlideReader {
         try OperationCancellation.observing { try SlideReader(data: data, codecs: self, format: format, options: options) }
     }
+    /// ファイルを、スライドごとに読むために開く。
     @concurrent public func slideReader(contentsOf url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init(), access: SlideReader.Access = .inMemory) async throws -> SlideReader {
         try OperationCancellation.observing { try SlideReader(contentsOf: url, codecs: self, format: format, options: options, access: access) }
     }

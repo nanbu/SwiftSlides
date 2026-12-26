@@ -2,9 +2,13 @@ import Foundation
 
 /// フォント名とポイントサイズ。東アジア・複合文字用フォントを別指定できる。フォントファイルは埋め込まない。
 public struct Font: Sendable, Hashable, Codable {
+    /// 欧文フォントの名前。nilは指定なし。
     public var family: String?
+    /// 文字の大きさ（pt）。nilは指定なし。
     public var size: Double?
+    /// 日本語などのフォントの名前。nilは指定なし。
     public var eastAsianFamily: String?
+    /// アラビア文字などのフォントの名前。nilは指定なし。
     public var complexScriptFamily: String?
     /// テーマ内のscript別フォント。JpanとEast Asianは別の指定。
     public var supplementalFamilies: [String: String]
@@ -18,15 +22,22 @@ public struct Underline: Sendable, Hashable, Codable, RawRepresentable, Expressi
     public init(rawValue: String) { self.rawValue = rawValue }
     /// `underline: true`は一重線、`false`は明示的な下線なし。
     public init(booleanLiteral value: Bool) { rawValue = value ? "sng" : "none" }
+    /// 明示的な下線なし。
     public static let none = Self(rawValue: "none")
+    /// 一重線。
     public static let single = Self(rawValue: "sng")
+    /// 二重線。
     public static let double = Self(rawValue: "dbl")
+    /// 点線。
     public static let dotted = Self(rawValue: "dotted")
+    /// 波線。
     public static let wavy = Self(rawValue: "wavy")
 }
 /// 文字の直接指定書式。nilは未指定で、実効値の計算ではない。
 public struct TextStyle: Sendable, Hashable, Codable {
+    /// 取り消し線の種類。
     public enum Strikethrough: String, Sendable, Codable { case none, single, double }
+    /// 英字の大文字での表示。
     public enum Capitalization: String, Sendable, Codable { case none, small, all }
     /// 多くのrunが使わない属性。すべてnilなら箱を持たない。
     private struct Extra: Sendable, Hashable, Codable {
@@ -40,11 +51,15 @@ public struct TextStyle: Sendable, Hashable, Codable {
         var baselineOffset: Double?
         var kerningThreshold: Double?
     }
+    /// フォントと大きさ。
     public var font: Font
+    /// 太字か。nilは指定なし。
     public var bold: Bool?
+    /// 斜体か。nilは指定なし。
     public var italic: Bool?
     /// 文字の塗り。`color`は単色のときの別表記ではなく、この値への入口。
     public var fill: Fill?
+    /// 文字の言語。`ja-JP`のような言語タグ。
     public var language: String?
     private var box: Box<Extra>?
     private subscript<T: Equatable>(extra key: WritableKeyPath<Extra, T?>) -> T? {
@@ -55,15 +70,22 @@ public struct TextStyle: Sendable, Hashable, Codable {
             value[keyPath: key] = newValue; box = value == Extra() ? nil : Box(value)
         }
     }
+    /// 下線。nilは指定なし。
     public var underline: Underline? { get { self[extra: \.underline] } set { self[extra: \.underline] = newValue } }
+    /// 取り消し線。nilは指定なし。
     public var strikethrough: Strikethrough? { get { self[extra: \.strikethrough] } set { self[extra: \.strikethrough] = newValue } }
+    /// 英字の大文字での表示。元の文字は変えない。
     public var capitalization: Capitalization? { get { self[extra: \.capitalization] } set { self[extra: \.capitalization] = newValue } }
+    /// 文字の色。単色でない塗りではnil。代入すると`fill`を単色に置き換える。
     public var color: Color? {
         get { if case .solid(let color) = fill { color } else { nil } }
         set { fill = newValue.map(Fill.solid) }
     }
+    /// 蛍光ペンの色。nilは指定なし。
     public var highlight: Color? { get { self[extra: \.highlight] } set { self[extra: \.highlight] = newValue } }
+    /// 文字の輪郭。nilは指定なし。
     public var outline: Stroke? { get { self[extra: \.outline] } set { self[extra: \.outline] = newValue } }
+    /// 文字の影や光彩。nilは指定なし。
     public var effects: Effects? { get { self[extra: \.effects] } set { self[extra: \.effects] = newValue } }
     /// 文字間隔（pt）。
     public var spacing: Double? { get { self[extra: \.spacing] } set { self[extra: \.spacing] = newValue } }
@@ -113,53 +135,77 @@ public struct TextField: Sendable, Hashable, Codable {
     public struct Kind: RawRepresentable, Hashable, Sendable, Codable {
         public let rawValue: String
         public init(rawValue: String) { self.rawValue = rawValue }
+        /// スライド番号。
         public static let slideNumber = Self(rawValue: "slidenum")
+        /// 日付。
         public static let date = Self(rawValue: "datetime")
     }
+    /// フィールドの種類。
     public var kind: Kind
     /// 更新前に表示する文字。日付は呼出側が渡す。
     public var cachedText: String
+    /// 種類と、更新前に見せる文字を指定して作る。
     public init(_ kind: Kind, cachedText: String) { self.kind = kind; self.cachedText = cachedText }
 }
 /// 一つの文字書式を持つ文字列・フィールド・数式。行内の改行は`"\n"`。
 public struct TextRun: Sendable, Hashable, Codable {
+    /// 文字列・フィールド・数式のどれか。
     public enum Content: Sendable, Hashable, Codable {
         case text(String)
         indirect case field(TextField)
         indirect case equation(Equation)
     }
+    /// 中身。
     public var content: Content
+    /// 文字の書式。
     public var style: TextStyle
+    /// 文字に付けたリンク。
     public var link: Link?
+    /// 文字列から作る。
     public init(_ text: String, style: TextStyle = .init(), link: Link? = nil) { content = .text(text); self.style = style; self.link = link }
     public init(field: TextField, style: TextStyle = .init()) { content = .field(field); self.style = style; link = nil }
     public init(equation: Equation) { content = .equation(equation); style = .init(); link = nil }
     /// 文字列。フィールドは保存済みの表示、数式は字句の並び。
     public var text: String { switch content { case .text(let text): text; case .field(let field): field.cachedText; case .equation(let equation): equation.lexicalText } }
+    /// フィールド。フィールドでなければnil。
     public var field: TextField? { if case .field(let field) = content { field } else { nil } }
+    /// 数式。数式でなければnil。
     public var equation: Equation? { if case .equation(let equation) = content { equation } else { nil } }
 }
 /// 行の揃え位置。
 public enum TextAlignment: String, Sendable, Codable { case left = "l", center = "ctr", right = "r", justified = "just" }
 /// 段落の箇条書き。
 public enum Bullet: Sendable, Hashable, Codable { case none, character(String), numbered(String, start: Int) }
+/// タブの位置。
 public struct TabStop: Sendable, Hashable, Codable {
+    /// タブの位置での文字のそろえ方。
     public enum Alignment: String, Sendable, Codable { case left, center, right, decimal }
+    /// 段落の領域の左端からの位置（pt）。
     public var position: Double
+    /// 文字のそろえ方。
     public var alignment: Alignment
+    /// 位置とそろえ方を指定して作る。
     public init(_ position: Double, alignment: Alignment = .left) { self.position = position; self.alignment = alignment }
 }
 /// 段落書式。余白はpt。nilと0を区別する。
 public struct ParagraphStyle: Sendable, Hashable, Codable {
+    /// 行のそろえ方。nilは継承。
     public var alignment: TextAlignment?
+    /// 段落のレベル。0〜8で、0が最も上。
     public var level: Int?
+    /// 左の余白（pt）。
     public var leftMargin: Double?
+    /// `leftMargin`に対する1行目のずれ（pt）。負の値は、ぶら下げ。
     public var indent: Double?
     /// `.percentage(1.2)`または`.points(24)`。
     public var lineSpacing: TextSpacing?
+    /// 段落の前の間隔。
     public var spaceBefore: TextSpacing?
+    /// 段落の後の間隔。
     public var spaceAfter: TextSpacing?
+    /// 箇条書きの記号。nilは継承、`.none`は記号なし。
     public var bullet: Bullet?
+    /// タブの位置。nilは継承。
     public var tabStops: [TabStop]?
     public init(alignment: TextAlignment? = nil, level: Int? = nil, leftMargin: Double? = nil, indent: Double? = nil, lineSpacing: TextSpacing? = nil, spaceBefore: TextSpacing? = nil, spaceAfter: TextSpacing? = nil, bullet: Bullet? = nil) {
         self.alignment = alignment; self.level = level; self.leftMargin = leftMargin; self.indent = indent; self.lineSpacing = lineSpacing; self.spaceBefore = spaceBefore; self.spaceAfter = spaceAfter; self.bullet = bullet; tabStops = nil
@@ -176,38 +222,53 @@ public struct ParagraphStyle: Sendable, Hashable, Codable {
 }
 /// 段落。defaultTextStyleは直接指定の既定run書式。
 public struct Paragraph: Sendable, Hashable, Codable {
+    /// 書式ごとに分かれた文字。
     public var runs: [TextRun]
+    /// 段落の書式。
     public var style: ParagraphStyle
+    /// この段落の文字の既定の書式。
     public var defaultTextStyle: TextStyle
     /// 空段落・段落終端の直接指定書式。
     public var endTextStyle: TextStyle
     public init(runs: [TextRun] = [], style: ParagraphStyle = .init()) { self.runs = runs; self.style = style; defaultTextStyle = .init(); endTextStyle = .init() }
+    /// 一つの書式の文字から段落を作る。
     public init(_ text: String, style: ParagraphStyle = .init(), textStyle: TextStyle = .init()) { self.init(runs: [.init(text, style: textStyle)], style: style) }
+    /// 段落の文字。
     public var plainText: String { runs.map(\.text).joined() }
 }
 /// 図形内テキストの縦位置。
 public enum VerticalAlignment: String, Sendable, Codable { case top = "t", center = "ctr", bottom = "b" }
 /// 図形内の段落・余白・折り返し。レンダリングや文字計測は行わない。
 public struct TextBody: Sendable, Hashable, Codable {
+    /// 文字が枠に収まらないときの扱い。
     public enum Autofit: Sendable, Hashable, Codable {
         case none
         /// 縮小率はPowerPointが次の編集時に計算し直す。ライブラリは文字を計測しない。
         case shrinkText(scale: Double = 1)
         case resizeShape
     }
+    /// 文字の向き。
     public enum Direction: String, Sendable, Codable {
         case horizontal
         /// 文字を回さずに縦へ積む。
         case vertical
         case verticalEastAsian, rotated90, rotated270
     }
+    /// 段落。
     public var paragraphs: [Paragraph]
+    /// 枠と文字の間の余白（pt）。nilは継承。
     public var insets: Insets?
+    /// 文字の縦の位置。nilは継承。
     public var verticalAlignment: VerticalAlignment?
+    /// 枠の幅で折り返すか。nilは継承。
     public var wrapsText: Bool?
+    /// 枠に収まらないときの扱い。nilは継承。
     public var autofit: Autofit?
+    /// 文字の向き。nilは継承。
     public var direction: Direction?
+    /// 段の数。PPTXには1〜16を保存できる。nilは継承。
     public var columnCount: Int?
+    /// 段の間隔（pt）。nilは継承。
     public var columnSpacing: Double?
     /// この領域が持つ、段落レベルごとの既定。添字はレベル0〜8で、直接の指定がある最後のレベルまでを持つ。
     /// レイアウトのプレースホルダーでは、スライドのプレースホルダーへ継承される。
@@ -235,5 +296,6 @@ public struct TextBody: Sendable, Hashable, Codable {
         self.init(paragraphs: text.components(separatedBy: "\n").map { Paragraph($0, style: .init(alignment: alignment), textStyle: style) })
         self.insets = insets; self.verticalAlignment = verticalAlignment
     }
+    /// すべての段落の文字を、改行でつないだもの。
     public var plainText: String { paragraphs.map(\.plainText).joined(separator: "\n") }
 }

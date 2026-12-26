@@ -2,7 +2,9 @@ import Foundation
 
 /// 描画エンジンに依存しない座標計算。文字計測・自動改ページは行わない。
 public enum Layout {
+    /// そろえる辺または中心。
     public enum Alignment: Sendable { case left, horizontalCenter, right, top, verticalCenter, bottom }
+    /// 並べる向き。
     public enum Axis: Sendable { case horizontal, vertical }
     /// 指定矩形を均等なグリッドへ分割する。返却は行優先。
     public static func grid(in bounds: Rect, rows: Int, columns: Int, gap: Double = 0, insets: Insets = .zero) throws -> [Rect] {

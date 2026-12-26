@@ -7,10 +7,13 @@ import Glibc
 
 /// エンコード済Dataを分割してatomic保存するsink。エンコード自体はstreamingではない。
 public struct FileTarget: Sendable {
+    /// 保存先。
     public let url: URL
+    /// 保存先を指定する。
     public init(_ url: URL) { self.url = url }
     /// 一時fileへの書込・fsyncが成功した後にrenameで確定する。
     public func write(_ data: Data) throws { try write(data,beforeChunk:nil,beforeCommit:nil) }
+    /// Taskのキャンセルに応じる版。確定する前に止まれば、保存先は変わらない。
     @concurrent public func write(_ data: Data) async throws { try OperationCancellation.observing { try writeSync(data) } }
     private func writeSync(_ data: Data) throws { try write(data) }
     // 操作ローカルの障害注入。global stateや環境変数は使わない。

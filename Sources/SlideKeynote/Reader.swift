@@ -26,12 +26,17 @@ package struct KeynoteCodec: SlideReadingCodec {
     }
     package func write(_ presentation: Presentation, options: WriteOptions) throws -> WriteResult { throw SlideError.unsafeEdit(detail: "Keynote codecは読取専用です") }
 }
-extension Codec { public static let keynote = Codec(KeynoteCodec()) }
+extension Codec {
+    /// 現在のKeynoteの形式の読み取り。
+    public static let keynote = Codec(KeynoteCodec())
+}
 extension Presentation {
+    /// 読み取ったKeynote文書の、オブジェクトの索引を返す。Keynoteから読んだ文書でなければthrowする。
     public func readKeynoteObjects() throws -> KeynoteInventory {
         guard sourceFormat == .keynote, let storage else { throw SlideError.unsupportedContainer(detail: "Keynote原本なし") }
         return try KeynoteCodec().inspectObjects(storage.data,limits:storage.limits)
     }
+    /// 読み取ったKeynote文書の、オブジェクトの索引を返す。Keynoteから読んだ文書でなければthrowする。
     @concurrent public func readKeynoteObjects() async throws -> KeynoteInventory { try OperationCancellation.observing { try keynoteObjectsSync() } }
     private func keynoteObjectsSync() throws -> KeynoteInventory { try readKeynoteObjects() }
 }

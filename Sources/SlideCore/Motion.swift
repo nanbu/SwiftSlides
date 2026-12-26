@@ -2,7 +2,9 @@ import Foundation
 
 /// 動きが始まる辺。
 public enum SlideEdge: String, Sendable, Codable { case left, right, top, bottom }
+/// このスライドへ切り替わるときの動き。
 public struct SlideTransition: Sendable, Hashable, Codable {
+    /// 切り替えの効果。
     public struct Effect: Sendable, Hashable, Codable {
         /// 元形式での名前。
         public let name: String
@@ -12,14 +14,23 @@ public struct SlideTransition: Sendable, Hashable, Codable {
         private static func moving(_ name: String, from edge: SlideEdge) -> Self {
             .init(name: name, options: ["dir": [SlideEdge.left: "r", .right: "l", .top: "d", .bottom: "u"][edge]!])
         }
+        /// 変形で対応させる単位。
         public enum MorphUnit: String, Sendable, Codable { case object, word, character }
+        /// 動きなしで切り替える。
         public static let cut = Self(name: "cut")
+        /// 徐々に現れる。
         public static let fade = Self(name: "fade")
+        /// 細かい点で溶けるように変わる。
         public static let dissolve = Self(name: "dissolve")
+        /// 指定した辺から、前のスライドを押し出す。
         public static func push(from edge: SlideEdge) -> Self { moving("push", from: edge) }
+        /// 指定した辺から、拭うように現れる。
         public static func wipe(from edge: SlideEdge) -> Self { moving("wipe", from: edge) }
+        /// 指定した辺から、前のスライドの上に重なる。
         public static func cover(from edge: SlideEdge) -> Self { moving("cover", from: edge) }
+        /// 前のスライドが動いて、下から現れる。
         public static func uncover(from edge: SlideEdge) -> Self { moving("pull", from: edge) }
+        /// 前後のスライドで対応する要素を、なめらかに変える。
         public static func morph(by unit: MorphUnit = .object) -> Self { .init(name: "morph", options: ["option": [MorphUnit.object: "byObject", .word: "byWord", .character: "byChar"][unit]!]) }
         /// 新しく作れる効果か。falseでも、読んだものは元のまま保存できる。
         public var isAuthorable: Bool {
@@ -31,12 +42,17 @@ public struct SlideTransition: Sendable, Hashable, Codable {
             }
         }
     }
+    /// 切り替えの効果。
     public var effect: Effect
+    /// かかる時間。nilは指定なし。
     public var duration: Duration?
+    /// クリックで次へ進むか。
     public var advancesOnClick: Bool
     /// nilは自動で進まない。
     public var advancesAfter: Duration?
+    /// 切り替えるときに鳴らす音。
     public var sound: Asset?
+    /// 効果を指定して作る。
     public init(_ effect: Effect, duration: Duration? = nil, advancesOnClick: Bool = true, advancesAfter: Duration? = nil, sound: Asset? = nil) { self.effect = effect; self.duration = duration; self.advancesOnClick = advancesOnClick; self.advancesAfter = advancesAfter; self.sound = sound }
 }
 
@@ -44,16 +60,24 @@ public struct SlideTransition: Sendable, Hashable, Codable {
 public struct SlideAnimation: Sendable, Hashable, Codable, Identifiable {
     /// 出現と終了に共通の動き。
     public struct Preset: Sendable, Hashable, Codable {
+        /// 動きの名前。
         public let name: String
         package let edge: SlideEdge?
         package init(name: String, edge: SlideEdge? = nil) { self.name = name; self.edge = edge }
+        /// 動きなしで現れる。
         public static let appear = Self(name: "appear")
+        /// 徐々に現れる。
         public static let fade = Self(name: "fade")
+        /// 拡大しながら現れる。
         public static let zoom = Self(name: "zoom")
+        /// 指定した辺の外から入る。
         public static func flyIn(from edge: SlideEdge) -> Self { .init(name: "flyIn", edge: edge) }
+        /// 指定した辺から、拭うように現れる。
         public static func wipe(from edge: SlideEdge) -> Self { .init(name: "wipe", edge: edge) }
+        /// 指定した辺の側から、徐々に現れながら少し動く。
         public static func float(from edge: SlideEdge) -> Self { .init(name: "float", edge: edge) }
     }
+    /// 表示したまま目立たせる動き。
     public enum Emphasis: Sendable, Hashable, Codable {
         case pulse
         case spin(degrees: Double)
@@ -62,6 +86,7 @@ public struct SlideAnimation: Sendable, Hashable, Codable, Identifiable {
         case textColor(Color)
         case opacity(Double)
     }
+    /// 動きの種類。
     public enum Effect: Sendable, Hashable, Codable {
         case entrance(Preset)
         case exit(Preset)
@@ -71,13 +96,17 @@ public struct SlideAnimation: Sendable, Hashable, Codable, Identifiable {
         /// 未解釈の項目。順番の移動と削除だけができる。
         case unmodeled(name: String)
     }
+    /// 動かす対象。
     public enum Target: Sendable, Hashable, Codable {
         case element(String)
         case paragraphs(ClosedRange<Int>, of: String)
         case chart(ChartBuild, of: String)
     }
+    /// チャートを分けて動かす単位。
     public enum ChartBuild: String, Sendable, Codable { case bySeries, byCategory }
+    /// 文字を分けて動かす単位。
     public enum TextBuild: String, Sendable, Codable { case allAtOnce, byParagraph, byWord, byLetter }
+    /// 始まるきっかけ。
     public enum Start: Sendable, Hashable, Codable {
         case onClick
         case withPrevious
@@ -85,16 +114,26 @@ public struct SlideAnimation: Sendable, Hashable, Codable, Identifiable {
         /// 指定した要素をクリックしたとき。
         case onClickOf(String)
     }
+    /// 繰り返し方。
     public enum Repeat: Sendable, Hashable, Codable { case count(Double), untilNextClick, untilEndOfSlide }
     public let id: String
+    /// 動きの種類。
     public var effect: Effect
+    /// 動かす対象。
     public var target: Target
+    /// 始まるきっかけ。
     public var start: Start
+    /// 1回にかかる時間。
     public var duration: Duration
+    /// きっかけから始まるまでの時間。
     public var delay: Duration
+    /// 文字を分けて動かす単位。
     public var textBuild: TextBuild
+    /// 繰り返し方。nilは1回だけ。
     public var repeats: Repeat?
+    /// 終わりまで動いた後、逆向きに戻すか。
     public var autoreverses: Bool
+    /// 動きと対象を指定して作る。
     public init(_ effect: Effect, target: Target, start: Start = .onClick, duration: Duration = .milliseconds(500), delay: Duration = .zero, textBuild: TextBuild = .allAtOnce) {
         self.init(id: UUID().uuidString, effect, target: target, start: start, duration: duration, delay: delay); self.textBuild = textBuild
     }
@@ -106,6 +145,7 @@ public struct SlideAnimation: Sendable, Hashable, Codable, Identifiable {
 }
 
 extension Slide {
+    /// アニメーションを末尾へ追加し、そのIDを返す。
     @discardableResult public mutating func addAnimation(_ effect: SlideAnimation.Effect, to elementID: String, start: SlideAnimation.Start = .onClick, duration: Duration = .milliseconds(500), delay: Duration = .zero, textBuild: SlideAnimation.TextBuild = .allAtOnce) -> String {
         addAnimation(.init(effect, target: .element(elementID), start: start, duration: duration, delay: delay, textBuild: textBuild))
     }

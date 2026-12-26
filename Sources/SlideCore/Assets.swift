@@ -2,6 +2,7 @@ import Foundation
 
 /// 画像・動画・3Dモデルが共有する資源への参照。
 public struct Asset: Sendable, Hashable, Codable {
+    /// 資源のある場所。
     public enum Location: Sendable, Hashable, Codable {
         case data(Data)
         /// 保存時に読む。それまでに変更・削除されていればthrowする。
@@ -11,9 +12,12 @@ public struct Asset: Sendable, Hashable, Codable {
         case part(String)
     }
     private struct Stamp: Sendable, Hashable, Codable { let size: Int; let modified: Date? }
+    /// 資源のある場所。
     public let location: Location
+    /// 内容の種類。`image/png`など。
     public let contentType: String
     private let stamp: Stamp?
+    /// bytesから作る。
     public init(data: Data, contentType: String) { location = .data(data); self.contentType = contentType; stamp = nil }
     /// 形式は先頭のbytes、次に拡張子から判定する。判定できなければ`contentType`が必要。
     public init(contentsOf url: URL, contentType: String? = nil) throws {
@@ -54,6 +58,7 @@ public struct Asset: Sendable, Hashable, Codable {
 }
 /// 画像と、表示のしかた。元画像のbytesは切り抜いても変えない。
 public struct Image: Sendable, Hashable, Codable {
+    /// 枠と画像の縦横比が違うときの置き方。
     public enum ContentMode: String, Sendable, Codable {
         /// 枠に合わせて変形する。
         case stretch
@@ -62,25 +67,33 @@ public struct Image: Sendable, Hashable, Codable {
         /// 縦横比を保って枠を埋める。はみ出す分をcropに入れる。
         case fill
     }
+    /// 画像の見え方の調整。元の画像は変えない。
     public struct Adjustments: Sendable, Hashable, Codable {
+        /// 不透明度。0〜1で、nilは指定なし。
         public var opacity: Double?
         /// -1〜1。0は元のまま。
         public var brightness: Double?
+        /// コントラスト。-1〜1で、0は元のまま。
         public var contrast: Double?
+        /// 白黒にするか。
         public var isGrayscale: Bool
+        /// 暗い部分と明るい部分に割り当てる2色。
         public var duotone: [Color]?
         public init(opacity: Double? = nil, brightness: Double? = nil, contrast: Double? = nil, isGrayscale: Bool = false, duotone: [Color]? = nil) {
             self.opacity = opacity; self.brightness = brightness; self.contrast = contrast; self.isGrayscale = isGrayscale; self.duotone = duotone
         }
     }
+    /// 画像の本体。
     public let asset: Asset
     /// 読み取った画像では、bytesを展開しないためnil。
     public let pixelWidth: Int?
+    /// 縦の画素数。読み取った画像では、bytesを展開しないためnil。
     public let pixelHeight: Int?
     /// 各辺から切り取る割合。負の値は余白を足す。
     public var crop: Insets
     /// 切り抜く形。
     public var mask: ShapeGeometry
+    /// 見え方の調整。
     public var adjustments: Adjustments
     package let vector: Asset?
     /// PNG・JPEG・GIF・TIFF・BMP・EMF・WMFを先頭のbytesから判定する。
@@ -88,6 +101,7 @@ public struct Image: Sendable, Hashable, Codable {
         guard let format = ImageFormat.detect(data) else { throw SlideError.invalidModel(detail: "画像の形式を判定できません") }
         self.init(asset: .init(data: data, contentType: format.contentType), pixels: format.pixelSize(data))
     }
+    /// ファイルから作る。形式は内容から判定し、本体は保存時に読み直す。
     public init(contentsOf url: URL) throws {
         let data = try Data(contentsOf: url)
         guard let format = ImageFormat.detect(data) else { throw SlideError.invalidModel(detail: "画像の形式を判定できません") }

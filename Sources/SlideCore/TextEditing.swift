@@ -2,7 +2,9 @@ import Foundation
 
 /// 段落の番号と、段落の中の文字（`Character`）の番号。0起点。
 public struct TextPosition: Sendable, Hashable, Comparable, Codable {
+    /// 段落の番号。
     public var paragraph: Int
+    /// 段落の中の文字の番号。
     public var offset: Int
     public init(paragraph: Int, offset: Int) { self.paragraph = paragraph; self.offset = offset }
     public static func < (a: TextPosition, b: TextPosition) -> Bool { (a.paragraph, a.offset) < (b.paragraph, b.offset) }
@@ -56,6 +58,7 @@ extension TextBody {
         }
         return result
     }
+    /// 指定した範囲の文字。段落の間は改行で区切る。
     public func plainText(in range: Range<TextPosition>) throws -> String {
         try validate(range)
         return (range.lowerBound.paragraph...range.upperBound.paragraph).map { number in
@@ -128,6 +131,7 @@ extension TextBody {
         guard at == utf16Offset else { throw SlideError.invalidModel(detail: "UTF-16の位置が文字の途中です") }
         return .init(paragraph: number, offset: offset)
     }
+    /// 段落の先頭から数えた、UTF-16での位置。
     public func utf16Offset(of position: TextPosition) throws -> Int {
         let text = try paragraph(position.paragraph).plainText
         guard position.offset >= 0, let index = text.index(text.startIndex, offsetBy: position.offset, limitedBy: text.endIndex) else { throw SlideError.invalidModel(detail: "文字の位置が範囲外です") }

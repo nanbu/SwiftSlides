@@ -38,10 +38,13 @@ public indirect enum MathExpression: Sendable, Hashable, Codable {
 }
 /// 文字の一部としての数式。
 public struct Equation: Sendable, Hashable, Codable {
+    /// 行の中に置くか、独立した行に置くか。
     public enum Display: String, Sendable, Codable { case inline, block }
     /// 読んだ数式に未対応の構造があればnil。その場合も元のまま保存できる。
     public let expression: MathExpression?
+    /// 数式の置き方。
     public let display: Display
+    /// 字句を元の順につないだ文字。検索や一覧に使う。
     public let lexicalText: String
     /// 元のXMLのハッシュ。字句が同じ別の数式を取り違えないために使う。
     package let sourceHash: String?

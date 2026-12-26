@@ -1,25 +1,41 @@
 import Foundation
 
+/// 保存で一つのパーツに行うこと。
 public struct SavePartAction: Sendable, Equatable, Codable {
+    /// パーツの扱い。`patch`は、元のパーツの一部だけを書き換える。
     public enum Kind: String, Sendable, Codable { case copy, create, patch, remove }
+    /// パーツのパス。
     public let part: String
+    /// パーツの扱い。
     public let kind: Kind
+    /// 展開したときの大きさ（bytes）。
     public let expandedBytes: Int
     public init(part: String, kind: Kind, expandedBytes: Int) { self.part = part; self.kind = kind; self.expandedBytes = expandedBytes }
 }
 
 /// 現行writerの出力snapshotを持つ保存計画。計画作成時にエンコードする。
 public struct SavePlan: Sendable {
+    /// 保存する形式。
     public let format: PresentationFormat
+    /// 保存する版や変種。分からなければnil。
     public let profile: CapabilityProfile?
+    /// 計画に使った保存の設定。
     public let options: WriteOptions
+    /// パーツごとに行うこと。
     public let actions: [SavePartAction]
+    /// 保存を止める理由、または保存で生じる警告。
     public let diagnostics: [SlideDiagnostic]
+    /// 計画したときの原本を表す値。
     public let sourceFingerprint: String
+    /// 計画したときの内容を表す値。
     public let modelFingerprint: String
+    /// 計画したときの保存の設定を表す値。
     public let optionsFingerprint: String
+    /// この計画で保存できるか。
     public var canSave: Bool { result != nil && !diagnostics.contains { $0.severity == .error } }
+    /// そのまま写す以外のパーツの数。
     public var changedPartCount: Int { actions.reduce(0) { $0 + ($1.kind != .copy ? 1 : 0) } }
+    /// 新しく作る、または書き換えるパーツの大きさの合計（bytes）。
     public var changedExpandedBytes: Int { actions.reduce(0) { $0 + ($1.kind == .create || $1.kind == .patch ? $1.expandedBytes : 0) } }
     package let result: WriteResult?
     package let codecIdentity: UUID?
@@ -53,6 +69,7 @@ extension Presentation {
 }
 
 extension CodecSet {
+    /// 保存せずに、結果と損失を調べる。文書をエンコードし、損失や安全でない編集による失敗も計画に入れて返す。
     public func planWrite(_ presentation: Presentation, as format: PresentationFormat? = nil, options: WriteOptions = .init()) throws -> SavePlan {
         try OperationCancellation.check()
         let destination = format ?? presentation.sourceFormat ?? .pptx
@@ -111,6 +128,7 @@ extension CodecSet {
                      codecIdentity: try? codec(for: destination).identity)
     }
 
+    /// 計画したとおりに書き出す。計画の後に文書や設定が変わっていれば`stalePlan`。
     public func write(_ presentation: Presentation, using plan: SavePlan, options: WriteOptions? = nil) throws -> WriteResult {
         try OperationCancellation.check()
         let selected = try codec(for: plan.format)
@@ -126,6 +144,7 @@ extension CodecSet {
         try OperationCancellation.check(); return result
     }
 
+    /// 計画したとおりにファイルへ保存する。計画の後に文書や設定が変わっていれば`stalePlan`。
     public func write(_ presentation: Presentation, to url: URL, using plan: SavePlan, options: WriteOptions? = nil) throws -> WriteResult {
         try OperationCancellation.check()
         try validateDestination(url, format: plan.format)
@@ -134,18 +153,21 @@ extension CodecSet {
         try FileTarget(url).write(result.data)
         return result
     }
+    /// 保存せずに、結果と損失を調べる。文書をエンコードし、損失や安全でない編集による失敗も計画に入れて返す。
     @concurrent public func planWrite(_ presentation: Presentation, as format: PresentationFormat? = nil, options: WriteOptions = .init()) async throws -> SavePlan {
         try OperationCancellation.observing { try planWriteSync(presentation, format: format, options: options) }
     }
     private func planWriteSync(_ presentation: Presentation, format: PresentationFormat?, options: WriteOptions) throws -> SavePlan {
         try planWrite(presentation, as: format, options: options)
     }
+    /// 計画したとおりに書き出す。計画の後に文書や設定が変わっていれば`stalePlan`。
     @concurrent public func write(_ presentation: Presentation, using plan: SavePlan, options: WriteOptions? = nil) async throws -> WriteResult {
         try OperationCancellation.observing { try writePlanSync(presentation, using: plan, options: options) }
     }
     private func writePlanSync(_ presentation: Presentation, using plan: SavePlan, options: WriteOptions?) throws -> WriteResult {
         try write(presentation, using: plan, options: options)
     }
+    /// 計画したとおりにファイルへ保存する。計画の後に文書や設定が変わっていれば`stalePlan`。
     @concurrent public func write(_ presentation: Presentation, to url: URL, using plan: SavePlan, options: WriteOptions? = nil) async throws -> WriteResult {
         try OperationCancellation.observing { try writePlanURLSync(presentation, to: url, using: plan, options: options) }
     }

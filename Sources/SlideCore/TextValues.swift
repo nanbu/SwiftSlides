@@ -6,19 +6,28 @@ public enum TextSpacing: Sendable, Hashable, Codable {
     case percentage(Double)
 }
 
+/// フィールドの値を決めるための情報。
 public struct TextFieldContext: Sendable, Hashable, Codable {
+    /// スライド番号。
     public var slideNumber: Int
+    /// 表示する日時。
     public var date: Date
+    /// 表記の地域。`ja_JP`など。
     public var localeIdentifier: String
+    /// 時刻帯。`Asia/Tokyo`など。
     public var timeZoneIdentifier: String
     public init(slideNumber: Int, date: Date, localeIdentifier: String, timeZoneIdentifier: String) {
         self.slideNumber = slideNumber; self.date = date; self.localeIdentifier = localeIdentifier; self.timeZoneIdentifier = timeZoneIdentifier
     }
 }
+/// フィールドの値を求めた結果。
 public struct TextFieldEvaluation: Sendable, Hashable, Codable {
+    /// 表示する文字。
     public let text: String
+    /// 求められなかった理由。求められたときは空。
     public let diagnostics: [SlideDiagnostic]
 }
+/// 日付やスライド番号のフィールドの値を求める。
 public enum TextFieldEvaluator {
     package static let supportedTypes: Set<String> = Set(["slidenum", "datetime", "datetimeFigureOut"] + (1...13).map { "datetime\($0)" })
     /// 評価は原本・モデルを変更しない。保存する更新は呼出側で明示する。

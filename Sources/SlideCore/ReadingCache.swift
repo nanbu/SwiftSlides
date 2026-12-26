@@ -2,10 +2,13 @@ import Foundation
 
 /// 保持するDataの合計上限。返却値と解析中の一時領域は含めない。
 public struct ReadingCacheStatistics: Sendable, Equatable {
+    /// 今保持しているbytes。
     public let retainedBytes: Int
     /// 複数cacheでは各peakの和。文書全体の同時peakに対する上界。
     public let peakRetainedBytes: Int
+    /// 保持していたものを使えた回数。
     public let hits: Int
+    /// 保持しておらず、読み直した回数。
     public let misses: Int
     public init(retainedBytes: Int, peakRetainedBytes: Int, hits: Int, misses: Int) { self.retainedBytes = retainedBytes; self.peakRetainedBytes = peakRetainedBytes; self.hits = hits; self.misses = misses }
     package func adding(_ other: Self) -> Self { .init(retainedBytes:retainedBytes+other.retainedBytes,peakRetainedBytes:peakRetainedBytes+other.peakRetainedBytes,hits:hits+other.hits,misses:misses+other.misses) }
@@ -13,6 +16,7 @@ public struct ReadingCacheStatistics: Sendable, Equatable {
 /// 圧縮bytesと展開索引の合計保持予算。半分ずつ割り当てる。
 /// 返却モデルは呼出側が所有し、assetはcacheへ複製しない。RSS制限とは区別する。
 public struct ReaderCacheBudget: Sendable, Equatable {
+    /// 保持するbytesの合計の上限。
     public let totalBytes: Int
     /// 半分を圧縮されたbytes、残りを展開したパーツに使う。
     public init(totalBytes: Int = 16 << 20) { self.totalBytes = totalBytes }

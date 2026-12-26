@@ -12,7 +12,10 @@ package struct ODPCodec: PresentationCodec {
     package func inspect(_ data: Data, options: InspectOptions = .init()) throws -> PresentationSummary { try ODPDocument(data,options:.init(limits:options.limits,includesNotes:false)).summary }
     package func write(_ presentation: Presentation, options: WriteOptions = .init()) throws -> WriteResult { try ODPWriter(presentation: presentation, options: options).write() }
 }
-extension Codec { public static let odp = Codec(ODPCodec()) }
+extension Codec {
+    /// ODPの読み書き。
+    public static let odp = Codec(ODPCodec())
+}
 
 struct ODPDocument: Sendable {
     var cacheStatistics: ReadingCacheStatistics? { archive.cacheStatistics.adding(pageIndex.cacheStatistics) }

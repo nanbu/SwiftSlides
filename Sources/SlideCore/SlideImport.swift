@@ -2,6 +2,7 @@ import Foundation
 
 /// 別文書へのリンクを暗黙に失わないための対応表。
 public struct SlideImportOptions: Sendable {
+    /// 取り込み元のスライドIDから、取り込み先のスライドIDへの対応。
     public var slideLinks: [String: String]
     public init(slideLinks: [String: String] = [:]) { self.slideLinks = slideLinks }
 }
@@ -13,6 +14,7 @@ public protocol SlideImportingCodec: PresentationCodec {
 }
 
 extension CodecSet {
+    /// スライドを文書の中で複製し、新しいIDを返す。位置を省くと、元のスライドの直後に入る。
     @discardableResult public func duplicateSlide(id: String, in presentation: inout Presentation, at index: Int? = nil) throws -> String {
         try OperationCancellation.check()
         guard let implementation = try codec(presentation.sourceFormat ?? .pptx) as? any SlideImportingCodec else {
@@ -20,6 +22,7 @@ extension CodecSet {
         }
         return try implementation.duplicateSlide(id: id, in: &presentation, at: index)
     }
+    /// ほかの文書のスライドを取り込み、新しいIDを返す。位置を省くと末尾に入る。
     @discardableResult public func importSlide(id: String, from source: Presentation, into destination: inout Presentation,
         at index: Int? = nil, options: SlideImportOptions = .init()) throws -> String {
         try OperationCancellation.check()
