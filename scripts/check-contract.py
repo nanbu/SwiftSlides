@@ -20,8 +20,13 @@ def audit(rows,readme,tests,manifest):
 def version_errors(info,readme,changelog):
  found={}
  m=re.search(r'version\s*=\s*"([^"]+)"',info); found['SwiftSlidesInfo.version']=m.group(1) if m else None
- m=re.search(r'^\*\*(\d+\.\d+\.\d+[^*]*)\*\*',readme,re.M); found['README status line']=m.group(1) if m else None
- m=re.search(r'\.package\(url:\s*"[^"]*SwiftSlides[^"]*",\s*from:\s*"([^"]+)"\)',readme); found['README .package from:']=m.group(1) if m else None
+ m=re.search(r'^\*\*(\d+\.\d+\.\d+[^*]*)\*\*(.*)',readme,re.M); found['README status line']=m.group(1) if m else None
+ # A version still in development has no tag to install, so its README points at the main branch instead.
+ untagged=m is not None and m.group(2).startswith(' — 開発中')
+ m=re.search(r'\.package\(url:\s*"[^"]*SwiftSlides[^"]*",\s*(from|branch):\s*"([^"]+)"\)',readme)
+ if m and m.group(1)=='branch':
+  if not untagged or m.group(2)!='main': return ['README .package branch: is only for a version in development, and only main']
+ else: found['README .package from:']=m.group(2) if m else None
  m=re.search(r'^## \[([^\]]+)\]',changelog,re.M); found['CHANGELOG top entry']=m.group(1) if m else None
  missing=[k for k,v in found.items() if v is None]
  if missing: return ['version not found: '+', '.join(missing)]
@@ -36,10 +41,12 @@ def self_test():
  for arguments,expected in [(([],table,'func testOne()',manifest),'empty'),(([row],table.replace('API','changed'),'func testOne()',manifest),'table'),(([row],table,'',manifest),'test'),(([row],table,'func testOne()',''),'product'),(([row,row],table,'func testOne()',manifest),'duplicate')]:
   if not any(expected in e for e in audit(*arguments)): raise RuntimeError('negative control missed: '+expected)
  info='public static let version = "1.2.3"';readme='**1.2.3** — status\n.package(url: "https://example.com/SwiftSlides.git", from: "1.2.3")';log='# Changelog\n\n## [1.2.3] — date\n\n## [1.2.2]'
- if version_errors(info,readme,log): raise RuntimeError('matching versions rejected')
- for arguments,expected in [((info.replace('1.2.3','1.2.4'),readme,log),'mismatch'),((info,readme.replace('**1.2.3**','**1.3.0**'),log),'mismatch'),((info,readme.replace('from: "1.2.3"','from: "1.2.0"'),log),'mismatch'),((info,readme,log.replace('[1.2.3]','[1.2.4]',1)),'mismatch'),((info,'',log),'not found')]:
+ branch=readme.replace('from: "1.2.3"','branch: "main"')
+ for valid in [readme,branch.replace('status','開発中。')]:
+  if version_errors(info,valid,log): raise RuntimeError('matching versions rejected')
+ for arguments,expected in [((info.replace('1.2.3','1.2.4'),readme,log),'mismatch'),((info,readme.replace('**1.2.3**','**1.3.0**'),log),'mismatch'),((info,readme.replace('from: "1.2.3"','from: "1.2.0"'),log),'mismatch'),((info,readme,log.replace('[1.2.3]','[1.2.4]',1)),'mismatch'),((info,'',log),'not found'),((info,branch,log),'in development'),((info,branch.replace('status','開発中。').replace('"main"','"wip"'),log),'only main')]:
   if not any(expected in e for e in version_errors(*arguments)): raise RuntimeError('version negative control missed: '+expected)
- print('Contract negative controls: 10 passed')
+ print('Contract negative controls: 12 passed')
 def main():
  p=argparse.ArgumentParser();p.add_argument('--self-test',action='store_true');args=p.parse_args();self_test()
  if args.self_test:return 0

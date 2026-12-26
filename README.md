@@ -37,7 +37,7 @@ print(result.warnings)
 タグ公開前はmainを参照し、再現性のためPackage.resolvedのrevisionを固定します。
 
 ```swift
-.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "0.11.0")
+.package(url: "https://github.com/nanbu/SwiftSlides.git", branch: "main")
 // target dependency:
 .product(name: "SwiftSlides", package: "SwiftSlides")
 ```
