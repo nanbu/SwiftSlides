@@ -83,7 +83,7 @@ public struct FormatProfile: Sendable, Hashable {
 
 保存先形式は新APIでも明示指定を優先。省略時は元形式、新規文書ならPPTX。URL拡張子と形式が矛盾する場合は診断して拒否し、拡張子だけで変換しない。SwiftSheetsの拡張子による形式選択を導入する場合は、明示オプションとして追加する。
 
-読取は内容による判定。URLはディレクトリ形式も受け付ける。`Data`からディレクトリの外部リソースを補完しない。`CodecSet([.pptx])`のような部分リンクでも同じ操作を使える。未登録形式は`noCodec`、未対応世代・プロファイルは`unsupportedProfile`、破損は`corruptedPackage`等として区別する。
+読取は内容による判定。URLはディレクトリ形式も受け付ける。`Data`からディレクトリの外部リソースを補完しない。`CodecSet([.pptx])`のような部分リンクでも同じ操作を使える。未登録形式は`noCodec`、未対応世代・プロファイルは`unsupportedProfile`、破損は`corruptedContainer`等として区別する。
 
 現行`PresentationCodec`は公開拡張点なので維持する。URL処理、遅延読取、save planは能力別の追加protocolに分け、既存実装には安全な既定実装を提供する。小さなコーデックが全能力を実装する義務を負わない。全入口がCodecSetの検査・診断規則を通る。
 

@@ -74,7 +74,7 @@ public struct SlideAnimation: Sendable, Hashable, Codable, Identifiable {
         public static func flyIn(from edge: SlideEdge) -> Self { .init(name: "flyIn", edge: edge) }
         /// 指定した辺から、拭うように現れる。
         public static func wipe(from edge: SlideEdge) -> Self { .init(name: "wipe", edge: edge) }
-        /// 指定した辺の側から、徐々に現れながら少し動く。
+        /// 指定した辺の側から、徐々に現れながら少し動く。PPTXには`.top`と`.bottom`だけを保存できる。
         public static func float(from edge: SlideEdge) -> Self { .init(name: "float", edge: edge) }
     }
     /// 表示したまま目立たせる動き。
