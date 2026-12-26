@@ -34,7 +34,7 @@ struct WorkbookReferenceResolver {
             guard width > 0, height > 0, height <= (maxCells - count) / width else { throw SlideError.limitExceeded("workbook参照セル数") }
             // 疎なsheetの保存値だけを走査し、空の巨大矩形を展開しない。
             for cell in source.cells.values {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 guard let (row, column) = WorkbookData.coordinate(cell.address), row >= range.firstRow, row <= range.lastRow, column >= range.firstColumn, column <= range.lastColumn, let value = cell.value else { continue }
                 points.append(.init(index: count + (row - range.firstRow) * width + column - range.firstColumn, text: value))
             }
@@ -70,7 +70,7 @@ struct WorkbookReferenceResolver {
         guard depth < maxDepth else { throw SlideError.limitExceeded("workbook参照深さ") }
         let tokens = try lex(text); var index = 0
         func primary(_ level: Int, _ budget: inout Int) throws -> [WorkbookCellRange] {
-            try Task.checkCancellation(); budget -= 1
+            try OperationCancellation.check(); budget -= 1
             guard budget >= 0, level < maxDepth else { throw SlideError.limitExceeded("workbook参照解析予算") }
             guard index < tokens.count else { throw SlideError.invalidModel("workbook参照欠損") }
             switch tokens[index] {
@@ -189,7 +189,7 @@ public enum WorkbookFormulaResolver {
         }
         var result = cells
         for cell in cells.values where cell.formulaAttributes?["t"] == "shared" {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard let id = cell.formulaAttributes?["si"], let master = masters[id], let formula = master.formula else { throw SlideError.corruptedPackage("共有数式master不在") }
             if let ref = master.formulaAttributes?["ref"] {
                 let ends = ref.split(separator: ":").map(String.init)

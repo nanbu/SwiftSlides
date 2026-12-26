@@ -67,7 +67,7 @@ struct ODPDocument: Sendable {
         var pages: [ODPPageLocation] = [], descriptors: [SlideDescriptor] = [], ids: Set<String> = []
         let reservedPageIDs = Set(pageNodes.compactMap { $0.odf("http://www.w3.org/XML/1998/namespace","id") ?? $0.odf(ODF.draw,"id") })
         for (i,page) in pageNodes.enumerated() {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             var id: String
             if let original = page.odf("http://www.w3.org/XML/1998/namespace","id") ?? page.odf(ODF.draw,"id") { id = original }
             else {

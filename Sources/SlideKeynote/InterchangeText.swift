@@ -92,7 +92,7 @@ extension KIFContext {
         /// 直前の段落。同じ番号の続きかどうかを決める。
         var previous: (level: Int, list: KIFValue)?
         for paragraph in body.paragraphs {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let index = max(0, min(8, paragraph.style.level ?? 0)), base = levels.indices.contains(index) ? levels[index] : levels.last ?? .init(text: Self.defaultText)
             let style = base.paragraph.overlaying(paragraph.style)
             var text = base.text.overlaying(paragraph.defaultTextStyle)

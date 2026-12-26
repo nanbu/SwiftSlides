@@ -120,7 +120,7 @@ package enum OOXMLEncryption {
         var h = params.passwordHash.hash(params.passwordSalt + pw)
         var index = [UInt8](repeating: 0, count: 4)
         for i in 0..<params.spinCount {
-            if i % 256 == 0 { try Task.checkCancellation() }
+            if i % 256 == 0 { try OperationCancellation.check() }
             index[0] = UInt8(i & 0xff); index[1] = UInt8((i >> 8) & 0xff); index[2] = UInt8((i >> 16) & 0xff); index[3] = UInt8((i >> 24) & 0xff)
             h = params.passwordHash.hashRound(index, h)
         }
@@ -172,7 +172,7 @@ package enum OOXMLEncryption {
         var segment = 0
         var offset = body.startIndex
         while offset < body.endIndex {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let end = Swift.min(offset + segmentSize, body.endIndex)
             var index = Data(count: 4)
             index.withUnsafeMutableBytes { $0.storeBytes(of: UInt32(segment).littleEndian, as: UInt32.self) }

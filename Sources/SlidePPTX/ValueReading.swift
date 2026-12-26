@@ -74,10 +74,10 @@ extension PPTXReader {
         if !gs.isEmpty || !adjustments.isEmpty { warn(part,node,.uninterpretedFormatting,"guide・adjustment式の評価は未対応です",feature:"GEO-004") }
         var paths: [GeometryPath] = []
         for path in node.child("pathLst")?.named("path") ?? [] {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             var commands: [PathCommand] = []
             for command in path.children {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 let points = command.named("pt").compactMap { point -> GeometryPoint? in
                     guard let x = point.attr("x"), let y = point.attr("y") else { return nil }
                     if Double(x) == nil || Double(y) == nil { warn(part,point,.uninterpretedFormatting,"パスのguide座標は未解決です",feature:"GEO-004") }

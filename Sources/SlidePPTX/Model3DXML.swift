@@ -63,7 +63,7 @@ enum Model3DXML {
                 return ((0..<3).map { axis in values.map { $0[axis] }.min() ?? 0 }, (0..<3).map { axis in values.map { $0[axis] }.max() ?? 0 })
             }
             func visit(_ index: Int, _ parent: [Double]) throws {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 let node = document.nodes[index]
                 // 列優先の4×4行列。
                 let matrix = (0..<16).map { i in (0..<4).reduce(0) { $0 + parent[$1 * 4 + i % 4] * node.matrix[i / 4 * 4 + $1] } }

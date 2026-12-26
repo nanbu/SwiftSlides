@@ -13,7 +13,7 @@ struct ODPEditor {
         return !p.removesSignatures && p.size == storage.originalSize && p.slides == storage.originalSlides && p.metadata == storage.originalMetadata && p.masters == storage.originalMasters && p.firstSlideNumber == storage.originalFirstSlideNumber && p.macroProject == nil
     }
     func write() throws -> WriteResult {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         if isUnchanged { return .init(data: storage.data, warnings: []) }
         try ModelValidation.presentation(presentation)
         guard presentation.signatureStatus == .unsigned else { throw SlideError.unsafeEdit("署名付き文書は編集保存できません。removeSignatures()で署名を取り除いてください") }
@@ -72,7 +72,7 @@ final class ODPEditSession {
         try checkReferences()
         var outputs: [Output] = [], master = pageNodes[0].odf(ODF.draw, "master-page-name")
         for slide in slides {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             context.slideID = slide.id
             if let i = indices[slide.id] {
                 master = pageNodes[i].odf(ODF.draw, "master-page-name")

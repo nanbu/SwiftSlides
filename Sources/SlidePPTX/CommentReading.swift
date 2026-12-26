@@ -29,7 +29,7 @@ extension PPTXReader {
                 warn(path, root, .unsupportedContent, "未知の新コメントrootを原本に保持します", slideID: slideID); continue
             }
             func read(_ n: MarkupNode) throws -> CommentThread {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 guard let id = n.attr("id"), !id.isEmpty, ids.insert(id).inserted, let author = n.attr("authorId"), !author.isEmpty,
                       let body = n.child("txBody", ns: modernCommentNS) else { throw SlideError.corruptedPackage("新コメントの必須値/identityが不正") }
                 if authors[author] == nil { warn(path, n, .unsupportedContent, "新コメント作者が未解決です", slideID: slideID) }

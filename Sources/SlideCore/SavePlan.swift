@@ -54,7 +54,7 @@ extension Presentation {
 
 extension CodecSet {
     public func planWrite(_ presentation: Presentation, as format: PresentationFormat? = nil, options: WriteOptions = .init()) throws -> SavePlan {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         let destination = format ?? presentation.sourceFormat ?? .pptx
         let source = try presentation.sourceFingerprint(), model = try presentation.modelFingerprint(), conditions = try Fingerprint.encode(options)
         let result: WriteResult?
@@ -93,7 +93,7 @@ extension CodecSet {
             let isSameFamily = isPPTX ? [.pptx, .pptm].contains(presentation.sourceFormat) : destination == .odp && presentation.sourceFormat == .odp
             let original = isSameFamily ? presentation.storage?.archive : nil
             for path in Set(output.paths).union(original?.paths ?? []).sorted() where !path.hasSuffix("/") {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 let kind: SavePartAction.Kind
                 if output.entries[path] == nil { kind = .remove }
                 else if original?.entries[path] == nil { kind = .create }
@@ -105,14 +105,14 @@ extension CodecSet {
                 actions.append(.init(part: path, kind: kind, expandedBytes: output.entries[path]?.expandedSize ?? 0))
             }
         }
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         return .init(format: destination, profile: profile, options: options, actions: actions, diagnostics: diagnostics,
                      sourceFingerprint: source, modelFingerprint: model, optionsFingerprint: conditions, result: result,
                      codecIdentity: try? codec(for: destination).identity)
     }
 
     public func write(_ presentation: Presentation, using plan: SavePlan, options: WriteOptions? = nil) throws -> WriteResult {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         let selected = try codec(for: plan.format)
         guard selected.identity == plan.codecIdentity,
               try presentation.sourceFingerprint() == plan.sourceFingerprint,
@@ -123,31 +123,31 @@ extension CodecSet {
             if !losses.isEmpty { throw SlideError.lossyWrite(losses) }
             throw SlideError.unsafeEdit(plan.diagnostics.map(\.message).joined(separator: "; "))
         }
-        try Task.checkCancellation(); return result
+        try OperationCancellation.check(); return result
     }
 
     public func write(_ presentation: Presentation, to url: URL, using plan: SavePlan, options: WriteOptions? = nil) throws -> WriteResult {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         try validateDestination(url, format: plan.format)
         let result = try write(presentation, using: plan, options: options)
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         try FileTarget(url).write(result.data)
         return result
     }
     @concurrent public func planWrite(_ presentation: Presentation, as format: PresentationFormat? = nil, options: WriteOptions = .init()) async throws -> SavePlan {
-        try planWriteSync(presentation, format: format, options: options)
+        try OperationCancellation.observing { try planWriteSync(presentation, format: format, options: options) }
     }
     private func planWriteSync(_ presentation: Presentation, format: PresentationFormat?, options: WriteOptions) throws -> SavePlan {
         try planWrite(presentation, as: format, options: options)
     }
     @concurrent public func write(_ presentation: Presentation, using plan: SavePlan, options: WriteOptions? = nil) async throws -> WriteResult {
-        try writePlanSync(presentation, using: plan, options: options)
+        try OperationCancellation.observing { try writePlanSync(presentation, using: plan, options: options) }
     }
     private func writePlanSync(_ presentation: Presentation, using plan: SavePlan, options: WriteOptions?) throws -> WriteResult {
         try write(presentation, using: plan, options: options)
     }
     @concurrent public func write(_ presentation: Presentation, to url: URL, using plan: SavePlan, options: WriteOptions? = nil) async throws -> WriteResult {
-        try writePlanURLSync(presentation, to: url, using: plan, options: options)
+        try OperationCancellation.observing { try writePlanURLSync(presentation, to: url, using: plan, options: options) }
     }
     private func writePlanURLSync(_ presentation: Presentation, to url: URL, using plan: SavePlan, options: WriteOptions?) throws -> WriteResult {
         try write(presentation, to: url, using: plan, options: options)

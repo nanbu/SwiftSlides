@@ -27,7 +27,7 @@ public enum GeometryEvaluator {
             for (name, value) in ["left": box.x, "top": box.y, "right": box.maxX, "bottom": box.maxY, "width": box.width, "height": box.height] where values[name] == nil { values[name] = value }
         }
         values["pi"] = Double.pi
-        func charge() throws { try Task.checkCancellation(); remaining -= 1; guard remaining >= 0 else { throw SlideError.limitExceeded("geometry評価予算") } }
+        func charge() throws { try OperationCancellation.check(); remaining -= 1; guard remaining >= 0 else { throw SlideError.limitExceeded("geometry評価予算") } }
         func reference(_ name: String, _ depth: Int) throws -> Double {
             try charge(); guard depth < maxDepth else { throw SlideError.limitExceeded("geometry参照深さ") }
             if name.hasPrefix("$") { guard let index = Int(name.dropFirst()), let modifiers = geometry.modifiers, modifiers.indices.contains(index) else { throw SlideError.invalidModel("modifier参照不在") }; return modifiers[index] }

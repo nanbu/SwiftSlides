@@ -269,16 +269,16 @@ public struct CodecSet: Sendable {
 
     /// 読み取って別の形式で保存する。読み取りと保存の両方の警告を返す。読み取りの警告は、失う内容に数えない。
     public func convert(_ source: URL, to output: URL, as format: PresentationFormat, readOptions: ReadOptions = .init(), writeOptions: WriteOptions = .init()) throws -> WriteResult { try convertSync(source, to: output, format: format, readOptions: readOptions, writeOptions: writeOptions) }
-    @concurrent public func convert(_ source: URL, to output: URL, as format: PresentationFormat, readOptions: ReadOptions = .init(), writeOptions: WriteOptions = .init()) async throws -> WriteResult { try convertSync(source, to: output, format: format, readOptions: readOptions, writeOptions: writeOptions) }
+    @concurrent public func convert(_ source: URL, to output: URL, as format: PresentationFormat, readOptions: ReadOptions = .init(), writeOptions: WriteOptions = .init()) async throws -> WriteResult { try OperationCancellation.observing { try convertSync(source, to: output, format: format, readOptions: readOptions, writeOptions: writeOptions) } }
 
     /// 呼出元Actorを占有せず解析する。キャンセルは協調的。
-    @concurrent public func read(_ data: Data, format: PresentationFormat? = nil, options: ReadOptions = .init()) async throws -> ReadResult { try readSync(data, format: format, options: options) }
-    @concurrent public func read(contentsOf url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init()) async throws -> ReadResult { try readURLSync(url, format: format, options: options) }
-    @concurrent public func inspect(_ data: Data, format: PresentationFormat? = nil, options: InspectOptions = .init()) async throws -> PresentationSummary { try inspectSync(data, format: format, options: options) }
-    @concurrent public func inspect(contentsOf url: URL, format: PresentationFormat? = nil, options: InspectOptions = .init()) async throws -> PresentationSummary { try inspectURLSync(url, format: format, options: options) }
-    @concurrent public func write(_ presentation: Presentation, as format: PresentationFormat? = nil, options: WriteOptions = .init()) async throws -> WriteResult { try writeSync(presentation, format: format, options: options) }
+    @concurrent public func read(_ data: Data, format: PresentationFormat? = nil, options: ReadOptions = .init()) async throws -> ReadResult { try OperationCancellation.observing { try readSync(data, format: format, options: options) } }
+    @concurrent public func read(contentsOf url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init()) async throws -> ReadResult { try OperationCancellation.observing { try readURLSync(url, format: format, options: options) } }
+    @concurrent public func inspect(_ data: Data, format: PresentationFormat? = nil, options: InspectOptions = .init()) async throws -> PresentationSummary { try OperationCancellation.observing { try inspectSync(data, format: format, options: options) } }
+    @concurrent public func inspect(contentsOf url: URL, format: PresentationFormat? = nil, options: InspectOptions = .init()) async throws -> PresentationSummary { try OperationCancellation.observing { try inspectURLSync(url, format: format, options: options) } }
+    @concurrent public func write(_ presentation: Presentation, as format: PresentationFormat? = nil, options: WriteOptions = .init()) async throws -> WriteResult { try OperationCancellation.observing { try writeSync(presentation, format: format, options: options) } }
     /// 一時fileへの分割書込境界とatomic確定直前にキャンセル確認。確定後には確認しない。
-    @concurrent public func write(_ presentation: Presentation, to url: URL, as format: PresentationFormat? = nil, options: WriteOptions = .init()) async throws -> WriteResult { try writeURLSync(presentation, to: url, format: format, options: options) }
+    @concurrent public func write(_ presentation: Presentation, to url: URL, as format: PresentationFormat? = nil, options: WriteOptions = .init()) async throws -> WriteResult { try OperationCancellation.observing { try writeURLSync(presentation, to: url, format: format, options: options) } }
     @concurrent public func readAll(contentsOf urls: [URL], format: PresentationFormat? = nil, options: ReadOptions = .init(), maxConcurrentReads: Int = 4) async throws -> [ReadResult] {
         try await boundedMap(urls, maxConcurrent: maxConcurrentReads) { url in
             try await self.read(contentsOf: url, format: format, options: options)
@@ -286,27 +286,27 @@ public struct CodecSet: Sendable {
     }
 
     private func readSync(_ data: Data, format: PresentationFormat?, options: ReadOptions) throws -> ReadResult {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         let result = try codec(format ?? PresentationFormat.detect(data, limits: options.limits)).read(data, options: options)
-        try Task.checkCancellation(); return result
+        try OperationCancellation.check(); return result
     }
     private func readURLSync(_ url: URL, format: PresentationFormat?, options: ReadOptions) throws -> ReadResult {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         return try readSync(PackageInput.read(url, limits: options.limits), format: format, options: options)
     }
     private func inspectSync(_ data: Data, format: PresentationFormat?, options: InspectOptions) throws -> PresentationSummary {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         let result = try codec(format ?? PresentationFormat.detect(data, limits: options.limits)).inspect(data, options: options)
-        try Task.checkCancellation(); return result
+        try OperationCancellation.check(); return result
     }
     private func inspectURLSync(_ url: URL, format: PresentationFormat?, options: InspectOptions) throws -> PresentationSummary {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         return try inspectSync(PackageInput.read(url, limits: options.limits), format: format, options: options)
     }
     private func writeSync(_ presentation: Presentation, format: PresentationFormat?, options: WriteOptions) throws -> WriteResult {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         let result = try codec(format ?? presentation.sourceFormat ?? .pptx).write(presentation, options: options)
-        try Task.checkCancellation(); return result
+        try OperationCancellation.check(); return result
     }
     private func convertSync(_ source: URL, to output: URL, format: PresentationFormat, readOptions: ReadOptions, writeOptions: WriteOptions) throws -> WriteResult {
         try validateDestination(output, format: format)
@@ -315,11 +315,11 @@ public struct CodecSet: Sendable {
         return .init(data: written.data, warnings: read.warnings + written.warnings)
     }
     private func writeURLSync(_ presentation: Presentation, to url: URL, format: PresentationFormat?, options: WriteOptions) throws -> WriteResult {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         let destination = format ?? presentation.sourceFormat ?? .pptx
         try validateDestination(url, format: destination)
         let result = try writeSync(presentation, format: destination, options: options)
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         try FileTarget(url).write(result.data)
         return result
     }

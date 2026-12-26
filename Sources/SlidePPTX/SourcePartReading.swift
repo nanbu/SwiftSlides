@@ -49,7 +49,7 @@ extension PPTXReader {
 
 extension Presentation {
     func sourcePartReader(collectsDetails: Bool = false) throws -> PPTXReader {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard sourceFormat == nil || sourceFormat == .pptx || sourceFormat == .pptm else { throw SlideError.unsafeEdit("この形式のmaster/layout読取は未対応です") }
         if let storage {
             var extra: [String:Data] = [:], types: [String:String] = [:]

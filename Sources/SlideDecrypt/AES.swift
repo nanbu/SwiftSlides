@@ -118,7 +118,7 @@ package struct AES {
                     var previous = v.bindMemory(to: UInt8.self).baseAddress!
                     var offset = 0
                     while offset < data.count {
-                        try Task.checkCancellation()
+                        try OperationCancellation.check()
                         decryptBlock(src + offset, dst + offset)
                         for j in 0..<16 { dst[offset + j] ^= previous[j] }
                         previous = src + offset
@@ -138,7 +138,7 @@ package struct AES {
                 let src = i.bindMemory(to: UInt8.self).baseAddress!, dst = o.bindMemory(to: UInt8.self).baseAddress!
                 var offset = 0
                 while offset < data.count {
-                        try Task.checkCancellation(); decryptBlock(src + offset, dst + offset); offset += 16 }
+                        try OperationCancellation.check(); decryptBlock(src + offset, dst + offset); offset += 16 }
             }
         }
         return out

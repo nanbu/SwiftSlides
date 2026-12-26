@@ -34,7 +34,7 @@ enum EquationXML {
             let node = MarkupNode(name: name, namespace: namespace, qualifiedName: "m:" + name, namespaces: ["m": namespace]); node.content = children.map(MarkupNode.Content.node); return node
         }
         func convert(_ source: NativeDetails.EquationNode) throws -> MarkupNode {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             var children = try source.children.map(convert)
             if source.name == "r" { children.insert(try format(isItalic: source.children.first?.name != "rPr"), at: children.count - 1) }
             // 分数の線や根号も、文字と同じ大きさと色にする。

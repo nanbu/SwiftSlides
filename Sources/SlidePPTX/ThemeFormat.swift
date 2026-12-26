@@ -41,7 +41,7 @@ extension PPTXReader {
         }
         static func style(_ e:Element) throws -> MarkupNode? {
             func node(_ source:SourceXMLNode) throws -> MarkupNode {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 let result=MarkupNode(name:source.name,namespace:source.namespace,qualifiedName:source.qualifiedName,attributes:source.attributes,attributeNames:source.attributeNames,namespaces:source.namespaceBindings)
                 result.content=try source.content.map { switch $0 { case .text(let s): .text(s);case .element(let n): .node(try node(n)) } };return result
             }

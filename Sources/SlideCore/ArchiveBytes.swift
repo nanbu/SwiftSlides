@@ -53,7 +53,7 @@ package final class FileArchiveBytes: @unchecked Sendable {
     }
     package func check() throws { try lock.withLock { try validate() } }
     package func read(_ range: Range<Int>) throws -> Data { try lock.withLock {
-        try Task.checkCancellation(); try validate()
+        try OperationCancellation.check(); try validate()
         guard range.lowerBound >= 0, range.upperBound <= count else { throw SlideError.corruptedPackage("file-backed範囲外") }
         if range.isEmpty { return Data() }
         let blockSize = min(64 << 10, cacheLimit)
@@ -73,7 +73,7 @@ package final class FileArchiveBytes: @unchecked Sendable {
     } }
     private func fetch(_ range: Range<Int>) throws -> Data {
         try handle.seek(toOffset: UInt64(range.lowerBound)); var data = Data(); data.reserveCapacity(range.count)
-        while data.count < range.count { try Task.checkCancellation(); guard let chunk = try handle.read(upToCount: min(64 << 10, range.count - data.count)), !chunk.isEmpty else { throw SlideError.corruptedPackage("file-backed読取切断") }; data.append(chunk) }
+        while data.count < range.count { try OperationCancellation.check(); guard let chunk = try handle.read(upToCount: min(64 << 10, range.count - data.count)), !chunk.isEmpty else { throw SlideError.corruptedPackage("file-backed読取切断") }; data.append(chunk) }
         fetchedBytes += data.count; return data
     }
 }

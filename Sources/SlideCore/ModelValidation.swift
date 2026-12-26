@@ -24,7 +24,7 @@ package enum ModelValidation {
     }
     package static func levels(_ list: [TextLevelStyle]) throws { for level in list { try paragraphStyle(level.paragraph); try style(level.text) } }
     package static func text(_ t: TextBody?) throws {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard let t else { return }
         try insets(t.insets); try levels(t.levelStyles)
         for p in t.paragraphs {
@@ -37,7 +37,7 @@ package enum ModelValidation {
         }
     }
     package static func element(_ e: Element, ids: inout Set<String>, depth: Int) throws {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard depth < 128, !e.id.isEmpty, ids.insert(e.id).inserted else { throw SlideError.invalidModel("要素IDの重複またはグループが深すぎます") }
         try string(e.name); if let f = e.frame { try rect(f) }; try number(e.rotation)
         if let width = e.stroke?.width { try number(width, nonnegative: true) }
@@ -52,7 +52,7 @@ package enum ModelValidation {
         }
     }
     package static func presentation(_ p: Presentation) throws {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         try number(p.size.width); try number(p.size.height); guard p.size.width > 0, p.size.height > 0 else { throw SlideError.invalidModel("スライド寸法は正です") }
         if let number = p.firstSlideNumber, !(Int(Int32.min)...Int(Int32.max)).contains(number) { throw SlideError.invalidModel("最初のスライド番号が範囲外です") }
         for value in [p.metadata.title, p.metadata.subject, p.metadata.creator, p.metadata.description, p.metadata.keywords] { if let value { try string(value) } }

@@ -203,7 +203,7 @@ package enum PBKDF2<H: HashFunction> {
             var t = [UInt8](u)
             if iterations > 1 {
                 for round in 1..<iterations {
-                    if round % 256 == 0 { try Task.checkCancellation() }
+                    if round % 256 == 0 { try OperationCancellation.check() }
                     u = mac.authenticate(u)
                     u.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in for i in 0..<t.count { t[i] ^= raw[i] } }
                 }

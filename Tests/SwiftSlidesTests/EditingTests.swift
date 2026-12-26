@@ -155,19 +155,20 @@ private enum EditingFailure: Error { case stopped }
     #expect(deck.slides[0].elements[0].plainText == "変更")
 }
 
-@Test func transactionCancellationDiscardsCandidate() async throws {
+@Test func transactionStopsOnlyWhenItsBodyChecksCancellation() async throws {
     let original = textPresentation()
-    let task = Task {
+    let finished = Task {
         var candidate = original
-        do {
-            _ = try candidate.transaction {
-                $0.metadata.title = "破棄"
-                withUnsafeCurrentTask { $0?.cancel() }
-            }
-            Issue.record("キャンセルした編集が確定しました")
-        } catch is CancellationError {
-            #expect(candidate.metadata == original.metadata && candidate.slides == original.slides)
-        }
+        withUnsafeCurrentTask { $0?.cancel() }
+        _ = try candidate.transaction { $0.metadata.title = "確定" }
+        return candidate
     }
-    try await task.value
+    #expect(try await finished.value.metadata.title == "確定")
+    let stopped = Task {
+        var candidate = original
+        withUnsafeCurrentTask { $0?.cancel() }
+        #expect(throws: CancellationError.self) { try candidate.transaction { $0.metadata.title = "破棄"; try Task.checkCancellation() } }
+        return candidate
+    }
+    #expect(await stopped.value.metadata == original.metadata)
 }

@@ -32,7 +32,7 @@ public struct SourceXMLNode: Sendable, Equatable, Codable {
     package static let empty = SourceXMLNode()
     private init() { name = ""; namespace = ""; qualifiedName = ""; namespaceBindings = [:]; attributes = [:]; attributeNames = [:]; content = [] }
     package init(_ node: MarkupNode) throws {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         name = node.name; namespace = node.namespace; qualifiedName = node.qualifiedName
         namespaceBindings = node.namespaces; attributes = node.attributes; attributeNames = node.attributeNames
         content = try node.content.map { switch $0 { case .text(let s): .text(s); case .node(let n): .element(try SourceXMLNode(n)) } }
@@ -55,6 +55,6 @@ extension Presentation {
         guard bytes.count <= limits.maxPartBytes else { throw SlideError.limitExceeded("source XML part") }
         return try .init(part: path, root: SourceXMLNode(MarkupNode.parse(bytes, part: path, limits: limits)))
     }
-    @concurrent public func readSourceXML(at path: String) async throws -> SourceXMLReadResult { try sourceXMLSync(at: path) }
+    @concurrent public func readSourceXML(at path: String) async throws -> SourceXMLReadResult { try OperationCancellation.observing { try sourceXMLSync(at: path) } }
     private func sourceXMLSync(at path: String) throws -> SourceXMLReadResult { try readSourceXML(at: path) }
 }

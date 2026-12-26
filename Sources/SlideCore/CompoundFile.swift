@@ -11,7 +11,7 @@ package struct CompoundFile: Sendable {
     private struct Entry: Sendable { let name: String; let type: UInt8; let start: UInt32; let size: Int; let left: UInt32; let right: UInt32; let child: UInt32 }
     private let bytes: [UInt8], sectorSize: Int, fat: [UInt32], miniFat: [UInt32], entries: [Entry], miniStream: Data, limit: Int
     package init(data: Data, limits: PackageLimits) throws {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard data.count >= 512, data.prefix(8) == Self.signature, limits.maxExpandedBytes >= 0, limits.maxEntries > 0,
               data.count <= limits.maxExpandedBytes else { throw SlideError.limitExceeded("CFB入力サイズ") }
         let b = [UInt8](data), version = LE.u16(b,26), shift = LE.u16(b,30)
@@ -20,7 +20,7 @@ package struct CompoundFile: Sendable {
         guard b.count >= ss, b.count % ss == 0 else { throw SlideError.corruptedPackage("CFB sector切断") }
         let sectorCount = b.count / ss - 1
         func sector(_ n: UInt32) throws -> [UInt8] {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard UInt64(n) < UInt64(sectorCount) else { throw SlideError.corruptedPackage("CFB sector範囲外") }
             let start = (Int(n)+1)*ss; return Array(b[start..<start+ss])
         }
@@ -39,7 +39,7 @@ package struct CompoundFile: Sendable {
         func chain(_ start: UInt32, _ table: [UInt32]) throws -> [UInt32] {
             var n = start, seen = Set<UInt32>(), result: [UInt32] = []
             while n != 0xFFFFFFFE {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 guard Int(n) < table.count, seen.insert(n).inserted, result.count < sectorCount else { throw SlideError.corruptedPackage("CFB鎖の切断/循環") }
                 result.append(n); n = table[Int(n)]
             }
@@ -81,7 +81,7 @@ package struct CompoundFile: Sendable {
     package func stream(_ name: String) throws -> Data {
         var stack = [entries[0].child], seen = Set<UInt32>(), found: Entry?
         while let n = stack.popLast() {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if n == UInt32.max { continue }
             guard Int(n) < entries.count, seen.insert(n).inserted else { throw SlideError.corruptedPackage("CFB directory木不正/循環") }
             let e = entries[Int(n)]
@@ -93,7 +93,7 @@ package struct CompoundFile: Sendable {
         var out=Data(), n=e.start, visited=Set<UInt32>()
         let small=e.size < 4096, table=small ? miniFat : fat, chunk=small ? 64 : sectorSize
         while out.count < e.size {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard Int(n) < table.count, visited.insert(n).inserted else { throw SlideError.corruptedPackage("CFB stream鎖不正") }
             let start = small ? Int(n)*64 : (Int(n)+1)*sectorSize
             if small { guard start+chunk <= miniStream.count else { throw SlideError.corruptedPackage("CFB miniSector切断") }; out.append(miniStream[start..<start+chunk]) }

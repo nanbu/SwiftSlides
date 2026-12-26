@@ -5,7 +5,7 @@ import CSlideZlib
 package enum ZIPWriter {
     /// `leading`は先頭に無圧縮で書く。ODFの`mimetype`に使う。残りは名前の順に並べる。
     package static func write(_ parts: [String: Data], compress: Bool, original: PackageArchive? = nil, unchanged: Set<String> = [], leading: String? = nil) throws -> Data {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard parts.count < 65_535 else { throw SlideError.limitExceeded("ZIP32 entry count") }
         var output = Data(), directory = Data()
         func put16(_ n: UInt16, into data: inout Data) { data.append(UInt8(truncatingIfNeeded: n)); data.append(UInt8(truncatingIfNeeded: n >> 8)) }
@@ -13,7 +13,7 @@ package enum ZIPWriter {
         func u32(_ n: Int) throws -> UInt32 { guard n < Int(UInt32.max) else { throw SlideError.limitExceeded("ZIP32 byte count") }; return UInt32(n) }
         let first = leading.flatMap { parts[$0] == nil ? nil : $0 }
         for name in (first.map { [$0] } ?? []) + parts.keys.filter({ $0 != first }).sorted() {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let compress = compress && name != first
             let bytes = parts[name]!, filename = Data(name.utf8)
             guard filename.count <= Int(UInt16.max), !name.isEmpty, !name.hasPrefix("/"), !name.contains("\\"), !name.contains(":"), !name.split(separator: "/", omittingEmptySubsequences: false).contains(where: { $0 == "." || $0 == ".." || $0.isEmpty }) else { throw SlideError.invalidModel("不正なパーツ名") }
@@ -39,7 +39,7 @@ package enum ZIPWriter {
         return output
     }
     private static func deflate(_ input: Data) throws -> Data {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         var stream = z_stream()
         guard deflateInit2_(&stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8, Z_DEFAULT_STRATEGY, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else { throw SlideError.corruptedPackage("deflate init") }
         defer { deflateEnd(&stream) }
@@ -47,7 +47,7 @@ package enum ZIPWriter {
         let status = try input.withUnsafeBytes { src in try output.withUnsafeMutableBytes { dst in
             var supplied = 0
             while true {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 if stream.avail_in == 0, supplied < src.count {
                     let count = min(64 << 10, src.count - supplied)
                     stream.next_in = UnsafeMutablePointer(mutating: src.baseAddress!.advanced(by: supplied).assumingMemoryBound(to: UInt8.self))

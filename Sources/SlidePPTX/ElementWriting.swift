@@ -53,7 +53,7 @@ final class PartEditor {
     // MARK: 作成
 
     func make(_ e: Element) throws -> MarkupNode {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         try checkSolid(e, comparedTo: nil)
         try checkPlaceholder(e)
         let e = try inheritance.map { try e.placed(in: $0) } ?? e
@@ -169,7 +169,7 @@ final class PartEditor {
         let old = Dictionary(uniqueKeysWithValues: zip(original, nodes).map { ($0.id, ($0, $1)) })
         var result: [MarkupNode] = []
         for e in elements {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard let (before, node) = old[e.id] else { result.append(try make(e)); continue }
             // 枠の中身を入れ替えるときは、番号を保って作り直す。
             if e.content.name != before.content.name, before.placeholder != nil {

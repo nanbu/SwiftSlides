@@ -57,7 +57,7 @@ extension PPTXWriter {
     func writeMasters() throws {
         var themes: [String: Theme] = [:]
         for master in presentation.masters {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard let old = baselines[master.id] else { try createMaster(master); continue }
             // 一つのテーマを複数のマスターが使うことがある。
             let rels = try relationships(master.id)
@@ -136,7 +136,7 @@ extension PPTXWriter {
         // レイアウトのパーツは、マスターのパーツを参照する。
         let previous = Dictionary(uniqueKeysWithValues: old.layouts.map { ($0.id, $0) })
         for layout in master.layouts {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if let before = previous[layout.id] { if layout != before { try patchLayout(layout, from: before) } }
             else { try createLayout(layout, master: path, strict: editor.strict) }
         }

@@ -24,7 +24,7 @@ inspectと未変更パーツ転写は全CRC検証ではありません。展開�
 Swift 6.4 / Swift 6言語モード。同期codec契約に加え、read / inspect / write / assetのasync overloadを提供します。実処理は`@concurrent`で呼出元Actorから移り、Task localとキャンセルを引き継ぎます。FoundationのファイルI/O自体は同期です。
 
 `readAll(contentsOf:options:maxConcurrentReads:)`はTaskGroupで同時数を制限し、入力順に返します。失敗・親キャンセルで残りをキャンセルし、終了を待ってthrowします。同時数は全体メモリ上限ではありません。
-キャンセルは展開・圧縮chunk、XML callback、スライド・要素境界で確認します。URL保存は一時fileへの分割書込境界とatomic確定直前に確認し、最後の確認後は成功し得ます。同名overloadの追加により、async文脈では既存呼出しにもawaitが必要になる場合があります。
+キャンセルは展開・圧縮chunk、XML callback、スライド・要素境界で確認します。`async`の入口だけがキャンセルに応じ、同期の`write`などはキャンセル済みのTaskの中でも最後まで進みます。URL保存は一時fileへの分割書込境界とatomic確定直前に確認し、最後の確認後は成功し得ます。同名overloadの追加により、async文脈では既存呼出しにもawaitが必要になる場合があります。
 
 `CodecSet.capabilities(for:)`の未宣言能力はunverified、未登録形式はnoCodecです。`preservationSummary`は原本bytes・パーツ数・現在のopaque要素数・読取時警告を展開なしで返します。詳細依存や変換可否の証明ではありません。
 

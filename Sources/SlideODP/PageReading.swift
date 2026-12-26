@@ -100,7 +100,7 @@ final class ODPPageParser {
 
     private static let placeholders = ["title": "title", "subtitle": "subTitle", "outline": "body", "page-number": "sldNum", "date-time": "dt", "footer": "ftr", "graphic": "pic", "chart": "chart", "table": "tbl", "object": "obj"]
     func element(_ node: MarkupNode) throws -> Element {
-        try Task.checkCancellation(); nextID += 1
+        try OperationCancellation.check(); nextID += 1
         var id: String
         if let original = Self.identifier(node) { id = original }
         else { id = "odf-element-\(nextID)"; while reservedIDs.contains(id) || ids.contains(id) { id += "-generated" } }

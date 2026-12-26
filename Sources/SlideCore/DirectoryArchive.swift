@@ -23,7 +23,7 @@ package final class DirectoryArchive: Sendable {
         identities[""] = .init(rootInfo)
         guard let enumerator = FileManager.default.enumerator(at:root,includingPropertiesForKeys:nil,options:[],errorHandler:{ _,error in failure = error; return false }) else { throw SlideError.corruptedPackage("directory package走査") }
         for case let url as URL in enumerator {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let info = try inspect(url.path), normalized = url.resolvingSymlinksInPath().standardizedFileURL.path
             guard normalized.hasPrefix(root.path + "/") else { throw SlideError.corruptedPackage("directory package境界") }
             let path = String(normalized.dropFirst(root.path.count+1))
@@ -41,7 +41,7 @@ package final class DirectoryArchive: Sendable {
     }
     func validate() throws {
         for (path, expected) in identities {
-            try Task.checkCancellation(); var info = stat()
+            try OperationCancellation.check(); var info = stat()
             let url = path.isEmpty ? root : root.appendingPathComponent(path)
             guard lstat(url.path,&info) == 0, FileArchiveBytes.Identity(info) == expected else { throw SlideError.corruptedPackage("file-backed directory入力が変更または置換されました") }
         }

@@ -13,7 +13,7 @@ package enum LegacyXMLInput {
             stream.next_in = UnsafeMutablePointer(mutating: raw.baseAddress!.assumingMemoryBound(to: UInt8.self)); stream.avail_in = uInt(data.count)
             var result = Data(), chunk = [UInt8](repeating: 0, count: 64 << 10)
             while true {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 let previous = stream.total_in
                 let status = chunk.withUnsafeMutableBytes { out in stream.next_out = out.baseAddress!.assumingMemoryBound(to: UInt8.self); stream.avail_out = uInt(out.count); return inflate(&stream, Z_NO_FLUSH) }
                 let count = chunk.count - Int(stream.avail_out)

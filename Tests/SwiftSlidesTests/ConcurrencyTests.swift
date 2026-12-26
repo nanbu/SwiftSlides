@@ -226,3 +226,69 @@ func chunkedCompressionRoundTripsAndDetectsCorruption(_ count: Int) throws {
         #expect(throws: SlideError.self) { try PackageArchive(corrupt).read("random.bin") }
     }
 }
+
+/// キャンセル済みのTaskの中で実行する。
+private func inCancelledTask<T: Sendable>(_ body: @escaping @Sendable () async throws -> T) async throws -> T {
+    try await Task { withUnsafeCurrentTask { $0?.cancel() }; return try await body() }.value
+}
+
+@Test func synchronousOperationsFinishInACancelledTask() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    for name in ["python-pptx.pptx", "styles.odp"] {
+        let data = try fixture(name), url = directory.appendingPathComponent(name)
+        try await inCancelledTask {
+            // クロージャーの型を同期にして、同名のasync版を選ばせない。
+            let work: () throws -> Void = {
+                var deck = try Presentation(data: data)
+                try deck.editSlide(id: deck.slides[0].id) { $0.name = "閉じる前の編集" }
+                try deck.write(to: url)
+                let plan = try deck.planWrite()
+                _ = try deck.write(using: plan)
+                _ = try SlideReader(data: data).slide(id: deck.slides[0].id)
+            }
+            try work()
+        }
+        #expect(try Presentation(contentsOf: url).slides[0].name == "閉じる前の編集")
+    }
+}
+
+@Test func asynchronousOperationsStopInACancelledTask() async throws {
+    let data = try fixture(), deck = try Presentation(data: data), plan = try await deck.planWrite(), reader = try SlideReader(data: data)
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pptx"), id = deck.slides[0].id
+    try data.write(to: url); defer { try? FileManager.default.removeItem(at: url) }
+    let output = url.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".pptx")
+    let part = try #require(deck.packageParts.first?.path)
+    let operations: [(String, @Sendable () async throws -> Void)] = [
+        ("read", { _ = try await Presentation.read(data) }), ("read URL", { _ = try await Presentation.read(contentsOf: url) }),
+        ("readAll", { _ = try await Presentation.readAll(contentsOf: [url]) }), ("inspect", { _ = try await Presentation.inspect(data) }),
+        ("inspect URL", { _ = try await Presentation.inspect(contentsOf: url) }), ("write", { _ = try await deck.write() }),
+        ("write URL", { _ = try await deck.write(to: output) }), ("planWrite", { _ = try await deck.planWrite() }),
+        ("write plan", { _ = try await deck.write(using: plan) }), ("write plan URL", { _ = try await deck.write(to: output, using: plan) }),
+        ("convert", { _ = try await Presentation.convert(url, to: output, as: .pptx) }), ("asset", { _ = try await deck.asset(at: part) }),
+        ("sourceXML", { _ = try await deck.readSourceXML(at: "ppt/presentation.xml") }), ("reader", { _ = try await CodecSet.all.slideReader(data) }),
+        ("reader URL", { _ = try await CodecSet.all.slideReader(contentsOf: url) }), ("file reader", { _ = try await CodecSet.all.fileSlideReader(contentsOf: url) }),
+        ("reader slide", { _ = try await reader.slide(id: id) }), ("reader slides", { _ = try await reader.readSlides() }),
+        ("reader asset", { _ = try await reader.asset(at: part) }), ("file target", { try await FileTarget(output).write(data) }),
+    ]
+    for (name, operation) in operations {
+        await #expect(throws: CancellationError.self, "\(name)") { try await inCancelledTask(operation) }
+    }
+    #expect(!FileManager.default.fileExists(atPath: output.path))
+}
+
+@Test func cancellationAfterTheStartStopsParsing() async throws {
+    let xml = Data(("<a>" + String(repeating: "<b/>", count: 100) + "</a>").utf8)
+    func parse(observing: Bool) async throws -> Int {
+        try await Task {
+            let work = { () throws -> Int in
+                withUnsafeCurrentTask { $0?.cancel() }
+                return try MarkupNode.parse(xml, part: "part", limits: .init()).children.count
+            }
+            return try observing ? OperationCancellation.observing(work) : work()
+        }.value
+    }
+    await #expect(throws: CancellationError.self) { try await parse(observing: true) }
+    #expect(try await parse(observing: false) == 100)
+}

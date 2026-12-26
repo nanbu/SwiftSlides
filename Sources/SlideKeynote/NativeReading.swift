@@ -104,7 +104,7 @@ extension KeynoteSource {
         }
         var result=TextBody(),offset=0
         for line in string.split(separator:"\n",omittingEmptySubsequences:false) {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let end=offset+line.utf16.count,base=active(paras,offset).flatMap { styles[$0] },cuts=Set([offset,end]+(chars+links).map(\.0).filter { $0 > offset && $0 < end }).sorted()
             var p=Paragraph(style:base?.paragraph ?? .init(),defaultTextStyle:base?.text ?? .init())
             for (a,b) in zip(cuts,cuts.dropFirst()) { let style=active(chars,a).flatMap { styles[$0]?.text } ?? .init(),url=active(links,a).flatMap { urls[$0] };p.runs.append(try .init(substring(a,b),style:p.defaultTextStyle.overlaying(style),link:url.map(Link.external))) }

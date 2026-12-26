@@ -37,7 +37,7 @@ extension KIFContext {
     }
     /// 書けない要素ではnil。
     func object(_ original: Element, siblings: [Element], inheritance: SlideInheritance?) throws -> KIFValue? {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         let id = original.id
         if original.isHidden { lose("GEO-008", "非表示の要素は残りません", element: id); return nil }
         let element = try Self.resolved(original, in: inheritance)

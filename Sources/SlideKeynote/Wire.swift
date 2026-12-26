@@ -55,7 +55,7 @@ package enum Wire {
     static func fields(_ data: Data, limit: Int) throws -> [KeynoteField] {
         let b=[UInt8](data); var offset=0, result:[KeynoteField]=[]
         while offset < b.count {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard result.count < limit else { throw SlideError.limitExceeded("Protobuf field数") }
             let start=offset, key=try IWAFraming.varint(b,&offset), number=key>>3, wire=UInt8(key&7)
             guard number > 0, number < 1<<29 else { throw SlideError.corruptedPackage("Protobuf field番号不正") }
@@ -80,14 +80,14 @@ package enum Wire {
             if let n=f.integer { result.append(n) }
             else if f.wireType == 2, let data=f.bytes {
                 let b=[UInt8](data);var offset=0
-                while offset < b.count { try Task.checkCancellation(); result.append(try IWAFraming.varint(b,&offset)) }
+                while offset < b.count { try OperationCancellation.check(); result.append(try IWAFraming.varint(b,&offset)) }
             } else { throw SlideError.corruptedPackage("Protobuf packed wire不正") }
         };return result
     }
     static func objects(_ payload: Data, part: String, limits: PackageLimits, fieldCount:inout Int) throws -> [KeynoteObject] {
         let b=[UInt8](payload);var offset=0,result:[KeynoteObject]=[]
         while offset < b.count {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let size=try IWAFraming.varint(b,&offset)
             guard size <= UInt64(b.count-offset) else { throw SlideError.corruptedPackage("IWA archive header切断") }
             let header=Data(b[offset..<offset+Int(size)]);offset += Int(size)

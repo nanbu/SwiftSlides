@@ -32,7 +32,7 @@ extension PPTXReader {
                     // Office diagramのshape要素だけを共通parserへ投影。未知のgraphicFrame等はopaqueのまま。
                     let shapeNames: Set<String> = ["spTree","sp","grpSp","cxnSp","nvSpPr","nvGrpSpPr","nvCxnSpPr","cNvPr","cNvSpPr","cNvGrpSpPr","cNvCxnSpPr","nvPr","spPr","grpSpPr","txBody","style"]
                     func normalize(_ source: MarkupNode) throws -> MarkupNode {
-                        try Task.checkCancellation()
+                        try OperationCancellation.check()
                         let convert = source.namespace == diagramDrawingNamespace && shapeNames.contains(source.name)
                         let n = MarkupNode(name:source.name,namespace:convert ? NS.p : source.namespace,qualifiedName:convert ? "p:" + source.name : source.qualifiedName,attributes:source.attributes,attributeNames:source.attributeNames,namespaces:source.namespaces)
                         if convert { n.namespaces["p"] = NS.p }
@@ -73,7 +73,7 @@ extension PPTXReader {
         }
         var visited: Set<String> = [document]
         func node(_ id: String, depth: Int) throws -> SlideCore.Diagram.Node? {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard depth < options.limits.maxXMLDepth, visited.insert(id).inserted else { throw SlideError.corruptedPackage("図解の項目が循環しています: \(part)") }
             guard let point = points[id], ["node","asst",nil].contains(point.attr("type")) else { return nil }
             let text = try point.children.first { $0.name == "t" && diagramNamespaces.contains($0.namespace) }.map { conversion.text(try self.text($0,rels:relationships(from:part),part:part)) } ?? .init()

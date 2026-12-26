@@ -148,14 +148,14 @@ struct PPTXReader {
         var conversion = conversion
         var slides: [SlideCore.Slide] = [], slidePaths: [String:String] = [:], notesPaths: [String:String] = [:]
         for (id,path) in list {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let slide = try modelSlide(id:id,path:path,conversion:&conversion)
             if let notes = try relationships(from:path).values.first(where: { $0.type == "notesSlide" })?.path { notesPaths[id] = notes }
             slidePaths[id] = path; slides.append(slide)
         }
         for child in root.children where !["sldIdLst","sldSz","notesSz","sldMasterIdLst","notesMasterIdLst","defaultTextStyle"].contains(child.name) { warn(package.mainPart,child) }
         for part in package.parts {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if part.path.hasPrefix("_xmlsignatures/") { warnings.add(.unsupportedPart, part: part.path, element: "signature", message: "署名は検証しません。removeSignatures()を呼ぶまで編集保存は拒否します", feature: "SEC-006") }
             if Self.isMacroProject(part.path) { warnings.add(.macrosPreserved, part: part.path, element: "VBA", message: "マクロを原本のまま保持します。実行しません", feature: "SEC-005") }
             if let type = part.contentType, ["chart","diagram","oleObject","video","audio"].contains(where: { type.localizedCaseInsensitiveContains($0) }) { warnings.add(.unsupportedPart, part: part.path, element: "part", message: "未解釈パーツを保持します") }
@@ -169,7 +169,7 @@ struct PPTXReader {
         var storage = Preservation(data: data, archive: package.archive, mainPart: package.mainPart, limits: options.limits, original: presentation, slidePaths: slidePaths, notesPaths: notesPaths, notesOmitted: !options.includesNotes)
         storage.workbookProvider = options.workbookProvider
         presentation.preserve(storage, format: package.format, warnings: warnings.result, parts: package.parts, details: .pptx)
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         return .init(presentation: presentation)
     }
     static func isMacroProject(_ path: String) -> Bool { (path as NSString).lastPathComponent.lowercased() == "vbaproject.bin" }
@@ -217,7 +217,7 @@ struct PPTXReader {
     func masters(_ root: MarkupNode, relationships: [String: Relationship], conversion: inout ModelConversion) throws -> [SlideMaster] {
         var result: [SlideMaster] = []
         for entry in root.child("sldMasterIdLst")?.named("sldMasterId") ?? [] {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard let id = entry.rel("id"), let path = relationships[id]?.path, relationships[id]?.type == "slideMaster" else { throw SlideError.invalidRelationship(part: package.mainPart, detail: "マスターの参照が不正です") }
             let native = try master(at: path)
             let theme = try native.themePath.map { try ModelConversion.theme(self.theme(at: $0)) } ?? .init()
@@ -246,7 +246,7 @@ struct PPTXReader {
     func elements(_ parent: MarkupNode, rels: [String:Relationship], part: String, slideID: String?, ids: inout Set<String>) throws -> [Element] {
         var result: [Element] = []
         for source in parent.children {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if source.isP, ["nvGrpSpPr","grpSpPr"].contains(source.name) { continue }
             // 3Dモデルは、互換用の包みの中の枠を読む。
             let node = Model3DXML.frame(in: source) ?? source
@@ -394,12 +394,12 @@ struct PPTXReader {
         var paragraphs: [Paragraph] = []
         let body = node.child("bodyPr")
         for p in node.named("p") {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let pr = p.child("pPr")
             let ps = paragraphStyle(pr, part: part)
             var runs: [TextRun] = []
             for child in p.children {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 if let equation = try equation(child, part: part) {
                     var run = TextRun(equation.lexicalText)
                     // 全部の文字がそろっているときだけ、数式の書式として読む。

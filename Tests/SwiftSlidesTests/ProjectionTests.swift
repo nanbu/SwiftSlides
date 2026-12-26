@@ -249,13 +249,13 @@ func fieldAndSpacingEditsKeepRunsAndStrictNamespace(_ name: String) throws {
     #expect(ColorResolver.resolve(percent).color?.alpha == 0.5)
 }
 
-@Test func layoutAndMasterDetailsHonorCancellation() async throws {
+@Test func layoutAndMasterDetailsFinishInACancelledTask() async throws {
     let p = try projection(projectionFixtures[0]), layout = try p.nativeLayout(ofSlide:0), path = try #require(p.slides[0].layoutID)
     #expect(layout.elements.count == 3)
     #expect(try p.nativeMaster(of: layout).elements.count == 1)
     #expect(try p.nativeDetails(ofLayout:"ppt/slideLayouts/missing.xml") == nil)
     let task = Task { withUnsafeCurrentTask { $0?.cancel() }; return try p.nativeDetails(ofLayout:path) }
-    await #expect(throws:CancellationError.self) { try await task.value }
+    #expect(try await task.value == layout)
 }
 
 @Test func themeOverrideAndColorValuesAreSharedAcrossProperties() throws {

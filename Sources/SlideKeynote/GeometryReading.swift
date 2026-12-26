@@ -13,7 +13,7 @@ extension KeynoteSource {
             let size = try child(editable,2), width = try size.flatMap { try number($0,1) }, height = try size.flatMap { try number($0,2) }
             guard width.map({ $0 >= 0 }) ?? true, height.map({ $0 >= 0 }) ?? true else { throw SlideError.corruptedPackage("Keynote editable pathの負の寸法") }
             for subpath in editable where subpath.number == 1 {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 let fields = try subpath.message(maxFields:options.limits.maxXMLNodes)
                 let closed = try Wire.scalar(fields,2)
                 guard closed <= 1 else { throw SlideError.corruptedPackage("Keynote editable pathのclosed値") }
@@ -41,7 +41,7 @@ extension KeynoteSource {
         }
         var commands: [PathCommand] = []
         for field in path where field.number == 1 {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let command = try field.message(maxFields: options.limits.maxXMLNodes), kind = try Wire.scalar(command, 1)
             guard (1...5).contains(kind) else { return nil }
             let points = try command.filter { $0.number == 2 }.map { value -> GeometryPoint in

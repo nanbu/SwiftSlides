@@ -168,7 +168,7 @@ final class ODPPageEditor {
     }
     private func edited(_ original: MarkupNode, old: Element, new: Element) throws -> MarkupNode {
         guard old != new else { return original }
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard Self.kind(old) == Self.kind(new) else { return try generated(new, replacing: original) }
         if Self.kind(new) == 1, case .shape(let a) = old.content, case .shape(let b) = new.content, a.text?.paragraphs != b.text?.paragraphs { return try generated(new, replacing: original) }
         let before = original.xml, losses = lossCount()

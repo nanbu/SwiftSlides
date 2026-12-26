@@ -53,7 +53,7 @@ extension PPTXReader {
         if let gradient = drawingChild(node,"gradFill") {
             var stops: [GradientStop] = []
             for stop in drawingChild(gradient,"gsLst")?.children.filter({ $0.isA && $0.name == "gs" }) ?? [] {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 guard let pos = percentage(stop.attr("pos")), pos.isFinite, (0...1).contains(pos), let c = color(stop, part: part) else {
                     throw SlideError.corruptedPackage("不正なgradient stop: \(part)")
                 }
@@ -89,7 +89,7 @@ extension PPTXReader {
     func nativeFeature(_ node: MarkupNode, rels: [String: Relationship], part: String) throws -> NativeFeatureDescriptor {
         var references: [PartReference] = [], seen = Set<String>()
         func visit(_ node: MarkupNode) throws {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             for (key, id) in node.attributes.sorted(by: { $0.key < $1.key }) where key.hasPrefix(NS.r + "|") || key.hasPrefix(NS.strictR + "|") {
                 if seen.insert(id).inserted {
                     if rels[id] != nil { references.append(try partReference(id,rels:rels,part:part)) }
@@ -118,7 +118,7 @@ extension PPTXReader {
         guard let node else { return nil }
         var targets: [String] = []
         func project(_ node: MarkupNode) throws -> TimingNode {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if node.isP, node.name == "spTgt", let id = node.attr("spid") { targets.append(id) }
             let text = node.content.compactMap { if case .text(let s) = $0 { s } else { nil } }.joined()
             return .init(name: node.name, namespace: node.namespace, attributes: node.attributes, text: text.isEmpty ? nil : text, children: try node.children.map(project))
@@ -131,7 +131,7 @@ extension PPTXReader {
         guard let node else { return nil }
         var result: [MediaReference] = []
         func visit(_ node: MarkupNode) throws {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let kind: MediaReference.Kind?
             if node.isA, ["audioFile", "wavAudioFile", "snd"].contains(node.name) { kind = .audio }
             else if node.isA, ["videoFile", "quickTimeFile"].contains(node.name) { kind = .video }

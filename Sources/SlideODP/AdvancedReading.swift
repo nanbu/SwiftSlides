@@ -14,7 +14,7 @@ extension ODPPageParser {
     func nativeFeature(_ node: MarkupNode) throws -> NativeFeatureDescriptor {
         var references:[PartReference]=[],seen=Set<String>()
         func visit(_ node: MarkupNode) throws {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if let href=node.odf(ODF.xlink,"href"),!href.isEmpty,seen.insert(href).inserted { references.append(try reference(href)) }
             for child in node.children { try visit(child) }
         }
@@ -24,7 +24,7 @@ extension ODPPageParser {
     func media(_ node: MarkupNode) throws -> [MediaReference]? {
         var values:[MediaReference]=[]
         func visit(_ node: MarkupNode) throws {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if (node.namespace == ODF.draw && node.name == "plugin") || (node.namespace == ODF.anim && node.name == "audio") || (node.namespace == ODF.presentation && node.name == "sound") {
                 guard let href=node.odf(ODF.xlink,"href") else {
                     // 時間指定の音は、対象の要素が持つ資源を鳴らすことがある。
@@ -45,7 +45,7 @@ extension ODPPageParser {
         if !timeNodes.isEmpty {
             var targets:[String]=[]
             func time(_ n:MarkupNode) throws -> TimingNode {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 if let target=n.odf(ODF.smil,"targetElement") ?? n.odf(ODF.draw,"shape-id") { targets.append(target) }
                 let text=n.content.compactMap { if case .text(let s) = $0 { s } else { nil } }.joined()
                 return try .init(name:n.name,namespace:n.namespace,attributes:n.attributes,text:text.isEmpty ? nil : text,children:n.children.map(time))

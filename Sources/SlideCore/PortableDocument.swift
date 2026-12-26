@@ -33,7 +33,7 @@ package struct PortableDocument: Sendable {
 extension Presentation {
     /// 別の形式へ書けるように、元のパッケージへの参照をほどく。失う内容はwarningsに入れる。
     package func portable(for format: PresentationFormat) throws -> PortableDocument {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         let source = try storage == nil && slideClones.isEmpty ? .init() : detailSource?.appearance(self) ?? .init()
         var builder = PortableBuilder(presentation: self, format: format, source: source)
         return try builder.build()
@@ -87,7 +87,7 @@ private struct PortableBuilder {
         if !masters.isEmpty { result.masters = masters }
         let layouts = Set(result.masters.flatMap(\.layouts).map(\.id)), titleOnly = result.masters.flatMap(\.layouts).first { $0.kind == .titleOnly }?.id
         for original in presentation.slides {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             var slide = original
             container = slide.id; slideID = slide.id; dropped = []
             slide.layoutID = [slide.layoutID, source.layoutIDs[slide.id]].compactMap { $0 }.first { layouts.contains($0) }
@@ -262,7 +262,7 @@ private struct PortableBuilder {
     private func geometry(_ value: ShapeGeometry, id: String) -> ShapeGeometry { if case .path(let path) = value.kind { self.path(path, id: id) } else { value } }
 
     private mutating func element(_ original: Element) throws -> Element? {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         var element = original
         if let resolved = source.elements[container]?[original.id] { element = element.filling(from: resolved) }
         if element.placeholder != nil, let placeholder = source.placeholders[container]?[original.id] {

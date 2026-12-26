@@ -292,7 +292,7 @@ let saved = try await operation.value
 print(saved.warnings)
 ```
 
-UI側はoperationを保持し、不要になったら`operation.cancel()`を呼べます。キャンセルは協調的です。URL保存は分割書込境界とatomic確定直前に確認し、最後の確認後は成功し得ます。読み取り・エンコードの実処理は`@concurrent`でMainActorから移します。同期initializerと同期APIも利用できます。
+UI側はoperationを保持し、不要になったら`operation.cancel()`を呼べます。キャンセルは協調的です。`async`の入口だけがキャンセルに応じ、同期の`write`などはキャンセル済みのTaskの中でも最後まで進みます。URL保存は分割書込境界とatomic確定直前に確認し、最後の確認後は成功し得ます。読み取り・エンコードの実処理は`@concurrent`でMainActorから移します。同期initializerと同期APIも利用できます。
 
 ## 上限付き一括読取と対応能力
 

@@ -42,20 +42,20 @@ public struct SlideReader: Sendable {
     public var cacheStatistics: ReadingCacheStatistics? { source.cacheStatistics }
     public var slideDescriptors: [SlideDescriptor] { source.slideDescriptors }
     public init(data: Data, codecs: CodecSet, format: PresentationFormat? = nil, options: ReadOptions = .init()) throws {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         let format = try format ?? PresentationFormat.detect(data,limits:options.limits)
         guard let codec = try codecs.codec(format) as? any SlideReadingCodec else { throw SlideError.unsupportedContainer("\(format.rawValue)の選択readerは未提供です") }
         source = try codec.openSlides(data,options:options)
         self.indices = try Self.index(source)
-        try Task.checkCancellation()
+        try OperationCancellation.check()
     }
     public init(contentsOf url: URL, codecs: CodecSet, format: PresentationFormat? = nil, options: ReadOptions = .init()) throws {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         try self.init(data:PackageInput.read(url,limits:options.limits),codecs:codecs,format:format,options:options)
     }
     /// URLの開いたdescriptorから部分読取。cache上限は圧縮bytesのcacheに適用する。
     public init(fileBackedURL url: URL, codecs: CodecSet, format: PresentationFormat? = nil, options: ReadOptions = .init(), cacheBytes: Int = 8 << 20) throws {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard cacheBytes >= 0 else { throw SlideError.invalidModel("file-backed cache予算") }
         // Guardの索引用descriptorにはcacheを作らず、codec側だけに全予算を渡す。
         let archive = try PackageArchive(contentsOf: url, limits: options.limits, cacheBytes: 0)
@@ -70,7 +70,7 @@ public struct SlideReader: Sendable {
         try archive.validateFile()
         source = FileGuardedSource(source: opened, archive: archive)
         indices = try Self.index(source)
-        try Task.checkCancellation()
+        try OperationCancellation.check()
     }
     private static func index(_ source: any PresentationSlideSource) throws -> [String: Int] {
         let descriptors = source.slideDescriptors
@@ -78,7 +78,7 @@ public struct SlideReader: Sendable {
         var indices: [String: Int] = [:]
         indices.reserveCapacity(descriptors.count)
         for (index, descriptor) in descriptors.enumerated() {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard descriptor.index == index, !descriptor.id.isEmpty,
                   indices.updateValue(index, forKey: descriptor.id) == nil else {
                 throw SlideError.corruptedPackage("readerのindex・IDが不正です")
@@ -93,32 +93,32 @@ public struct SlideReader: Sendable {
         try self.init(fileBackedURL:url,codecs:codecs,format:format,options:options,cacheBytes:compressed)
     }
     public func slide(id: String) throws -> SlideReadResult {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard let index = indices[id] else { throw SlideError.slideNotFound(id: id) }
-        let result = try source.slide(at:index); try Task.checkCancellation(); return result
+        let result = try source.slide(at:index); try OperationCancellation.check(); return result
     }
     /// 元形式だけにある詳細な値を、そのスライドだけ読む。
     public func nativeDetails(ofSlide id: String) throws -> NativeDetails.Slide? {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard let index = indices[id] else { throw SlideError.slideNotFound(id: id) }
-        let result = try source.nativeDetails(at: index); try Task.checkCancellation(); return result
+        let result = try source.nativeDetails(at: index); try OperationCancellation.check(); return result
     }
     public func nativeDetails(ofElement elementID: String, onSlide slideID: String) throws -> NativeDetails.Element? {
         try nativeDetails(ofSlide: slideID)?.element(id: elementID)
     }
     public func asset(at path: String) throws -> Data { try assetSync(at: path) }
-    @concurrent public func asset(at path: String) async throws -> Data { try assetSync(at: path) }
+    @concurrent public func asset(at path: String) async throws -> Data { try OperationCancellation.observing { try assetSync(at: path) } }
     private func assetSync(at path: String) throws -> Data {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         let result = try source.asset(at: path)
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         return result
     }
-    @concurrent public func slide(id: String) async throws -> SlideReadResult { try slideSync(id:id) }
+    @concurrent public func slide(id: String) async throws -> SlideReadResult { try OperationCancellation.observing { try slideSync(id:id) } }
     private func slideSync(id: String) throws -> SlideReadResult { try slide(id:id) }
     /// next()ごとに一枚だけ読む。background producerや先読みはない。
     public func slides(selection: SlideSelection = .all) throws -> SlideSequence {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         let ids: [String]
         switch selection { case .all: ids = slideDescriptors.map(\.id); case .ids(let selected): ids = selected }
         var seen: Set<String> = []
@@ -156,7 +156,7 @@ extension CodecSet {
         try SlideReader(fileBackedURL: url, codecs: self, format: format, options: options, cacheBudget: cacheBudget)
     }
     @concurrent public func fileSlideReader(contentsOf url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init(), cacheBudget: ReaderCacheBudget) async throws -> SlideReader {
-        try SlideReader(fileBackedURL: url, codecs: self, format: format, options: options, cacheBudget: cacheBudget)
+        try OperationCancellation.observing { try SlideReader(fileBackedURL: url, codecs: self, format: format, options: options, cacheBudget: cacheBudget) }
     }
     public func slideReader(_ data: Data, format: PresentationFormat? = nil, options: ReadOptions = .init()) throws -> SlideReader {
         try SlideReader(data: data, codecs: self, format: format, options: options)
@@ -165,10 +165,10 @@ extension CodecSet {
         try SlideReader(contentsOf: url, codecs: self, format: format, options: options)
     }
     @concurrent public func slideReader(_ data: Data, format: PresentationFormat? = nil, options: ReadOptions = .init()) async throws -> SlideReader {
-        try SlideReader(data: data, codecs: self, format: format, options: options)
+        try OperationCancellation.observing { try SlideReader(data: data, codecs: self, format: format, options: options) }
     }
     @concurrent public func slideReader(contentsOf url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init()) async throws -> SlideReader {
-        try SlideReader(contentsOf: url, codecs: self, format: format, options: options)
+        try OperationCancellation.observing { try SlideReader(contentsOf: url, codecs: self, format: format, options: options) }
     }
 }
 
@@ -188,5 +188,5 @@ private struct FileGuardedSource: PresentationSlideSource {
 }
 extension CodecSet {
     public func fileSlideReader(contentsOf url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init(), cacheBytes: Int = 8 << 20) throws -> SlideReader { try .init(fileBackedURL: url, codecs: self, format: format, options: options, cacheBytes: cacheBytes) }
-    @concurrent public func fileSlideReader(contentsOf url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init(), cacheBytes: Int = 8 << 20) async throws -> SlideReader { try SlideReader(fileBackedURL: url, codecs: self, format: format, options: options, cacheBytes: cacheBytes) }
+    @concurrent public func fileSlideReader(contentsOf url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init(), cacheBytes: Int = 8 << 20) async throws -> SlideReader { try OperationCancellation.observing { try SlideReader(fileBackedURL: url, codecs: self, format: format, options: options, cacheBytes: cacheBytes) } }
 }

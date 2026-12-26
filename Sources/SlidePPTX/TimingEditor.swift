@@ -71,7 +71,7 @@ struct TimingEditor {
             add(.init(node: node, start: "afterEffect", length: Self.length(of: node)))
         }
         for item in new.animations {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard used.insert(item.id).inserted else { throw SlideError.invalidModel("アニメーションのIDが重複しています") }
             guard let element = elements[item.targetID] else { throw SlideError.invalidModel("アニメーションの対象の要素がスライドにありません") }
             if item.isMediaStart, case .media(let value) = element.content {

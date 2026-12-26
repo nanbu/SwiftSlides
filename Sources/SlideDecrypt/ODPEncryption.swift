@@ -30,7 +30,7 @@ package enum ODPEncryption {
         var parts: [String:Data] = [:]
         for name in archive.paths where !name.hasSuffix("/") { parts[name] = try archive.read(name) }
         for (name,size,enc) in entries {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             parts[name] = try entry(parts[name]!,size:size,enc:enc,password:password)
         }
         for n in root.children { n.content.removeAll { if case .node(let c) = $0 { c.namespace == ns && c.name == "encryption-data" } else { false } } }
@@ -79,7 +79,7 @@ package enum ODPEncryption {
             stream.next_in=UnsafeMutablePointer(mutating:src.baseAddress!.assumingMemoryBound(to:UInt8.self)); stream.avail_in=uInt(src.count)
             var status:Int32=Z_OK
             while status != Z_STREAM_END {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 let offset=Int(stream.total_out)
                 guard offset < dst.count else { throw SlideError.corruptedPackage("ODF復号サイズ超過") }
                 stream.next_out=dst.baseAddress!.advanced(by:offset).assumingMemoryBound(to:UInt8.self); stream.avail_out=uInt(min(64<<10,dst.count-offset))

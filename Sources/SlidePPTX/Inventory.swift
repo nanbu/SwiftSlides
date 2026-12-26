@@ -87,7 +87,7 @@ enum PPTXInventory {
         }
         let designs = Dictionary(storage.originalMasters.flatMap { master in [(master.id, master.elements)] + master.layouts.map { ($0.id, $0.elements) } }, uniquingKeysWith: { first, _ in first })
         for part in package.parts.sorted(by: { $0.path < $1.path }) {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if let source = relationshipSource(part.path) {
                 for rel in try package.relationships(from: source).values.sorted(by: { $0.id < $1.id }) {
                     references.append(.init(kind: .relationship, knowledge: knownRelationships.contains(rel.type) ? .known : .unknown,
@@ -115,7 +115,7 @@ enum PPTXInventory {
                 try bind(slide.elements, to: tree)
             } else if let elements = designs[part.path], let tree = root.child("cSld")?.child("spTree") { try bind(elements, to: tree) }
             func walk(_ node: MarkupNode, path: String, owner: String?, parent: MarkupNode? = nil) throws {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 // Bind by the reader's node correspondence, including synthetic opaque IDs.
                 // Structural spTree headers and notes IDs are not model element identities.
                 let elementID = owners[ObjectIdentifier(node)] ?? owner

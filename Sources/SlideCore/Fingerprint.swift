@@ -26,7 +26,7 @@ package enum Fingerprint {
             let bitCount = UInt64(input.count) * 8
             var words = [UInt32](repeating: 0, count: 64)
             for block in 0..<blocks {
-                if block % 1024 == 0 { try Task.checkCancellation() }
+                if block % 1024 == 0 { try OperationCancellation.check() }
                 func byte(_ position: Int) -> UInt32 {
                     if position < input.count { return UInt32(input[position]) }
                     if position == input.count { return 0x80 }
@@ -53,7 +53,7 @@ package enum Fingerprint {
                 for (i, value) in [a,b,c,d,e,f,g,h].enumerated() { state[i] = state[i] &+ value }
             }
         }
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         return state.map { String(format: "%08x", $0) }.joined()
     }
 }

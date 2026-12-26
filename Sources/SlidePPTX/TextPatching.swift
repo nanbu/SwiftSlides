@@ -64,7 +64,7 @@ struct TextPatcher {
         for (index, paragraph) in nodes.enumerated() where !map.contains(index) { reportInline(paragraph) }
         var result: [MarkupNode] = []
         for (index, paragraph) in after.enumerated() {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if let source = map[index] {
                 if before[source] != paragraph { try patch(nodes[source], from: before[source], to: paragraph) }
                 result.append(nodes[source])

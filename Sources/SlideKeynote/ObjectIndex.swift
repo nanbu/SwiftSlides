@@ -45,7 +45,7 @@ extension Wire {
     static func locations(_ payload: Data, part: String, limits: PackageLimits, fieldCount: inout Int) throws -> [KeynoteObjectLocation] {
         let b = [UInt8](payload); var offset = 0, result: [KeynoteObjectLocation] = []
         while offset < b.count {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let size = try IWAFraming.varint(b,&offset)
             guard size <= UInt64(b.count-offset) else { throw SlideError.corruptedPackage("IWA header切断") }
             let header = Data(b[offset..<offset+Int(size)]); offset += Int(size)
@@ -57,7 +57,7 @@ extension Wire {
                 guard type <= UInt32.max, length <= UInt64(b.count-offset) else { throw SlideError.corruptedPackage("IWA object長/type") }
                 let range = offset..<offset+Int(length)
                 while offset < range.upperBound {
-                    try Task.checkCancellation(); fieldCount += 1; guard fieldCount <= limits.maxXMLNodes else { throw SlideError.limitExceeded("Keynote総field数") }
+                    try OperationCancellation.check(); fieldCount += 1; guard fieldCount <= limits.maxXMLNodes else { throw SlideError.limitExceeded("Keynote総field数") }
                     let key = try IWAFraming.varint(b,&offset), number = key >> 3, wire = key & 7
                     guard number > 0, number < 1 << 29 else { throw SlideError.corruptedPackage("IWA field番号") }
                     if wire == 0 { _ = try IWAFraming.varint(b,&offset) }

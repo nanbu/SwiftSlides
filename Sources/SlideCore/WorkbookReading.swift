@@ -66,7 +66,7 @@ public enum WorkbookDataReader {
             guard let name = sheet.attr("name"), names.insert(name.lowercased()).inserted, let id = sheet.rel("id"), let path = paths[id] else { throw SlideError.corruptedPackage("workbook sheet参照/名前") }
             let root = try tree(path); guard root.name == "worksheet", root.namespace == workbook.namespace else { throw SlideError.corruptedPackage("worksheet root") }
             var cells: [String: WorkbookCell] = [:]
-            for row in root.child("sheetData", ns: root.namespace)?.children ?? [] where row.name == "row" && row.namespace == root.namespace { try Task.checkCancellation(); for cell in row.children where cell.name == "c" && cell.namespace == root.namespace {
+            for row in root.child("sheetData", ns: root.namespace)?.children ?? [] where row.name == "row" && row.namespace == root.namespace { try OperationCancellation.check(); for cell in row.children where cell.name == "c" && cell.namespace == root.namespace {
                 count += 1; guard count <= limits.maxTableCells else { throw SlideError.limitExceeded("workbookセル予算") }
                 guard let raw = cell.attr("r"), let coordinate = WorkbookData.coordinate(raw) else { throw SlideError.corruptedPackage("workbookセル座標") }; let address = WorkbookData.address(row: coordinate.0, column: coordinate.1)
                 guard cells[address] == nil else { throw SlideError.corruptedPackage("workbookセル重複") }

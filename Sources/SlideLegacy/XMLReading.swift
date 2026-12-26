@@ -60,7 +60,7 @@ private struct LegacyXMLSource: NativeSlideSource {
         guard pages.indices.contains(index) else { throw SlideError.invalidModel("旧XML slide index") }
         let page = pages[index]; var elements: [Element] = [], noteTexts: [String] = [], textBytes = 0
         func visit(_ node: SourceXMLNode) throws {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if ["notes", "speaker-notes"].contains(node.name) {
                 if options.includesNotes {
                     let text = node.descendants(named: "p").map(\.text).joined(separator: "\n")

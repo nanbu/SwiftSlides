@@ -17,7 +17,7 @@ package enum IWAFraming {
         guard limit >= 0, declared <= UInt64(limit) else { throw SlideError.limitExceeded("Snappy展開量") }
         let expected=Int(declared);var out:[UInt8]=[];out.reserveCapacity(expected)
         while offset < input.count {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let tag=input[offset];offset += 1;let kind=tag&3
             if kind == 0 {
                 var length=Int(tag>>2)+1
@@ -43,7 +43,7 @@ package enum IWAFraming {
         let b=[UInt8](data);var offset=0,out=Data()
         guard !b.isEmpty else { throw SlideError.corruptedPackage("空IWA") }
         while offset < b.count {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard offset+4 <= b.count, b[offset] == 0 else { throw SlideError.corruptedPackage("IWA chunk header不正") }
             let size=Int(b[offset+1]) | Int(b[offset+2])<<8 | Int(b[offset+3])<<16;offset += 4
             guard size > 0, size <= b.count-offset else { throw SlideError.corruptedPackage("IWA chunk切断") }

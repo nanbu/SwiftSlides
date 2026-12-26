@@ -9,7 +9,7 @@ enum FlatODP {
         guard let version = root.odf(ODF.office,"version"), ["1.2","1.3","1.4"].contains(version) else { throw SlideError.unsupportedContainer("Flat ODP version") }
         var parts: [String:Data] = ["mimetype":Data(ODF.mime.utf8),"flat.xml":data], mediaTypes: [String:String] = [:], expanded = 0
         func visit(_ node: MarkupNode) throws {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if node.namespace == ODF.draw, node.name == "image", let binary = node.child("binary-data",ns:ODF.office) {
                 guard node.odf(ODF.xlink,"href") == nil else { throw SlideError.corruptedPackage("Flat ODP画像参照とbinary-data併記") }
                 let text = binary.text.filter { !$0.isWhitespace }

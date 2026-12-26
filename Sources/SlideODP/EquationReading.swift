@@ -46,7 +46,7 @@ extension ODPPageParser {
         let arities = ["mfrac": 2, "mroot": 2, "msup": 2, "msub": 2, "msubsup": 3, "munder": 2, "mover": 2, "munderover": 3]
         let tokens: Set<EquationNode.Kind> = [.identifier, .number, .operatorToken, .stringLiteral, .text, .contentSymbol]
         func project(_ node: MarkupNode, annotation: Bool = false) throws -> EquationNode {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let kind = node.namespace == mathMLNamespace ? kinds[node.name] ?? .native : .native
             // annotation内のXMLは別dialectや不完全な式も許す。表示式として検証しない。
             if !annotation && kind != .annotation {

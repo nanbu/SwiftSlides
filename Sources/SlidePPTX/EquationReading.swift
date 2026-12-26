@@ -52,7 +52,7 @@ extension PPTXReader {
             "shp", "baseJc", "count", "mcJc", "cGp", "cGpRule", "cSp", "rSp", "rSpRule", "plcHide", "pos", "vertJc", "ctrlPr", "sty", "scr",
             "nor", "lit", "brk", "aln", "diff", "noBreak", "opEmu", "hideBot", "hideTop", "hideLeft", "hideRight", "strikeBLTR", "strikeH", "strikeTLBR", "strikeV", "show", "transp", "zeroAsc", "zeroDesc", "zeroWid"]
         func project(_ node: MarkupNode, property: Bool = false) throws -> EquationNode {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let isMath = ommlNamespaces.contains(node.namespace)
             let isProperties = isMath && propertyContainers.contains(node.name)
             let kind = isMath ? kinds[node.name] ?? (isProperties ? .properties : property && propertyNames.contains(node.name) ? .property : .native) : .native

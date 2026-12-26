@@ -56,7 +56,7 @@ extension KeynoteSource {
             guard try Self.optionalInteger(tile.fields,7) == 1 else { throw SlideError.unsupportedContainer("Keynote表のpre-BNC storageを原本に保持します") }
             let (base,overflow)=tileID.multipliedReportingOverflow(by:tileSize);guard !overflow else { throw SlideError.corruptedPackage("Keynote tile offset桁あふれ") }
             for row in tile.fields where row.number == 5 {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 let f=try row.message(maxFields:options.limits.maxXMLNodes),local=try Wire.scalar(f,1)
                 guard local < tileSize,base < r,local < r-base else { throw SlideError.corruptedPackage("Keynote tile row範囲不正") }
                 let ri=Int(base+local),bytes=[UInt8](try Self.bytes(f,6)),offsetBytes=[UInt8](try Self.bytes(f,7)),wide=(try Self.optionalInteger(f,8)) == 1

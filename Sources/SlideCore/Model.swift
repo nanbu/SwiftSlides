@@ -329,15 +329,15 @@ public struct Presentation: Sendable {
     public func asset(at path: String) throws -> Data {
         try assetSync(at: path)
     }
-    @concurrent public func asset(at path: String) async throws -> Data { try assetSync(at: path) }
+    @concurrent public func asset(at path: String) async throws -> Data { try OperationCancellation.observing { try assetSync(at: path) } }
     private func assetSync(at path: String) throws -> Data {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         for clone in slideClones.values {
             if let data = clone.parts[path] { return data }
         }
         guard let storage else { throw SlideError.missingPart(path) }
         let data = try storage.archive.read(path)
-        try Task.checkCancellation(); return data
+        try OperationCancellation.check(); return data
     }
     /// 資源のbytes。外部の資源は取得せずthrowする。
     public func data(for asset: Asset) throws -> Data {

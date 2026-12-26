@@ -32,7 +32,7 @@ private struct LegacyPPTSource: NativeSlideSource {
         }
         var persist: [UInt32: Int] = [:], edit = Int(LE.u32(user, 16)), seen = Set<Int>(), documentID: UInt32?
         while edit != 0 {
-            try Task.checkCancellation(); guard seen.insert(edit).inserted, seen.count <= options.limits.maxEntries else { throw SlideError.corruptedPackage("PPT UserEdit循環/予算") }
+            try OperationCancellation.check(); guard seen.insert(edit).inserted, seen.count <= options.limits.maxEntries else { throw SlideError.corruptedPackage("PPT UserEdit循環/予算") }
             let e = try record(edit); guard e.type == 4085, e.payload.count >= 28 else { throw SlideError.corruptedPackage("PPT UserEditAtom") }
             let p = e.payload.lowerBound
             if documentID == nil { documentID = LE.u32(b, p + 16) }
@@ -85,7 +85,7 @@ private struct LegacyPPTSource: NativeSlideSource {
         func visit(_ range: Range<Int>, depth: Int) throws {
             guard depth < options.limits.maxXMLDepth else { throw SlideError.limitExceeded("PPT container深さ") }; var i = range.lowerBound
             while i < range.upperBound {
-                try Task.checkCancellation(); count += 1; guard count <= options.limits.maxXMLNodes, i + 8 <= range.upperBound else { throw SlideError.corruptedPackage("PPT child record切断/予算") }
+                try OperationCancellation.check(); count += 1; guard count <= options.limits.maxXMLNodes, i + 8 <= range.upperBound else { throw SlideError.corruptedPackage("PPT child record切断/予算") }
                 let size = Int(LE.u32(b, i + 4)), vi = LE.u16(b, i); guard size <= range.upperBound - i - 8 else { throw SlideError.corruptedPackage("PPT child payload切断") }
                 let r = PPTRecord(type: LE.u16(b, i + 2), instance: vi >> 4, version: vi & 15, offset: i, payload: i + 8..<i + 8 + size)
                 if r.version == 15 { try visit(r.payload, depth: depth + 1) } else if [4000, 4008].contains(r.type) { inline.append(try Self.text(r, bytes: b)) }

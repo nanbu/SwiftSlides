@@ -39,7 +39,7 @@ package struct PackageArchive: Sendable {
         paths = entries.keys.sorted()
     }
     private init(_ backing: ArchiveBytes, limits: PackageLimits) throws {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard limits.maxEntries > 0, limits.maxExpandedBytes >= 0, limits.maxPartBytes >= 0 else { throw SlideError.limitExceeded("limits must be nonnegative") }
         self.data = backing
         overlay = nil
@@ -95,7 +95,7 @@ package struct PackageArchive: Sendable {
             var p = offset, total = 0
             var entries: [String: Entry] = [:], paths: [String] = [], ranges: [Range<Int>] = []
             for _ in 0..<count {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 guard contains(p, 46), p + 46 <= directoryEnd, try u32(p) == 0x02014b50 else { throw fail("invalid ZIP directory entry") }
                 let flags = try u16(p + 8), method = try u16(p + 10), crc = try u32(p + 16)
                 guard flags & 0x0041 == 0 else { throw SlideError.unsupportedContainer("encrypted ZIP") }
@@ -203,7 +203,7 @@ package struct PackageArchive: Sendable {
 
     /// Untouched compressed payload, without inflation. Headers are normalized by the writer.
     package func compressedBytes(_ path: String) throws -> Data {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard directory == nil, memoryParts == nil else { throw SlideError.unsafeEdit("directory/flat packageは読取専用です") }
         if let overlay { return try overlay.aliases[path].map { try overlay.nested.compressedBytes($0) } ?? overlay.outer.compressedBytes(path) }
         guard let entry = entries[path] else { throw SlideError.missingPart(path) }
@@ -213,11 +213,11 @@ package struct PackageArchive: Sendable {
     package func validateFile() throws { if let overlay { try overlay.outer.validateFile(); try overlay.nested.validateFile() }; try directory?.validate(); try data.check() }
 
     package func read(_ path: String) throws -> Data {
-        if let memoryParts { try Task.checkCancellation(); guard let value = memoryParts[path] else { throw SlideError.missingPart(path) }; return value }
+        if let memoryParts { try OperationCancellation.check(); guard let value = memoryParts[path] else { throw SlideError.missingPart(path) }; return value }
         if let directory { return try directory.read(path) }
         if let overlay { return try overlay.aliases[path].map { try overlay.nested.read($0) } ?? overlay.outer.read(path) }
         try data.check()
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard let entry = entries[path] else { throw SlideError.missingPart(path) }
         let output: Data
         if entry.method == 0 { output = try data.read(entry.payload) }
@@ -232,7 +232,7 @@ package struct PackageArchive: Sendable {
                     stream.next_in = UnsafeMutablePointer(mutating: raw.baseAddress!.assumingMemoryBound(to: UInt8.self))
                     stream.avail_in = uInt(entry.compressedSize)
                     while true {
-                        try Task.checkCancellation()
+                        try OperationCancellation.check()
                         let offset = Int(stream.total_out), previousInput = stream.total_in
                         guard offset < dst.count else { throw SlideError.corruptedPackage("deflate length mismatch in \(path)") }
                         stream.next_out = dst.baseAddress!.advanced(by: offset).assumingMemoryBound(to: UInt8.self)

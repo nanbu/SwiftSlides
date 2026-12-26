@@ -2,7 +2,7 @@ import Foundation
 
 package enum PackageInput {
     package static func read(_ url: URL, limits: PackageLimits) throws -> Data {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         let values=try url.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey])
         guard values.isDirectory == true else { return try Data(contentsOf:url,options:.mappedIfSafe) }
         guard values.isSymbolicLink != true else { throw SlideError.unsupportedContainer("symlink package") }
@@ -13,7 +13,7 @@ package enum PackageInput {
         guard let enumerator=FileManager.default.enumerator(at:directory,includingPropertiesForKeys:keys,options:[],errorHandler:{ _,error in failure=error;return false }) else { throw SlideError.corruptedPackage("package directoryを走査できません") }
         var parts:[String:Data]=[:],total=0
         for case let entry as URL in enumerator {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let value=try entry.resourceValues(forKeys:Set(keys))
             guard value.isSymbolicLink != true else { throw SlideError.unsupportedContainer("package内symlink") }
             if value.isDirectory == true { continue }

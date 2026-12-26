@@ -42,7 +42,7 @@ package enum XMLSubtreeIndex {
         }
         func skip(_ terminator: StaticString) throws { while offset < b.count, !starts(terminator,offset) { offset += 1 }; guard offset < b.count else { throw SlideError.corruptedPackage("XML索引境界") }; offset += terminator.utf8CodeUnitCount }
         while offset < b.count {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard b[offset] == 60 else { offset += 1; continue }
             if starts("<!--",offset) { offset += 4; try skip("-->"); continue }
             if starts("<![CDATA[",offset) { offset += 9; try skip("]]>"); continue }

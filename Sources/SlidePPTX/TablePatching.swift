@@ -9,7 +9,7 @@ extension TextPatcher {
         var empty = Table(columnWidths: [], rowHeights: [], rows: []); empty.showsHeaderRow = false; empty.showsBandedRows = false
         try patchStyle(node.child("tblPr")!, from: empty, to: table)
         for (row, height) in table.rowHeights.enumerated() {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             node.content.append(.node(xml.a("tr", ["h": PPTXXML.emu(height)], try table.rows[row].map(make))))
         }
         for (row, line) in node.named("tr").enumerated() { for (column, cell) in line.named("tc").enumerated() { Self.patchMerge(cell, from: nil, to: Self.merge(table, row, column)) } }
@@ -63,7 +63,7 @@ extension TextPatcher {
         }
         var result: [MarkupNode] = []
         for (row, source) in rowMap.enumerated() {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard let source else {
                 let line = xml.a("tr", ["h": PPTXXML.emu(new.rowHeights[row])], try new.rows[row].map(make))
                 for (column, cell) in line.named("tc").enumerated() { Self.patchMerge(cell, from: nil, to: Self.merge(new, row, column)) }

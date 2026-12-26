@@ -31,7 +31,7 @@ extension PPTXReader {
             func points(_ node: MarkupNode) throws -> [ChartPoint] {
                 var points: [ChartPoint] = [], indices = Set<Int>()
                 for point in node.children where point.namespace == ns && point.name == "pt" {
-                    try Task.checkCancellation()
+                    try OperationCancellation.check()
                     guard let index = point.attr("idx").flatMap(Int.init), index >= 0, indices.insert(index).inserted, let value = child(point,"v") else { throw SlideError.corruptedPackage("chartのcache pointが不正または重複しています") }
                     points.append(.init(index:index,text:value.text))
                     if source == .numberCache || source == .numberLiteral, points.last?.number == nil { warn(path,point,.unsupportedContent,"不正なchart数値を字句のまま保持します",feature:"CHT-004") }
@@ -121,7 +121,7 @@ extension PPTXReader {
         guard chartNode != nil, plot != nil else { throw SlideError.corruptedPackage("chartのplotAreaがありません") }
         var groups: [ChartGroup] = [], axes: [ChartAxis] = []
         for group in plot?.children ?? [] where group.namespace == ns {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if group.name.hasSuffix("Chart") {
                 if !["barChart","lineChart","pieChart","areaChart","scatterChart","bubbleChart","doughnutChart","radarChart","stockChart","surfaceChart","bar3DChart","line3DChart","pie3DChart","area3DChart","surface3DChart","ofPieChart"].contains(group.name) { warn(path,group,.unsupportedContent,"このchart種別の表示は未対応です",feature:"CHT-001") }
                 if let grouping = val(group,"grouping"), !["clustered","standard"].contains(grouping) { warn(path,group,.uninterpretedFormatting,"積上げ等のgroupingを保持します",feature:"CHT-001") }

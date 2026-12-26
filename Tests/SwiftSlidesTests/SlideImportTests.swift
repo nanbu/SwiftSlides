@@ -159,7 +159,7 @@ import SwiftSlides
     #expect(read.slides[0].elements[5].image?.asset.partPath?.contains("space folder") == true)
 }
 
-@Test func macroDuplicatePreservesVBAAndCloneCancellationIsAtomic() async throws {
+@Test func macroDuplicatePreservesVBAAndFinishesInACancelledTask() async throws {
     let input = try fixture("macro.pptm")
     var macro = try Presentation(data: input)
     try macro.duplicateSlide(id: macro.slides[0].id)
@@ -171,8 +171,8 @@ import SwiftSlides
     let task = Task {
         var candidate = p
         withUnsafeCurrentTask { $0?.cancel() }
-        do { try candidate.duplicateSlide(id: p.slides[0].id); Issue.record("キャンセル済みの複製が成功しました") }
-        catch is CancellationError { #expect(candidate.slides == p.slides && candidate.slideClones.isEmpty) }
+        try candidate.duplicateSlide(id: p.slides[0].id)
+        return candidate
     }
-    try await task.value
+    #expect(try await task.value.slides.count == p.slides.count + 1)
 }

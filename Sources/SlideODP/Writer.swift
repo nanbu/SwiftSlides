@@ -7,7 +7,7 @@ struct ODPWriter {
     let options: WriteOptions
 
     func write() throws -> WriteResult {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         if presentation.sourceFormat == .odp, let storage = presentation.storage { return try ODPEditor(presentation, storage: storage, options: options).write() }
         try ModelValidation.presentation(presentation)
         let source = try presentation.portable(for: .odp), context = ODPWritingContext(source.presentation)
@@ -43,7 +43,7 @@ struct ODPWriter {
         context.automatic = slideStyles
         var pageNodes: [ODFNode] = []
         for slide in p.slides {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let inheritance = p.inheritance(of: slide)
             context.theme = inheritance.master?.theme ?? p.theme; context.palette = source.palette(slide.id); context.slideID = slide.id
             pageNodes.append(try context.page(slide, inheritance: inheritance, base: .page(pages[inheritance.layout?.id ?? ""]!)))

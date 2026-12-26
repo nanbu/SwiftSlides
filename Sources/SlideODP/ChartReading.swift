@@ -220,7 +220,7 @@ extension ODPPageParser {
     private func chartGrid(_ node: MarkupNode) throws -> [[ODPChartCell?]] {
         var rows: [[ODPChartCell?]] = []
         for row in node.descendants("table-row", ns: ODF.table) {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             var cells: [ODPChartCell?] = []
             for cell in row.children where cell.namespace == ODF.table && ["table-cell", "covered-table-cell"].contains(cell.name) {
                 let n = try repeated(cell, "number-columns-repeated"); guard n <= options.limits.maxTableCells - cells.count else { throw SlideError.limitExceeded("ODP tableセル数") }

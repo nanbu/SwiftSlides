@@ -39,7 +39,7 @@ extension ODPPageParser {
             let text = raw as NSString
             var cursor = 0, result: [EnhancedToken] = []
             while cursor < text.length {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 let scalar = text.character(at: cursor)
                 if [9, 10, 13, 32, 44].contains(scalar) { cursor += 1; continue }
                 guard result.count < options.limits.maxXMLNodes else { throw SlideError.limitExceeded("ODP geometry token予算") }

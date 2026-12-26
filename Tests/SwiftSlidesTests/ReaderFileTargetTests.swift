@@ -57,7 +57,9 @@ import SwiftSlides
     try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true); defer { try? FileManager.default.removeItem(at:dir) }
     let url = dir.appendingPathComponent("output"), original = Data("original".utf8); try original.write(to:url)
     let task = Task { () throws -> Void in
-        try FileTarget(url).write(Data(repeating:7,count:200_000),beforeChunk:{ count in if count >= 65536 { withUnsafeCurrentTask { $0?.cancel() } } },beforeCommit:nil)
+        try OperationCancellation.observing {
+            try FileTarget(url).write(Data(repeating:7,count:200_000),beforeChunk:{ count in if count >= 65536 { withUnsafeCurrentTask { $0?.cancel() } } },beforeCommit:nil)
+        }
     }
     await #expect(throws:CancellationError.self) { try await task.value }
     #expect(try Data(contentsOf:url) == original)

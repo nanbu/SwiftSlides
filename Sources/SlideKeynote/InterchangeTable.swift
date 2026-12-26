@@ -24,7 +24,7 @@ extension KIFContext {
         }
         var content: [KIFValue] = []
         for r in 0..<rows {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             var cells: [KIFValue] = []
             for c in 0..<columns {
                 let strokes = KIFValue.object(["top": try edge(r, c, \.top, -1, 0, \.bottom), "bottom": try edge(r, c, \.bottom, 1, 0, \.top), "left": try edge(r, c, \.left, 0, -1, \.right), "right": try edge(r, c, \.right, 0, 1, \.left)])

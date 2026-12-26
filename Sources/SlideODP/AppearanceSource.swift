@@ -9,7 +9,7 @@ enum ODPAppearance {
         for index in document.pages.indices {
             let descriptor = document.descriptors[index]
             guard let model = current[descriptor.id] else { continue }
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let node = try document.pageIndex.page(document.pages[index], limits: document.options.limits), name = node.odf(ODF.draw, "master-page-name") ?? ""
             if layouts[name] == nil { layouts[name] = try layout(name, document, &warnings); order.append(name) }
             let (native, parser) = try document.decode(index, options: document.options, resolves: true)

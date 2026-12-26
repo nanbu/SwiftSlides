@@ -32,7 +32,7 @@ extension Presentation {
         guard sourceFormat == .keynote, let storage else { throw SlideError.unsupportedContainer("Keynote原本なし") }
         return try KeynoteCodec().inspectObjects(storage.data,limits:storage.limits)
     }
-    @concurrent public func readKeynoteObjects() async throws -> KeynoteInventory { try keynoteObjectsSync() }
+    @concurrent public func readKeynoteObjects() async throws -> KeynoteInventory { try OperationCancellation.observing { try keynoteObjectsSync() } }
     private func keynoteObjectsSync() throws -> KeynoteInventory { try readKeynoteObjects() }
 }
 struct KeynoteSource: NativeSlideSource {
@@ -68,7 +68,7 @@ struct KeynoteSource: NativeSlideSource {
         guard size.width > 0, size.height > 0 else { throw SlideError.corruptedPackage("Keynote slide寸法不正") }
         let tree=try child(show.fields,3);var ids:[UInt64]=[],states:[UInt64:Bool]=[:],seen=Set<UInt64>()
         func walk(_ id: UInt64, depth: Int) throws {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard depth < options.limits.maxXMLDepth, seen.insert(id).inserted else { throw SlideError.corruptedPackage("Keynote slideTree循環/深さ超過") }
             let node=try object(id,4)
             if node.fields.contains(where:{ $0.number == 2 }) { let sid=try ref(node.fields,2);_ = try object(sid,5);guard states[sid] == nil else { throw SlideError.corruptedPackage("Keynote slide重複") };ids.append(sid);states[sid]=try Self.optionalInteger(node.fields,4).map { $0 != 0 } ?? false }
@@ -123,7 +123,7 @@ struct KeynoteSource: NativeSlideSource {
         let o=try object(id);guard o.type == 2001 else { throw SlideError.corruptedPackage("Keynote text storage型不正") }
         var strings=""
         for f in o.fields where f.number == 3 {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard let b=f.bytes,let s=String(data:b,encoding:.utf8) else { throw SlideError.corruptedPackage("Keynote text UTF8不正") }
             guard b.count <= options.limits.maxPartBytes-budget else { throw SlideError.limitExceeded("Keynote slide文字の展開量") };budget += b.count;strings += s
         }
@@ -133,7 +133,7 @@ struct KeynoteSource: NativeSlideSource {
         guard slideIDs.indices.contains(index) else { throw SlideError.invalidModel("Keynote slide index範囲外") }
         let id=slideIDs[index],o=try object(id);var ids=Set<UInt64>(),warnings:[SlideWarning]=[],textBudget=0,cellBudget=0
         func element(_ id:UInt64,depth:Int) throws -> Element {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard depth < options.limits.maxXMLDepth,ids.insert(id).inserted else { throw SlideError.corruptedPackage("Keynote drawable循環/重複") }
             let object=try object(id);var f=object.fields
             var e=Element(id:String(id),kind:.opaque,geometry:nil);e.nativeObjectID=id

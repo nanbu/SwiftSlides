@@ -23,7 +23,7 @@ public enum KeynoteSchemaReader {
             let fields = try Wire.fields(data,limit:budget); budget -= fields.count
             var output: [String: NativeValue] = [:], repeated: [String: [NativeValue]] = [:]
             for field in fields {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 guard let definition = schema.fields[field.number] else { repeated["field:\(field.number)",default:[]].append(.bytes(field.rawData)); continue }
                 let value: NativeValue
                 switch definition.type {

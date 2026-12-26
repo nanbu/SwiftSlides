@@ -133,7 +133,7 @@ extension ODPWritingContext {
     }
     /// 継承した値は親スタイル、直接の値は自動スタイルに書く。`page`がnilなら、継承を持たない要素として書く。
     func node(_ element: Element, inheritance: SlideInheritance?, base: ODPBase) throws -> ODFNode {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         if element.scene3D != nil || element.shape3D != nil { lose("GEO-012", "立体の書式は残りません", element: element.id) }
         let inherited = element.placeholder.flatMap { placeholder in inheritance.flatMap { $0.inherited(by: placeholder) } }
         var element = try inheritance.map { try element.placed(in: $0) } ?? element

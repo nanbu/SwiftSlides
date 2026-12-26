@@ -42,7 +42,7 @@ extension GeometryEvaluator {
                                 adjustments overrides: [String: Double] = [:], maxOperations: Int = 100_000) throws -> CustomGeometryEvaluation {
         guard width.isFinite, height.isFinite, width >= 0, height >= 0, maxOperations > 0 else { throw SlideError.invalidModel("DrawingML geometryの寸法/予算") }
         var remaining = maxOperations
-        func charge() throws { try Task.checkCancellation(); remaining -= 1; guard remaining >= 0 else { throw SlideError.limitExceeded("DrawingML geometry評価予算") } }
+        func charge() throws { try OperationCancellation.check(); remaining -= 1; guard remaining >= 0 else { throw SlideError.limitExceeded("DrawingML geometry評価予算") } }
         func finite(_ n: Double) throws -> Double { guard n.isFinite else { throw SlideError.invalidModel("非有限DrawingML geometry結果") }; return n }
         let ss = min(width, height), ls = max(width, height), circle = 21_600_000.0
         var values: [String: Double] = ["l": 0, "t": 0, "r": width, "b": height, "w": width, "h": height, "hc": width / 2, "vc": height / 2, "ss": ss, "ls": ls]

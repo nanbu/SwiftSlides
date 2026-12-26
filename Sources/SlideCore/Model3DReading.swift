@@ -73,7 +73,7 @@ public final class Model3DDocument: Sendable {
             let stride = sparse ? bytes : view["byteStride"]?.integer ?? bytes
             guard offset >= 0, offset % size == 0, base % size == 0, stride >= bytes, stride % size == 0, base <= data.count, viewLength <= data.count - base, offset <= viewLength, count == 0 || (bytes <= viewLength - offset && count - 1 <= (viewLength - offset - bytes) / stride) else { throw SlideError.corruptedPackage("3D accessor範囲/stride") }
             return try (0..<count).map { element in
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 return try (0..<(rows * columns)).map { c in
                     let start = base + offset + element * stride + (c / rows) * colBytes + (c % rows) * size
                     var bits: UInt32 = 0; for byte in 0..<size { bits |= UInt32(data[start + byte]) << (8 * byte) }
@@ -125,7 +125,7 @@ public enum Model3DReader {
         }
         let decoded = try JSONSerialization.jsonObject(with: json); var remaining = limits.maxXMLNodes
         func value(_ any: Any, depth: Int) throws -> ModelJSONValue {
-            try Task.checkCancellation(); remaining -= 1; guard remaining >= 0, depth < limits.maxXMLDepth else { throw SlideError.limitExceeded("3D JSON予算") }
+            try OperationCancellation.check(); remaining -= 1; guard remaining >= 0, depth < limits.maxXMLDepth else { throw SlideError.limitExceeded("3D JSON予算") }
             if any is NSNull { return .null }
             if let n = any as? NSNumber { if CFGetTypeID(n) == CFBooleanGetTypeID() { return .boolean(n.boolValue) }; guard n.doubleValue.isFinite else { throw SlideError.corruptedPackage("3D JSON非有限数") }; return .number(n.doubleValue) }
             if let s = any as? String { return .string(s) }

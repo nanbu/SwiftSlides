@@ -89,7 +89,7 @@ package final class MarkupNode {
         visit(self)
     }
     package static func parse(_ data: Data, part: String, limits: PackageLimits, pruning: Set<String> = []) throws -> MarkupNode {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard limits.maxXMLDepth > 0, limits.maxXMLNodes > 0 else { throw SlideError.limitExceeded("XML limits") }
         // XML accepts UTF-8/16/32. Reject declarations before handing bytes to the platform parser.
         for encoding in [String.Encoding.utf8, .utf16LittleEndian, .utf16BigEndian, .utf32LittleEndian, .utf32BigEndian] {
@@ -98,7 +98,7 @@ package final class MarkupNode {
         let d = XMLDelegate(part: part, limits: limits, pruning: pruning), parser = XMLParser(data: data)
         parser.shouldProcessNamespaces = true; parser.shouldReportNamespacePrefixes = true; parser.shouldResolveExternalEntities = false; parser.delegate = d
         let ok = parser.parse()
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         if let error = d.failure { throw error }
         guard ok, parser.parserError == nil, d.completed, d.stack.isEmpty, let root = d.root else { throw SlideError.invalidXML(part: part, detail: parser.parserError?.localizedDescription ?? "不完全なXML") }; return root
     }
@@ -116,7 +116,7 @@ private final class XMLDelegate: NSObject, XMLParserDelegate {
     var pruningRoot = false, discardedDepth = 0
     init(part: String, limits: PackageLimits, pruning: Set<String>) { self.part = part; self.limits = limits; self.pruning = pruning }
     private func keepParsing(_ parser: XMLParser) -> Bool {
-        if Task.isCancelled { failure = CancellationError() }
+        if failure == nil { do { try OperationCancellation.check() } catch { failure = error } }
         guard failure == nil else { parser.abortParsing(); return false }
         return true
     }

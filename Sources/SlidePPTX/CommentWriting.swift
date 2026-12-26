@@ -194,7 +194,7 @@ private final class SlideComments {
         guard Set(slide.comments.map(\.id)).count == slide.comments.count else { throw SlideError.invalidModel("コメントのIDが重複しています") }
         if clone != nil { for (index, slot) in slots.enumerated() { try adopt(slot.1, originals[index], in: slot.0) } }
         for comment in slide.comments {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if let (previous, part, node) = old[comment.id] {
                 if part.style == .threaded { try patch(node, comment, from: previous, in: part) } else { try patchClassic(node, comment, from: previous, in: part) }
                 part.kept.append(node)

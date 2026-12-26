@@ -58,7 +58,7 @@ final class PPTXWriter {
                      slideID:slideID ?? slidePaths.first(where: { $0.value == part })?.key,elementID:elementID)
     }
     func write() throws -> WriteResult {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         try ModelValidation.presentation(presentation)
         guard format == .pptm || presentation.macroProject == nil else { throw SlideError.unsafeEdit("マクロが残っているためPPTXに保存できません。macroProjectをnilにするか、PPTMで保存してください") }
         if let storage = presentation.storage {
@@ -325,7 +325,7 @@ final class PPTXWriter {
         try resolveCloneLinks()
         var list = ""
         for (i,slide) in presentation.slides.enumerated() {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let path = slidePaths[slide.id]!
             if let clone = presentation.slideClones[slide.id] {
                 if slide != clone.baseline { try patchSlide(slide, original: clone.baseline, path: path, storage: nil, clone: clone) }
@@ -377,7 +377,7 @@ final class PPTXWriter {
         try resolveCloneLinks()
         var usedIDs = Set(storage.originalSlides.map(\.id)), next: UInt32 = 256, list = "", order: [String] = []
         for slide in presentation.slides {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let path = slidePaths[slide.id]!
             let id: String
             if let old = original[slide.id] {

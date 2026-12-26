@@ -8,7 +8,7 @@ enum PPTXCloner {
 
     static func importSlide(id: String, source: Presentation, destination: inout Presentation, index: Int?,
                             options: SlideImportOptions, duplicate: Bool, format: PresentationFormat) throws -> String {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         try source.validateIdentities()
         let insertion = index ?? destination.slides.count
         guard (0...destination.slides.count).contains(insertion) else { throw SlideError.invalidModel("取り込みの挿入位置が不正です") }
@@ -71,7 +71,7 @@ enum PPTXCloner {
             notesMasters.formUnion(clone.contentTypes.filter { $0.value.hasSuffix("notesMaster+xml") }.keys)
         }
         func visit(_ part: String, via type: String) throws {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if mapping[part] != nil { return }
             let origin = fingerprint + ":" + part
             if shareRelationships.contains(type) {
@@ -212,7 +212,7 @@ enum PPTXCloner {
         if candidate.detailSource == nil { candidate.detailSource = .pptx }
         candidate.slideClones[newID] = clone
         _ = try PPTXWriter(withoutMacroEdits(candidate), format: format, options: .init()).write()
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         destination = candidate; return newID
     }
 }

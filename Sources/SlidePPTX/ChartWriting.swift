@@ -233,7 +233,7 @@ struct ChartEditor {
         let homes = Dictionary(zip(keys, result.map { item in groups.first { children($0, "ser").contains { $0 === item.node } }! }), uniquingKeysWith: { first, _ in first })
         try patchAxes(plot, homes, from: old, to: new, isSame: isSame)
         for (index, item) in result.enumerated() {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             try patch(item.node, from: item.source.map { before[$0] }, to: after[index], key: keys[index], isConverted: item.source.map { oldKeys[$0].kind != keys[index].kind } ?? false)
         }
         for (key, group) in homes { try patch(group, key: key, from: old.flatMap { oldKeys.contains(key) ? $0 : nil }, to: new) }
@@ -597,7 +597,7 @@ struct ChartEditor {
         for (index, level) in categories.enumerated() where !isXY { _ = book.place(level, row: 2, column: index + 1) }
         if !isXY { column = depth + 1 }
         for (index, node) in nodes.enumerated() {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let series = new.series[index], kind = series.kind ?? new.kind, data = try values(series.data, kind: kind)
             if let name = series.name {
                 let holder = child(node, "tx") ?? xml.c("tx"); if child(node, "tx") == nil { insert(holder, in: node, Self.seriesOrder) }

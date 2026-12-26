@@ -14,7 +14,7 @@ package enum KeynoteEncryption {
         guard SHA256.hash(Data(verifier.prefix(32))) == verifier.suffix(32) else { throw SlideError.wrongPassword }
         var parts:[String:Data]=[:],total=0
         for path in archive.paths where !path.hasSuffix("/") && path != ".iwpv2" && path != ".iwph" {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let input=try archive.read(path)
             let encrypted=path.hasPrefix("Index/") || path.hasPrefix("Data/") || path == "Index.zip" || path == "Metadata/BuildVersionHistory.plist"
             let value:Data

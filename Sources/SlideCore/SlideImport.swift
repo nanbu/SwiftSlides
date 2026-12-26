@@ -14,7 +14,7 @@ public protocol SlideImportingCodec: PresentationCodec {
 
 extension CodecSet {
     @discardableResult public func duplicateSlide(id: String, in presentation: inout Presentation, at index: Int? = nil) throws -> String {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard let implementation = try codec(presentation.sourceFormat ?? .pptx) as? any SlideImportingCodec else {
             throw SlideError.unsafeEdit("このコーデックはスライドの複製を提供しません")
         }
@@ -22,7 +22,7 @@ extension CodecSet {
     }
     @discardableResult public func importSlide(id: String, from source: Presentation, into destination: inout Presentation,
         at index: Int? = nil, options: SlideImportOptions = .init()) throws -> String {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard let implementation = try codec(destination.sourceFormat ?? .pptx) as? any SlideImportingCodec else {
             throw SlideError.unsafeEdit("このコーデックはスライドの取り込みを提供しません")
         }

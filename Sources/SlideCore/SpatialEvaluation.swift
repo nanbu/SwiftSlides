@@ -44,7 +44,7 @@ public struct VectorPath: Sendable, Equatable, Codable {
             commands.append(.init(name:upper,relative:command != upper,values:values)); values = []
         }
         while index < text.length {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if [9,10,13,32,44].contains(text.character(at:index)) { index += 1; continue }
             // SVGのarc flagは数値tokenではなく1文字。隣接する01や座標との連結も合法。
             if command?.uppercased() == "A", [3,4].contains(values.count % 7) {

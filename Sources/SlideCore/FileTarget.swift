@@ -11,11 +11,11 @@ public struct FileTarget: Sendable {
     public init(_ url: URL) { self.url = url }
     /// 一時fileへの書込・fsyncが成功した後にrenameで確定する。
     public func write(_ data: Data) throws { try write(data,beforeChunk:nil,beforeCommit:nil) }
-    @concurrent public func write(_ data: Data) async throws { try writeSync(data) }
+    @concurrent public func write(_ data: Data) async throws { try OperationCancellation.observing { try writeSync(data) } }
     private func writeSync(_ data: Data) throws { try write(data) }
     // 操作ローカルの障害注入。global stateや環境変数は使わない。
     package func write(_ data: Data, beforeChunk: ((Int) throws -> Void)?, beforeCommit: (() throws -> Void)?) throws {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard url.isFileURL, !url.lastPathComponent.isEmpty else { throw SlideError.invalidModel("FileTargetにはfile URLが必要です") }
         let destination = url.path
         let template = url.deletingLastPathComponent().appendingPathComponent(".swiftslides-XXXXXX").path
@@ -33,7 +33,7 @@ public struct FileTarget: Sendable {
         try data.withUnsafeBytes { bytes in
             var offset = 0
             while offset < bytes.count {
-                try Task.checkCancellation(); try beforeChunk?(offset)
+                try OperationCancellation.check(); try beforeChunk?(offset)
                 let amount = min(64 << 10,bytes.count-offset)
                 #if canImport(Darwin)
                 let written = Darwin.write(fd,bytes.baseAddress!.advanced(by:offset),amount)
@@ -45,9 +45,9 @@ public struct FileTarget: Sendable {
                 offset += written
             }
         }
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard fsync(fd) == 0 else { throw Self.ioError() }
-        try beforeCommit?(); try Task.checkCancellation()
+        try beforeCommit?(); try OperationCancellation.check()
         guard rename(temporary,destination) == 0 else { throw Self.ioError() }
         committed = true
         // rename後は成功として返す。directory fsyncによる停電耐性は保証しない。

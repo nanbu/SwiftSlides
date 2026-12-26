@@ -87,7 +87,7 @@ let capabilities = try CodecSet.all.capabilities(for: .pptx)
 print(results.count, capabilities[.edit])
 ```
 
-Taskのキャンセルを解析・展開・圧縮の境界で確認します。一括読取は構造化TaskGroupを使い、結果を入力順に返します。失敗時は子Taskをキャンセルして終了を待ちます。同時数の上限は結果全体のメモリ予算ではありません。
+`async`の入口は、Taskのキャンセルを解析・展開・圧縮の境界で確認します。同期の入口は、キャンセル済みのTaskの中でも最後まで進みます。一括読取は構造化TaskGroupを使い、結果を入力順に返します。失敗時は子Taskをキャンセルして終了を待ちます。同時数の上限は結果全体のメモリ予算ではありません。
 FoundationのファイルI/O自体は同期です。URL保存は一時fileへの分割書込境界とatomic確定直前にキャンセルを確認し、最後の確認後は保存が成功し得ます。同名overloadの追加により、async文脈の既存呼出しには`await`が必要になる場合があります。詳しくは[並行処理の契約](docs/implementation-spec.md#swift並行処理と能力照会)を参照してください。
 
 ## 対応範囲

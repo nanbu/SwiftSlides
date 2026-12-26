@@ -52,7 +52,7 @@ extension ODPWritingContext {
             result.append(list); pending = []; definitions = [:]
         }
         for paragraph in body.paragraphs {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let index = paragraph.style.level ?? 0
             let base = levels.indices.contains(index) ? levels[index] : levels.last ?? .init()
             let extra = !repeatsBase && (isOutline || index == 0) ? TextLevelStyle() : base

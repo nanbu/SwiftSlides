@@ -7,7 +7,7 @@ struct KIFWriter {
     let options: WriteOptions
 
     func write() throws -> WriteResult {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         try ModelValidation.presentation(presentation)
         let source = try presentation.portable(for: .keyx), context = KIFContext(source.presentation)
         try ModelValidation.presentation(source.presentation)
@@ -54,7 +54,7 @@ struct KIFWriter {
         }
         var slides: [KIFValue] = []
         for slide in p.slides {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             let inheritance = p.inheritance(of: slide); use(inheritance, slide.id, slideID: slide.id)
             slides.append(try self.slide(slide, pages[pageOf[slide.id]!], inheritance, context))
         }

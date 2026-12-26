@@ -24,7 +24,7 @@ enum PPTXAppearance {
         }
         func collect(_ elements: [PPTXReader.Element], _ format: PPTXReader.ThemeFormat, into id: String) throws {
             for element in elements {
-                try Task.checkCancellation()
+                try OperationCancellation.check()
                 let value = try implied(element, format, reader)
                 result.elements[id, default: [:]][element.id] = value
                 // 幅だけを持つ線の色は、テーマの参照から決まる。参照もなければ線を描かない。

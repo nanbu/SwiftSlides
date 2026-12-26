@@ -9,7 +9,7 @@ extension Presentation {
         let result = try body(&candidate)
         guard candidate.id == id else { throw SlideError.invalidModel("編集中のスライドIDは変更できません") }
         try validateElementIdentities(candidate.elements)
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         slides[index] = candidate
         return result
     }
@@ -17,7 +17,7 @@ extension Presentation {
     package func validateIdentities() throws {
         var ids: Set<String> = []
         for slide in slides {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             guard !slide.id.isEmpty, ids.insert(slide.id).inserted else { throw SlideError.invalidModel("空または重複したスライドID") }
             try validateElementIdentities(slide.elements)
         }
@@ -36,7 +36,7 @@ extension [Element] {
         var candidate = self
         let result = try editElementValue(in: &candidate, path: path[...], body: body)
         try validateElementIdentities(candidate)
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         self = candidate
         return result
     }
@@ -44,10 +44,10 @@ extension [Element] {
 
 extension Element {
     private mutating func edit<Value, R>(_ expected: String, _ value: Value?, _ make: (Value) -> Content, _ body: (inout Value) throws -> R) throws -> R {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard var candidate = value else { throw SlideError.contentMismatch(expected: expected, actual: content.name) }
         let result = try body(&candidate)
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         content = make(candidate)
         return result
     }
@@ -69,14 +69,14 @@ extension CodecSet {
     /// マクロを持つ編集結果はPPTMで検査する。検査で生成したbytesと警告を返す。
     public func transaction(_ presentation: inout Presentation, options: WriteOptions = .init(),
                             _ body: (inout Presentation) throws -> Void) throws -> WriteResult {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         var candidate = presentation
         try body(&candidate)
         try candidate.validateIdentities()
         // マクロを加えた編集は、マクロを入れられる形式で検査する。
         let format = candidate.macroProject == nil ? presentation.sourceFormat ?? .pptx : .pptm
         let result = try write(candidate, as: format, options: options)
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         presentation = candidate
         return result
     }
@@ -86,7 +86,7 @@ private func validateElementIdentities(_ elements: [Element]) throws {
     var ids: Set<String> = []
     var pending = elements.map { ($0, 0) }
     while let (element, depth) = pending.popLast() {
-        try Task.checkCancellation()
+        try OperationCancellation.check()
         guard depth <= 128 else { throw SlideError.invalidModel("要素の階層が深すぎます") }
         guard !element.id.isEmpty, ids.insert(element.id).inserted else { throw SlideError.invalidModel("空または重複した要素ID") }
         pending.append(contentsOf: element.children.map { ($0, depth + 1) })

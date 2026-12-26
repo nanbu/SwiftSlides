@@ -7,7 +7,7 @@ public enum ODPTransformReader {
         let text = raw as NSString, regex = try NSRegularExpression(pattern:#"([A-Za-z]+)\s*\(([^()]*)\)"#)
         var index = 0, count = 0, result = try AffineTransform3D()
         while index < text.length {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if [9,10,13,32].contains(text.character(at:index)) { index += 1; continue }
             count += 1; guard count <= maxOperations, let match = regex.firstMatch(in:raw,options:.anchored,range:NSRange(location:index,length:text.length-index)) else { throw SlideError.corruptedPackage("ODP 3D変形の字句/予算") }
             let name = text.substring(with:match.range(at:1)), args = try text.substring(with:match.range(at:2)).split(whereSeparator:{ $0.isWhitespace || $0 == "," }).map { value -> Double in guard let n = Double(value), n.isFinite else { throw SlideError.corruptedPackage("ODP 3D変形の数値") }; return n }
@@ -40,7 +40,7 @@ public enum ODPTransformReader {
             return try scalar(s) * (angleUnit == .degrees ? .pi / 180 : 1)
         }
         while cursor < text.length {
-            try Task.checkCancellation()
+            try OperationCancellation.check()
             if [9, 10, 13, 32, 44].contains(text.character(at: cursor)) { cursor += 1; continue }
             guard operations.count < maxOperations else { throw SlideError.limitExceeded("ODP transform予算") }
             guard let match = regex.firstMatch(in: raw, options: .anchored, range: NSRange(location: cursor, length: text.length - cursor)) else { throw SlideError.corruptedPackage("ODP transform字句") }
