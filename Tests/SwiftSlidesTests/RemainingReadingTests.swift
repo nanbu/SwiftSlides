@@ -124,6 +124,44 @@ func keynoteFormulaMergeAndAxes(_ name: String) throws {
     #expect(try JSONDecoder().decode(NativeDetails.Table.self, from: JSONEncoder().encode(table)) == table)
 }
 
+/// 番号の意味は、Keynote 16.0で設定を変えて保存し、確かめた。
+@Test func keynoteMediaKeepsItsPlayback() async throws {
+    let deck = try Presentation(data: fixture("native-media.keynote.zip"))
+    func media(_ slide: Int, _ element: Int) throws -> Media { try #require(deck.slides[slide].elements[element].media) }
+    func notes(_ id: String) -> [FeatureID?] { deck.readWarnings.filter { $0.elementID == id && $0.element == "media" }.map(\.feature) }
+    let video = try media(0, 0), audio = try media(0, 1), plain = try media(0, 2)
+    #expect(video.kind == .video && video.playback.trimStart == .seconds(2) && video.playback.volume == 0.5 && video.playback.loops && video.playback.slideCount == 999 && video.playback.start == .onClick)
+    #expect(try video.poster.map { try deck.data(for: $0.asset) } == fixture("fixture.png"))
+    #expect(audio.kind == .audio && audio.playback.slideCount == 999 && audio.playback.start == .afterPrevious && !audio.playback.loops && audio.playback.volume == 1 && audio.playback.trimStart == .zero)
+    // 始めるビルドのない動画は、スライドを開くと始まる。
+    #expect(plain.playback.start == .automatically && plain.playback.loops && plain.playback.volume == 0 && plain.playback.slideCount == 1)
+    // 一覧には、直前の動作に続く再生の位置と、ほかの動きだけを残す。
+    #expect(deck.slides[0].animations == [.init(id: "41", .unmodeled(name: "media"), target: .element("31"), start: .afterPrevious, duration: .zero, delay: .milliseconds(1500))])
+    #expect(try media(1, 0).playback.start == .automatically && media(1, 1).playback.start == .afterPrevious)
+    #expect(deck.slides[1].animations.map(\.id) == ["44", "45"])
+    // 終わりの位置・往復・ほかの再生に続く指定・待ち時間は、読めないことを知らせる。
+    #expect(notes("30") == ["MED-003", "MED-003"] && notes("31") == ["MED-003", "MED-004"] && notes("32") == ["MED-003"] && notes("33") == ["MED-003", "MED-004"] && notes("34") == ["MED-003"])
+    // 値の形が違っても、文書は読める。
+    #expect(try media(1, 2).playback == .init(start: .automatically) && notes("35") == ["MED-003"])
+    let reader = try SlideReader(data: fixture("native-media.keynote.zip"))
+    let read = try await reader.readSlides()
+    #expect(read.map(\.slide) == deck.slides && read.flatMap(\.warnings).filter { $0.element == "media" } == deck.readWarnings.filter { $0.element == "media" })
+}
+@Test func keynoteMediaConvertsWithItsPlayback() throws {
+    let deck = try Presentation(data: fixture("native-media.keynote.zip"))
+    #expect(throws: SlideError.self) { try deck.write(as: .pptx) }
+    let result = try deck.write(as: .pptx, options: .init(losses: .report)), slides = try Presentation(data: result.data).slides
+    let first = try #require(slides[0].elements[0].media?.playback), audio = try #require(slides[0].elements[1].media?.playback)
+    #expect(first.trimStart == .seconds(2) && first.volume == 0.5 && first.loops && first.start == .onClick && first.slideCount == 1 && audio.slideCount == 999)
+    #expect(slides[0].elements[2].media?.playback.start == .automatically && slides[1].elements[1].media?.kind == .audio)
+    #expect(result.warnings.filter { $0.elementID == "30" && $0.message.contains("次のスライド") }.map(\.code) == [.droppedContent])
+    // 直前の動きが残らない音声は、スライドを開くと始まる。
+    #expect(audio.start == .automatically && slides[1].elements[1].media?.playback.start == .automatically)
+    #expect(result.warnings.filter { $0.feature == "MED-004" }.map(\.elementID) == ["31", "33", "34"])
+    // 音声の始まる位置は、変換できない動きに数えない。
+    #expect(result.warnings.filter { $0.feature == "ANI-005" }.map(\.message) == ["型で表せない動きDissolveは変換できません"])
+}
+
 @Test(arguments: ["stored.pptx", "semantic-reading.odp", "remaining-native.keynote.zip"])
 func fileBackedSelectionAndChangeDetection(_ name: String) throws {
     let bytes = try fixture(name), url = FileManager.default.temporaryDirectory.appendingPathComponent("fictional-\(UUID().uuidString)")

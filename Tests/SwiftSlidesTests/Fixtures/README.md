@@ -40,6 +40,8 @@ Keynote実アプリ試作は一時領域だけで行い、アプリthemeの画�
 
 残読取fixture（2026-10-08）: `remaining-native.keynote.zip`/`remaining-preuff.keynote.zip`は標準Pythonのwire生成による式・結合・UFF/PreUFF chart軸の架空資料。`legacy-xml.key.zip`/`legacy-gzip.key.zip`/`legacy-impress.sxi`も架空XMLで、`scripts/generate-remaining-reading-fixtures.py`から再生成する。`libreoffice-legacy.ppt`は既存の架空python-pptx文書をLibreOfficeのMS PowerPoint 97 filterで出力したもの。旧PPTの寸法960×540、文書順ID256/257と本文を検査する。
 
+`native-media.keynote.zip`は、同じスクリプトが作る架空の音声と動画の資料。繰り返し・音量・始まりの位置・始め方の番号は、Keynote 16.0で設定を変えて保存した値に合わせた。動画と音声の中身は文字列で、再生できない。
+
 `keynote-formula-15.4.key.zip`はKeynote 15.4（macOS）で新規作成した架空の3×3表。A1:B1結合、A2=2、B2=3、C2を=A2+B2とし、アプリから式文字列と値5を独立取得した。readerの保存済み値5・セル参照token・結合spanと比較する。個人パス・author名を含まないことを展開IWAと通常パーツでも確認した。全Keynote版・全書式・式再計算の証拠ではない。
 
 `completion-flat.fodp`は手書きの架空Flat ODP 1.3。100×80ptと200×150ptの2ページで、本文はFictional。異なるページ寸法・Flat XML原本保持・読取専用境界を検査する。追加のContent MathML/ODP chart/Keynote wire/glTF数値はReadingCompletionTests内で架空入力として組み立て、実アプリ由来とは扱わない。

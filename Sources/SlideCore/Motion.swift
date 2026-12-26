@@ -101,6 +101,8 @@ public struct SlideAnimation: Sendable, Equatable, Codable, Identifiable {
     package init(id: String, _ effect: Effect, target: Target, start: Start, duration: Duration, delay: Duration) {
         self.id = id; self.effect = effect; self.target = target; self.start = start; self.duration = duration; self.delay = delay; textBuild = .allAtOnce; repeats = nil; autoreverses = false
     }
+    /// 音声・動画の始まる位置だけを示す項目。
+    package var isMediaStart: Bool { effect == .unmodeled(name: "media") }
 }
 
 extension Slide {

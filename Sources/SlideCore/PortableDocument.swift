@@ -109,9 +109,15 @@ private struct PortableBuilder {
                 else if transition.effect.name == "none" { transition.effect = .cut; slide.transition = transition }
                 else { slide.transition = nil; lose("ANI-001", "画面切り替え\(transition.effect.name)は変換できません") }
             }
+            var removed = false, kept = false
             slide.animations.removeAll { animation in
-                if case .unmodeled(let name) = animation.effect { lose("ANI-005", "型で表せない動き\(name)は変換できません"); return true }
-                return false
+                // 音声と動画の始まる位置は、再生設定と一緒に書く。
+                if animation.isMediaStart, [.pptx, .pptm].contains(format) {
+                    if removed, !kept, case .element(let id) = animation.target { lose("MED-004", "直前の動きを変換できないため、スライドを開くと再生が始まります", element: id, substituted: true) }
+                    return false
+                }
+                if case .unmodeled(let name) = animation.effect { lose("ANI-005", "型で表せない動き\(name)は変換できません"); removed = true; return true }
+                kept = true; return false
             }
             detach(&slide)
             result.slides.append(slide)
@@ -326,6 +332,7 @@ private struct PortableBuilder {
         case .media(let media):
             var value = media.kind == .video ? Media(video: try asset(media.asset), playback: media.playback) : Media(audio: try asset(media.asset), playback: media.playback)
             value.poster = try media.poster.flatMap { try image($0) }
+            if media.kind == .video, value.playback.slideCount > 1, [.pptx, .pptm].contains(format) { value.playback.slideCount = 1; lose("MED-003", "動画を次のスライドへ続ける指定は残りません", element: id) }
             element.content = .media(value)
         case .model3D(let model):
             guard let poster = try image(model.poster) else { lose("OBJ-007", "3Dモデルの代わりの画像の形式を変換できません", element: id); return nil }

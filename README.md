@@ -3,7 +3,7 @@
 提案書・分析資料をSwiftで作成し、PowerPointファイルを読み書きするMITライブラリ。
 テキスト、図形、線、フォント、レイアウトを同じ価値モデルで扱います。
 
-**0.9.0** — 開発中。 API互換性は未保証。PowerPointの全仕様への完全対応を意味しません。
+**0.9.1** — 開発中。 API互換性は未保証。PowerPointの全仕様への完全対応を意味しません。
 Swift 6.4+（Swift 6言語モード）、macOS 14+、iOS 17+。Foundation/FoundationXMLとシステムzlib、外部Swift依存なし。
 
 [APIリファレンス](https://nanbu.github.io/SwiftSlides/) · [復号APIのガイド](Sources/SlideDecrypt/SlideDecrypt.docc/SlideDecrypt.md) · [作例](docs/cookbook.md) · [仕様](docs/implementation-spec.md) · [形式設計](docs/format-design.md) · [検証](docs/verification.md)
@@ -37,7 +37,7 @@ print(result.warnings)
 タグ公開前はmainを参照し、再現性のためPackage.resolvedのrevisionを固定します。
 
 ```swift
-.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "0.9.0")
+.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "0.9.1")
 // target dependency:
 .product(name: "SwiftSlides", package: "SwiftSlides")
 ```
@@ -153,7 +153,7 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | OOXML Standard復号 | AES128/192/256 ECB、SHA1 | 再暗号化なし、通常保存は平文 | 固定50,000回KDF、RC4/IRMは拒否 |
 | ODF AES復号 | AES-CBC/PBKDF2、checksum検査 | 再暗号化なし。復号した文書の保存は平文 | SlideDecrypt、Blowfishは未対応 |
 | Keynote復号 | iwpv2 v2/f1、PBKDF2SHA1/AES128 | 再暗号化なし、`.key`への保存なし | 末尾20bytes未解釈、現行15.4の架空文書で検証 |
-| Keynoteの文字書式・表・chart・build | UTF16 run/style・v5セル・疎なgrid・build/chunk・transition | `.key`は読取専用、保存を拒否 | 式token/結合/軸の確認済みsubset、未知属性はwire索引 |
+| Keynoteの文字書式・表・chart・build | UTF16 run/style・v5セル・疎なgrid・build/chunk・transition・音声と動画の再生設定 | `.key`は読取専用、保存を拒否 | 式token/結合/軸の確認済みsubset、未知属性はwire索引 |
 | ODP埋込chart | local-table/range・疎なseries・軸/全XML構造 | 作成と、値・系列・書式の変更 | 単純A1範囲、外部データ・計算・描画なし |
 | PPTX数式構造 | OMMLの型・引数境界・段落内順序 | 構造かLaTeXの一部から作成・置き換え、読めない構造は元の場所にだけ保存 | TextRun.equation / Slide.addEquation、計算/描画なし |
 | PPTX図形の3D属性 | 直接camera/light・押出し・bevel・色 | 作成・変更・削除、型にない属性は残す | Element.scene3D / shape3D、詳細はNativeDetails、描画なし |
