@@ -21,7 +21,7 @@ public enum DiagnosticAction: String, Sendable, Codable {
 }
 
 /// 判明した位置だけを記録する。sourceElementはXML名等でありモデルIDではない。
-public struct DiagnosticLocation: Sendable, Equatable, Codable {
+public struct DiagnosticLocation: Sendable, Hashable, Codable {
     public var part: String
     public var sourceElement: String
     public var slideID: String?
@@ -32,7 +32,7 @@ public struct DiagnosticLocation: Sendable, Equatable, Codable {
 }
 
 /// 読み書きの警告を機能・位置・処理内容とともに示す。
-public struct SlideDiagnostic: Sendable, Equatable, Codable {
+public struct SlideDiagnostic: Sendable, Hashable, Codable {
     public var code: DiagnosticCode
     public var feature: FeatureID?
     public var severity: DiagnosticSeverity

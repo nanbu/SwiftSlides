@@ -1,20 +1,20 @@
 import Foundation
 
 /// ポイント単位のサイズ。1 pt = 1/72 inch = 12,700 EMU。
-public struct Size: Sendable, Equatable, Codable {
+public struct Size: Sendable, Hashable, Codable {
     public var width: Double
     public var height: Double
     public init(width: Double, height: Double) { self.width = width; self.height = height }
     public static let widescreen = Size(width: 960, height: 540)
     public static let standard = Size(width: 720, height: 540)
 }
-public struct Point: Sendable, Equatable, Codable {
+public struct Point: Sendable, Hashable, Codable {
     public var x: Double
     public var y: Double
     public init(x: Double, y: Double) { self.x = x; self.y = y }
 }
 /// ポイント単位の矩形。グループ内では親のローカル座標。
-public struct Rect: Sendable, Equatable, Codable {
+public struct Rect: Sendable, Hashable, Codable {
     public var x: Double
     public var y: Double
     public var width: Double
@@ -30,7 +30,7 @@ public struct Rect: Sendable, Equatable, Codable {
     public func inset(by i: Insets) -> Rect { .init(x: x + i.left, y: y + i.top, width: width - i.left - i.right, height: height - i.top - i.bottom) }
 }
 /// 各辺からの長さ（pt）または割合。
-public struct Insets: Sendable, Equatable, Codable {
+public struct Insets: Sendable, Hashable, Codable {
     public var top: Double
     public var left: Double
     public var bottom: Double
@@ -39,22 +39,22 @@ public struct Insets: Sendable, Equatable, Codable {
     public init(_ all: Double) { self.init(top: all, left: all, bottom: all, right: all) }
     public static let zero = Insets()
 }
-public struct Group: Sendable, Equatable, Codable {
+public struct Group: Sendable, Hashable, Codable {
     public var children: [Element]
     /// 子の座標領域。`Element.frame`へ縮尺して配置される。
     public var childFrame: Rect
     public init(children: [Element], childFrame: Rect) { self.children = children; self.childFrame = childFrame }
 }
 /// 意味を解釈していない内容。
-public struct OpaqueContent: Sendable, Equatable, Codable {
+public struct OpaqueContent: Sendable, Hashable, Codable {
     /// 元形式での種類（`oleObj`、`contentPart`など）。
     public let kind: String
     public let summary: String
     package init(kind: String, summary: String) { self.kind = kind; self.summary = summary }
 }
 /// スライド上の一つの要素。共通の属性と、種類ごとの`content`を持つ。idはスライド内で一意。
-public struct Element: Sendable, Equatable, Codable, Identifiable {
-    public enum Content: Sendable, Equatable, Codable {
+public struct Element: Sendable, Hashable, Codable, Identifiable {
+    public enum Content: Sendable, Hashable, Codable {
         indirect case shape(Shape)
         indirect case connector(Connector)
         indirect case image(Image)
@@ -71,7 +71,7 @@ public struct Element: Sendable, Equatable, Codable, Identifiable {
         }
     }
     /// 多くの要素が使わない属性。すべて既定値なら箱を持たない。
-    private struct Extra: Sendable, Equatable, Codable {
+    private struct Extra: Sendable, Hashable, Codable {
         var effects: Effects?
         var scene3D: Scene3D?
         var shape3D: Shape3D?
@@ -183,7 +183,7 @@ public struct Element: Sendable, Equatable, Codable, Identifiable {
     }
 }
 /// 一枚のスライド。idはPresentation内で一意。既存スライドのidentityを維持する。
-public struct Slide: Sendable, Equatable, Codable, Identifiable {
+public struct Slide: Sendable, Hashable, Codable, Identifiable {
     public var id: String
     public var name: String
     public var isHidden: Bool
@@ -203,25 +203,25 @@ public struct Slide: Sendable, Equatable, Codable, Identifiable {
     }
     public var plainText: String { elements.map(\.plainText).filter { !$0.isEmpty }.joined(separator: "\n") }
     /// テキストボックスを末尾へ追加し、そのIDを返す。
-    @discardableResult public mutating func addText(_ text: String, frame: Rect, style: TextStyle = .init(), alignment: TextAlignment? = nil, name: String = "") -> String {
-        add(.init(name: name, content: .shape(.init(text: .init(text, style: style, alignment: alignment), isTextBox: true)), frame: frame))
+    @discardableResult public mutating func addText(_ text: String, frame: Rect, style: TextStyle = .init(), alignment: TextAlignment? = nil, name: String = "", alternativeText: String? = nil) -> String {
+        add(.init(name: name, content: .shape(.init(text: .init(text, style: style, alignment: alignment), isTextBox: true)), frame: frame), alternativeText)
     }
     /// 数式だけを入れたテキストボックスを末尾へ追加し、そのIDを返す。大きさと色は`style`で指定する。
-    @discardableResult public mutating func addEquation(_ equation: Equation, frame: Rect, style: TextStyle = .init()) -> String {
+    @discardableResult public mutating func addEquation(_ equation: Equation, frame: Rect, style: TextStyle = .init(), name: String = "", alternativeText: String? = nil) -> String {
         var run = TextRun(equation: equation); run.style = style
-        return add(.init(content: .shape(.init(text: .init(paragraphs: [.init(runs: [run])]), isTextBox: true)), frame: frame))
+        return add(.init(name: name, content: .shape(.init(text: .init(paragraphs: [.init(runs: [run])]), isTextBox: true)), frame: frame), alternativeText)
     }
-    @discardableResult public mutating func addShape(_ geometry: ShapeGeometry = .rectangle, frame: Rect, fill: Fill? = nil, stroke: Stroke? = nil, text: TextBody? = nil, name: String = "") -> String {
+    @discardableResult public mutating func addShape(_ geometry: ShapeGeometry = .rectangle, frame: Rect, fill: Fill? = nil, stroke: Stroke? = nil, text: TextBody? = nil, name: String = "", alternativeText: String? = nil) -> String {
         var element = Element(name: name, content: .shape(.init(geometry, text: text)), frame: frame)
-        element.fill = fill; element.stroke = stroke; return add(element)
+        element.fill = fill; element.stroke = stroke; return add(element, alternativeText)
     }
     /// 始点・終点から線を配置する。矢印や破線はStrokeで指定する。
-    @discardableResult public mutating func addLine(from start: Point, to end: Point, stroke: Stroke = .init(), geometry: ShapeGeometry = .straightConnector) -> String {
-        var element = Element(content: .connector(.init(geometry, start: .point(start), end: .point(end))))
-        element.stroke = stroke; return add(element)
+    @discardableResult public mutating func addLine(from start: Point, to end: Point, stroke: Stroke = .init(), geometry: ShapeGeometry = .straightConnector, name: String = "", alternativeText: String? = nil) -> String {
+        var element = Element(name: name, content: .connector(.init(geometry, start: .point(start), end: .point(end))))
+        element.stroke = stroke; return add(element, alternativeText)
     }
     /// 画素数を読めない画像では、`fit`と`fill`も`stretch`と同じ配置になる。
-    @discardableResult public mutating func addImage(_ image: Image, frame: Rect, contentMode: Image.ContentMode = .stretch, alternativeText: String? = nil) -> String {
+    @discardableResult public mutating func addImage(_ image: Image, frame: Rect, contentMode: Image.ContentMode = .stretch, name: String = "", alternativeText: String? = nil) -> String {
         var image = image, frame = frame
         if contentMode != .stretch, let w = image.pixelWidth, let h = image.pixelHeight, frame.width > 0, frame.height > 0 {
             let ratio = (Double(w) / Double(h)) / (frame.width / frame.height)
@@ -231,21 +231,24 @@ public struct Slide: Sendable, Equatable, Codable, Identifiable {
             } else if ratio > 1 { image.crop.left = (1 - 1 / ratio) / 2; image.crop.right = image.crop.left }
             else if ratio < 1 { image.crop.top = (1 - ratio) / 2; image.crop.bottom = image.crop.top }
         }
-        var element = Element(content: .image(image), frame: frame)
-        element.alternativeText = alternativeText; return add(element)
+        return add(.init(name: name, content: .image(image), frame: frame), alternativeText)
     }
     /// GLBの3Dモデル。形が読めない・別のファイルを参照するモデルは、保存でthrowする。
     /// `poster`は描かないので、向きを変えたら差し替える。
-    @discardableResult public mutating func addModel3D(_ model: Model3D, frame: Rect, alternativeText: String? = nil) -> String {
-        var element = Element(content: .model3D(model), frame: frame)
-        element.alternativeText = alternativeText; return add(element)
+    @discardableResult public mutating func addModel3D(_ model: Model3D, frame: Rect, name: String = "", alternativeText: String? = nil) -> String {
+        add(.init(name: name, content: .model3D(model), frame: frame), alternativeText)
     }
-    @discardableResult public mutating func addChart(_ chart: Chart, frame: Rect, alternativeText: String? = nil) -> String {
-        var element = Element(content: .chart(chart), frame: frame)
-        element.alternativeText = alternativeText; return add(element)
+    @discardableResult public mutating func addChart(_ chart: Chart, frame: Rect, name: String = "", alternativeText: String? = nil) -> String {
+        add(.init(name: name, content: .chart(chart), frame: frame), alternativeText)
     }
-    @discardableResult public mutating func addTable(_ table: Table, frame: Rect) -> String { add(.init(content: .table(table), frame: frame)) }
-    mutating func add(_ element: Element) -> String { elements.append(element); return element.id }
+    @discardableResult public mutating func addTable(_ table: Table, frame: Rect, name: String = "", alternativeText: String? = nil) -> String {
+        add(.init(name: name, content: .table(table), frame: frame), alternativeText)
+    }
+    mutating func add(_ element: Element, _ alternativeText: String?) -> String {
+        var element = element
+        if let alternativeText { element.alternativeText = alternativeText }
+        elements.append(element); return element.id
+    }
 
     /// 図形・グループ・表の文字を置き換え、件数を返す。書式は維持する。ノートは対象外。
     @discardableResult public mutating func replaceText(_ target: String, with replacement: String) -> Int {
@@ -288,7 +291,7 @@ public struct Slide: Sendable, Equatable, Codable, Identifiable {
     }
 }
 /// 文書プロパティ。日時・作者は指定された値だけを保存する。
-public struct Metadata: Sendable, Equatable, Codable {
+public struct Metadata: Sendable, Hashable, Codable {
     public var title: String?
     public var subject: String?
     public var creator: String?
@@ -345,7 +348,7 @@ public struct Presentation: Sendable {
         guard let data = try asset.suppliedData() else { throw SlideError.missingPart("外部の資源は取得しません") }
         return data
     }
-    public enum SignatureStatus: Sendable, Equatable {
+    public enum SignatureStatus: Sendable, Hashable {
         case unsigned
         /// 有効性は検証していない。
         case signed(count: Int)
@@ -370,12 +373,20 @@ public struct Presentation: Sendable {
     }
 }
 /// パッケージパーツの検査情報。expandedSizeは宣言値でありメモリ使用量ではない。
-public struct PackagePart: Sendable, Equatable, Codable {
+public struct PackagePart: Sendable, Hashable, Codable {
     public var path: String
     public var contentType: String?
     public var compressedSize: Int
     public var expandedSize: Int
     public init(path: String, contentType: String?, compressedSize: Int, expandedSize: Int) { self.path = path; self.contentType = contentType; self.compressedSize = compressedSize; self.expandedSize = expandedSize }
+}
+extension Presentation: Equatable {
+    /// 内容と、保存に使う元の情報が同じなら等しい。`readWarnings`と`packageParts`は比べない。
+    public static func == (a: Presentation, b: Presentation) -> Bool {
+        a.size == b.size && a.firstSlideNumber == b.firstSlideNumber && a.sourceFormat == b.sourceFormat && a.removesSignatures == b.removesSignatures
+            && a.metadata == b.metadata && a.slides == b.slides && a.masters == b.masters && a.macroProject == b.macroProject
+            && a.slideClones == b.slideClones && a.storage?.notesOmitted == b.storage?.notesOmitted && a.storage?.data == b.storage?.data
+    }
 }
 package struct Preservation: Sendable {
     package let data: Data

@@ -1,7 +1,7 @@
 import Foundation
 
 /// 数式の構造。計算はしない。
-public indirect enum MathExpression: Sendable, Equatable, Codable {
+public indirect enum MathExpression: Sendable, Hashable, Codable {
     case identifier(String)
     case number(String)
     case symbol(String)
@@ -37,7 +37,7 @@ public indirect enum MathExpression: Sendable, Equatable, Codable {
     }
 }
 /// 文字の一部としての数式。
-public struct Equation: Sendable, Equatable, Codable {
+public struct Equation: Sendable, Hashable, Codable {
     public enum Display: String, Sendable, Codable { case inline, block }
     /// 読んだ数式に未対応の構造があればnil。その場合も元のまま保存できる。
     public let expression: MathExpression?

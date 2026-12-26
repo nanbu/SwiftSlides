@@ -125,15 +125,15 @@ package struct ConnectionMap {
 extension Slide {
     /// 図形どうし、または図形と点を線で結ぶ。`frame`は接続点の位置から決める。throwしたら何も加えない。
     /// 既定の折れ線・曲線は、出る辺と入る辺に合わせて向きと折れの数を選ぶ。ほかの図形を避ける計算はしない。
-    @discardableResult public mutating func addConnector(from start: Connector.End, to end: Connector.End, stroke: Stroke = .init(), geometry: ShapeGeometry = .elbowConnector) throws -> String {
+    @discardableResult public mutating func addConnector(from start: Connector.End, to end: Connector.End, stroke: Stroke = .init(), geometry: ShapeGeometry = .elbowConnector, name: String = "", alternativeText: String? = nil) throws -> String {
         let map = ConnectionMap(elements), a = try map.anchor(start, toward: end), b = try map.anchor(end, toward: start)
         var geometry = geometry, element: Element
         let points = { (geometry: ShapeGeometry) in Element.Content.connector(.init(geometry, start: .point(a.point), end: .point(b.point))) }
         let isRouted = [.elbowConnector, .curvedConnector].contains(geometry)
         if isRouted, let first = a.isVertical, let last = b.isVertical, first != last { geometry = geometry == .elbowConnector ? "bentConnector2" : "curvedConnector2" }
-        element = Element(content: points(geometry))
+        element = Element(name: name, content: points(geometry))
         if isRouted, a.isVertical ?? b.isVertical ?? false { element.rotation = 90; element.content = points(geometry) }
         element.content = .connector(.init(geometry, start: start, end: end)); element.stroke = stroke
-        elements.append(element); return element.id
+        return add(element, alternativeText)
     }
 }

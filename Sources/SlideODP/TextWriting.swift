@@ -114,7 +114,7 @@ extension ODPWritingContext {
     func target(_ link: Link) throws -> String {
         switch link {
         case .external(let url): guard !url.isEmpty else { throw SlideError.invalidModel("リンク先がありません") }; return url
-        case .slide(let id): guard let name = pageNames[id] else { throw SlideError.invalidModel("リンク先のスライドがありません: \(id)") }; usedPages.insert(id); return "#" + name
+        case .slide(let id): guard let name = pageNames[id] ?? removedPageNames[id] else { throw SlideError.invalidModel("リンク先のスライドがありません: \(id)") }; usedPages.insert(id); return "#" + name
         }
     }
     /// 続く空白・タブ・改行は、ODFの要素で書かないと失われる。

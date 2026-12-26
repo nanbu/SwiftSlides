@@ -1,7 +1,7 @@
 import Foundation
 
 extension Placeholder {
-    private enum Role: Equatable { case title, text, furniture(Kind), other(Kind) }
+    private enum Role: Hashable { case title, text, furniture(Kind), other(Kind) }
     private var role: Role {
         switch kind {
         case .title, .centeredTitle: .title

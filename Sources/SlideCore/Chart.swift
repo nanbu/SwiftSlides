@@ -1,7 +1,7 @@
 import Foundation
 
 /// チャート。計算と描画はしない。
-public struct Chart: Sendable, Equatable, Codable {
+public struct Chart: Sendable, Hashable, Codable {
     public struct Kind: RawRepresentable, Hashable, Sendable, Codable {
         public let rawValue: String
         public init(rawValue: String) { self.rawValue = rawValue }
@@ -122,25 +122,25 @@ extension Chart {
         public var day: Int
         public init(year: Int, month: Int, day: Int) { self.year = year; self.month = month; self.day = day }
     }
-    public enum Categories: Sendable, Equatable, Codable, ExpressibleByArrayLiteral {
+    public enum Categories: Sendable, Hashable, Codable, ExpressibleByArrayLiteral {
         case labels([String])
         case dates([CalendarDate])
         /// 外側から内側への名前。`[["2026", "上期"], ["2026", "下期"]]`。
         case nested([[String]])
         public init(arrayLiteral elements: String...) { self = .labels(elements) }
     }
-    public struct DataPoint: Sendable, Equatable, Codable {
+    public struct DataPoint: Sendable, Hashable, Codable {
         public var x: Double
         public var y: Double?
         public var size: Double?
         public init(x: Double, y: Double?, size: Double? = nil) { self.x = x; self.y = y; self.size = size }
     }
-    public enum SeriesData: Sendable, Equatable, Codable {
+    public enum SeriesData: Sendable, Hashable, Codable {
         /// nilは欠けた値。0に置き換えない。
         case values([Double?])
         case points([DataPoint])
     }
-    public struct Series: Sendable, Equatable, Codable {
+    public struct Series: Sendable, Hashable, Codable {
         public var name: String?
         public var data: SeriesData
         /// nilは`Chart.kind`と同じ。
@@ -162,14 +162,14 @@ extension Chart {
             isSmoothed = false; labels = nil; pointStyles = [:]; trendlines = []; errorBars = nil
         }
     }
-    public struct PointStyle: Sendable, Equatable, Codable {
+    public struct PointStyle: Sendable, Hashable, Codable {
         public var fill: Fill?
         public var stroke: Stroke?
         /// 円グラフで外へずらす割合。
         public var explosion: Double?
         public init(fill: Fill? = nil, stroke: Stroke? = nil, explosion: Double? = nil) { self.fill = fill; self.stroke = stroke; self.explosion = explosion }
     }
-    public struct Marker: Sendable, Equatable, Codable {
+    public struct Marker: Sendable, Hashable, Codable {
         public enum Symbol: String, Sendable, Codable { case none, circle, square, diamond, triangle, x, plus, star, dash, dot }
         public var symbol: Symbol
         public var size: Double
@@ -177,7 +177,7 @@ extension Chart {
         public var stroke: Stroke?
         public init(_ symbol: Symbol, size: Double = 5, fill: Fill? = nil, stroke: Stroke? = nil) { self.symbol = symbol; self.size = size; self.fill = fill; self.stroke = stroke }
     }
-    public struct Axis: Sendable, Equatable, Codable {
+    public struct Axis: Sendable, Hashable, Codable {
         public enum LabelPosition: String, Sendable, Codable { case nextToAxis, low, high, none }
         public var isVisible: Bool
         public var title: String?
@@ -200,14 +200,14 @@ extension Chart {
             titleStyle = nil; minorUnit = nil; logarithmBase = nil; isReversed = false; labelPosition = .nextToAxis; labelStyle = nil; stroke = nil; majorGridlines = nil; minorGridlines = nil
         }
     }
-    public struct Legend: Sendable, Equatable, Codable {
+    public struct Legend: Sendable, Hashable, Codable {
         public enum Position: String, Sendable, Codable { case right, left, top, bottom, topRight }
         public var position: Position
         public var overlapsPlot: Bool
         public var textStyle: TextStyle?
         public init(_ position: Position = .right, overlapsPlot: Bool = false) { self.position = position; self.overlapsPlot = overlapsPlot }
     }
-    public struct DataLabels: Sendable, Equatable, Codable {
+    public struct DataLabels: Sendable, Hashable, Codable {
         public enum Position: String, Sendable, Codable { case center, insideEnd, insideBase, outsideEnd, above, below, left, right, bestFit }
         public var showsValue: Bool
         public var showsCategory: Bool
@@ -218,15 +218,15 @@ extension Chart {
         public var textStyle: TextStyle?
         public init(showsValue: Bool = true, showsCategory: Bool = false, showsSeriesName: Bool = false, showsPercentage: Bool = false, position: Position? = nil, numberFormat: String? = nil) { self.showsValue = showsValue; self.showsCategory = showsCategory; self.showsSeriesName = showsSeriesName; self.showsPercentage = showsPercentage; self.position = position; self.numberFormat = numberFormat }
     }
-    public struct Trendline: Sendable, Equatable, Codable {
-        public enum Kind: Sendable, Equatable, Codable { case linear, exponential, logarithmic, power, polynomial(order: Int), movingAverage(period: Int) }
+    public struct Trendline: Sendable, Hashable, Codable {
+        public enum Kind: Sendable, Hashable, Codable { case linear, exponential, logarithmic, power, polynomial(order: Int), movingAverage(period: Int) }
         public var kind: Kind
         public var stroke: Stroke?
         public var showsEquation: Bool
         public init(_ kind: Kind, stroke: Stroke? = nil, showsEquation: Bool = false) { self.kind = kind; self.stroke = stroke; self.showsEquation = showsEquation }
     }
-    public struct ErrorBars: Sendable, Equatable, Codable {
-        public enum Amount: Sendable, Equatable, Codable { case fixed(Double), percentage(Double), standardDeviation(Double), standardError }
+    public struct ErrorBars: Sendable, Hashable, Codable {
+        public enum Amount: Sendable, Hashable, Codable { case fixed(Double), percentage(Double), standardDeviation(Double), standardError }
         public var amount: Amount
         public var stroke: Stroke?
         public init(_ amount: Amount, stroke: Stroke? = nil) { self.amount = amount; self.stroke = stroke }

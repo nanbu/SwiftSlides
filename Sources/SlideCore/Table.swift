@@ -19,7 +19,7 @@ public struct TableStyle: RawRepresentable, Hashable, Sendable, Codable {
     public static let mediumAccent1 = Self(rawValue: "{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}")
 }
 /// セルの各辺の線。nilは表スタイルから継承、`Stroke.none`は線なし。
-public struct CellBorders: Sendable, Equatable, Codable {
+public struct CellBorders: Sendable, Hashable, Codable {
     public var top: Stroke?
     public var left: Stroke?
     public var bottom: Stroke?
@@ -33,7 +33,7 @@ public struct CellBorders: Sendable, Equatable, Codable {
     public static func all(_ stroke: Stroke) -> CellBorders { .init(top: stroke, left: stroke, bottom: stroke, right: stroke) }
 }
 /// 表示文字とは独立した元形式の型付きキャッシュ。未知のtypeも字句値を残す。
-public struct TableCellValue: Sendable, Equatable, Codable {
+public struct TableCellValue: Sendable, Hashable, Codable {
     public var type: String
     public var lexicalValue: String?
     public var currency: String?
@@ -41,7 +41,7 @@ public struct TableCellValue: Sendable, Equatable, Codable {
     public var number: Double? { guard ["float", "percentage", "currency"].contains(type), let lexicalValue, let n = Double(lexicalValue), n.isFinite else { return nil }; return n }
     public var boolean: Bool? { guard type == "boolean" else { return nil }; switch lexicalValue { case "true", "1": return true; case "false", "0": return false; default: return nil } }
 }
-public struct TableCell: Sendable, Equatable, Codable {
+public struct TableCell: Sendable, Hashable, Codable {
     private enum CodingKeys: String, CodingKey { case text, fill, borderBox = "borders", insets, verticalAlignment, textDirection, value, formula }
     public var text: TextBody
     public var fill: Fill?
@@ -71,8 +71,11 @@ public struct TableCell: Sendable, Equatable, Codable {
         return result
     }
 }
+extension TableCell: ExpressibleByStringInterpolation {
+    public init(stringLiteral value: String) { self.init(value, style: .init()) }
+}
 /// 表。columnWidthsとrowHeightsはpt。結合は`merges`だけが持つ。
-public struct Table: Sendable, Equatable, Codable {
+public struct Table: Sendable, Hashable, Codable {
     public var columnWidths: [Double]
     public var rowHeights: [Double]
     public var rows: [[TableCell]]
@@ -88,6 +91,10 @@ public struct Table: Sendable, Equatable, Codable {
     public init(columnWidths: [Double], rowHeights: [Double], rows: [[TableCell]], style: TableStyle? = nil) {
         self.columnWidths = columnWidths; self.rowHeights = rowHeights; self.rows = rows; self.style = style
         showsHeaderRow = true; showsTotalRow = false; showsFirstColumn = false; showsLastColumn = false; showsBandedRows = true; showsBandedColumns = false; merges = []
+    }
+    /// すべての行を同じ高さにした表。既定の高さは、PowerPointの新しい表と同じ。
+    public init(rows: [[TableCell]], columnWidths: [Double], rowHeight: Double = 29.2, style: TableStyle? = nil) {
+        self.init(columnWidths: columnWidths, rowHeights: Array(repeating: rowHeight, count: rows.count), rows: rows, style: style)
     }
     package mutating func setMerges(_ value: [TableRange]) { merges = value }
     public subscript(row: Int, column: Int) -> TableCell { get { rows[row][column] } set { rows[row][column] = newValue } }

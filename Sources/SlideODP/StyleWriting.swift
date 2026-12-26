@@ -16,6 +16,8 @@ final class ODPWritingContext {
     var slideID: String?
     /// リンク先になるスライドの名前。
     var pageNames: [String: String] = [:]
+    /// 消したページの元の名前。編集前の内容を書き出して比べるときだけ使う。
+    var removedPageNames: [String: String] = [:]
     /// リンク先として実際に使ったスライド。
     var usedPages: Set<String> = []
     /// 接続線から参照される要素の名前。

@@ -1,7 +1,7 @@
 import Foundation
 
 /// スライドのコメント。従来形式と新形式を一つの型で表す。
-public struct SlideComment: Sendable, Equatable, Codable, Identifiable {
+public struct SlideComment: Sendable, Hashable, Codable, Identifiable {
     public struct Author: Sendable, Hashable, Codable, ExpressibleByStringLiteral {
         public var name: String
         public var initials: String
@@ -9,7 +9,7 @@ public struct SlideComment: Sendable, Equatable, Codable, Identifiable {
         public init(_ name: String, initials: String? = nil) { self.name = name; self.initials = initials ?? String(name.prefix(1)) }
         public init(stringLiteral value: String) { self.init(value) }
     }
-    public struct Reply: Sendable, Equatable, Codable, Identifiable {
+    public struct Reply: Sendable, Hashable, Codable, Identifiable {
         public let id: String
         public var author: Author
         public var text: TextBody
@@ -17,7 +17,7 @@ public struct SlideComment: Sendable, Equatable, Codable, Identifiable {
         public init(_ text: String, author: Author, created: Date) { self.init(id: UUID().uuidString, text: .init(text), author: author, created: created) }
         package init(id: String, text: TextBody, author: Author, created: Date?) { self.id = id; self.text = text; self.author = author; self.created = created }
     }
-    public enum Anchor: Sendable, Equatable, Codable {
+    public enum Anchor: Sendable, Hashable, Codable {
         case slide
         case element(String)
         case text(Range<TextPosition>, of: String)

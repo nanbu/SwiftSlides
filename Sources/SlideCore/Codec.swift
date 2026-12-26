@@ -1,7 +1,7 @@
 import Foundation
 
 /// 対応する形式。保存できるのはPPTX・PPTM・ODPと、書き出し専用の`.keyx`で、ほかは読んで変換する。
-public enum PresentationFormat: String, Sendable, Codable {
+public enum PresentationFormat: String, Sendable, Codable, CaseIterable {
     case pptx, pptm, odp, keynote, ppt, keynoteLegacy, sxi
     /// Keynoteの交換用の形式（Keynote Interchange Format）。書き出し専用。
     case keyx
@@ -22,7 +22,7 @@ public enum PresentationFormat: String, Sendable, Codable {
     }
 }
 /// 解析・保存が成功できない理由。
-public enum SlideError: Error, Sendable, Equatable, CustomStringConvertible {
+public enum SlideError: Error, Sendable, Equatable, CustomStringConvertible, LocalizedError {
     case unknownFormat
     case noCodec(for: PresentationFormat)
     case unsupportedContainer(String)
@@ -65,6 +65,7 @@ public enum SlideError: Error, Sendable, Equatable, CustomStringConvertible {
         case .unsupportedEncryption(let s): "未対応の暗号方式: \(s)"
         }
     }
+    public var errorDescription: String? { description }
 }
 /// 宣言サイズとXML解析量の上限。プロセスメモリ予算ではない。
 public struct PackageLimits: Sendable {
@@ -103,7 +104,7 @@ public struct ReadOptions: Sendable {
     }
 }
 /// 保存で失う内容の扱い。
-public enum LossPolicy: Sendable, Equatable, Codable {
+public enum LossPolicy: Sendable, Hashable, Codable {
     /// 失う内容があれば、すべての箇所を挙げてthrowする。
     case reject
     /// 保存し、失った内容をwarningsで返す。
@@ -131,7 +132,7 @@ public enum LossPolicy: Sendable, Equatable, Codable {
         }
     }
 }
-public struct WriteOptions: Sendable, Equatable, Codable {
+public struct WriteOptions: Sendable, Hashable, Codable {
     public var losses: LossPolicy
     /// PPTXのコメントの形式。すでにコメントを持つスライドでは元の形式を保ち、ODPには影響しない。
     public var commentStyle: CommentStyle
@@ -152,7 +153,7 @@ public struct WriteOptions: Sendable, Equatable, Codable {
     }
 }
 /// 機械的に判定できる警告。part/element単位に件数を集約する。
-public struct SlideWarning: Sendable, Equatable, Codable {
+public struct SlideWarning: Sendable, Hashable, Codable {
     public enum Code: String, Sendable, Codable { case unsupportedContent, uninterpretedFormatting, unsupportedPart, notesOmitted, macrosPreserved, rewrittenContent, orphanedParts, droppedContent, substitutedContent, connectorDetached, posterSubstituted }
     public var code: Code
     public var part: String

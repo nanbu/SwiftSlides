@@ -1,14 +1,14 @@
 import Foundation
 
 /// 音声または動画。デコードと再生はしない。
-public struct Media: Sendable, Equatable, Codable {
+public struct Media: Sendable, Hashable, Codable {
     public enum Kind: String, Sendable, Codable { case audio, video }
-    public struct Bookmark: Sendable, Equatable, Codable {
+    public struct Bookmark: Sendable, Hashable, Codable {
         public var name: String
         public var time: Duration
         public init(_ name: String, at time: Duration) { self.name = name; self.time = time }
     }
-    public struct Playback: Sendable, Equatable, Codable {
+    public struct Playback: Sendable, Hashable, Codable {
         public enum Start: String, Sendable, Codable { case onClick, automatically, afterPrevious }
         public var start: Start
         /// 先頭と末尾から省く長さ。

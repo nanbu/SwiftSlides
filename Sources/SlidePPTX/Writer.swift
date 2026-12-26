@@ -13,6 +13,8 @@ final class PPTXWriter {
     var counter = 0
     var notesMasterPath: String?
     var inventory: PackageGraph?
+    /// 消したスライドのパーツと、その参照を調べなくてよいパーツ。
+    private var releasedSlides: Set<String> = [], releasedSources: Set<String> = []
     /// 出力から取り除いたパーツ。Content-Typeの指定も消す。
     var removedParts: Set<String> = []
     /// 編集前のマスター。新しいマスターにはない。
@@ -77,6 +79,7 @@ final class PPTXWriter {
             try installClones(); try planMasters()
             try create()
         }
+        try releaseRemovedSlides()
         try validateCloneDependencies()
         try normalizeClonedLayoutIDs()
         try options.checkLosses(warnings.result)
@@ -93,15 +96,49 @@ final class PPTXWriter {
         }
     }
     func resolveCloneLinks() throws {
-        let retained = Set(presentation.slides.map(\.id))
-        for (id, clone) in presentation.slideClones {
+        let retained = Set(presentation.slides.map(\.id)), clones = presentation.slideClones
+        let shared = Set(clones.filter { retained.contains($0.key) }.flatMap { $0.value.parts.keys })
+        for (id, clone) in clones where !retained.contains(id) { releasedSlides.insert(clone.slidePath); releasedSources.formUnion(Set(clone.parts.keys).subtracting(shared)) }
+        for (id, clone) in clones {
             for link in clone.links {
-                if retained.contains(id), !retained.contains(link.slideID) { throw SlideError.unsafeEdit("取り込みスライドのリンク先が削除されています") }
-                guard let target = slidePaths[link.slideID] else { throw SlideError.unsafeEdit("取り込みスライドのリンク先がありません") }
                 let rels = try relationships(link.part)
                 guard let node = rels.children.first(where: { $0.attr("Id") == link.relationshipID }) else { throw SlideError.invalidRelationship(part: link.part, detail: "取り込みリンクがありません") }
+                if slidePaths[link.slideID] == nil {
+                    guard retained.contains(id) else {
+                        rels.content.removeAll { if case .node(let child) = $0 { child === node } else { false } }
+                        try saveRelationships(link.part, rels); continue
+                    }
+                    // 消えた新しいスライドには場所がない。使われないことを、書き換えの後で確かめる。
+                    slidePaths[link.slideID] = unique("ppt/slides", "xml")
+                }
+                let target = slidePaths[link.slideID]!
+                if !retained.contains(link.slideID) { releasedSlides.insert(target) }
                 node.set("Target", OPCPackage.uri(for: "/" + target) + link.fragment); try saveRelationships(link.part, rels)
             }
+        }
+    }
+    /// 書き換えの後で、消したスライドを指す関連のうち、使われなくなったものを取り除く。まだ使われていれば拒否する。
+    func releaseRemovedSlides() throws {
+        guard !releasedSlides.isEmpty else { return }
+        // これらのパーツは、リンクのほかに別のスライドを指さない。
+        let slideLike = ["slide+xml", "slideLayout+xml", "slideMaster+xml", "notesSlide+xml", "diagramData+xml"]
+        var types = Dictionary(presentation.packageParts.map { ($0.path, $0.contentType ?? "") }, uniquingKeysWith: { first, _ in first })
+        types.merge(overrides) { _, new in new }
+        for path in parts.keys.sorted() where path.hasSuffix(".rels") {
+            guard let source = PPTXInventory.relationshipSource(path), !releasedSources.contains(source) else { continue }
+            let rels = try relationships(source)
+            let stale = rels.children.filter { node in
+                guard node.attr("TargetMode") != "External", let target = node.attr("Target"), let part = try? OPCPackage.resolve(target, from: source) else { return false }
+                return releasedSlides.contains(part)
+            }
+            guard !stale.isEmpty else { continue }
+            var used: Set<String> = []
+            func collect(_ node: MarkupNode) { used.formUnion(node.attributes.values); node.children.forEach(collect) }
+            if let type = types[source], slideLike.contains(where: type.hasSuffix) { collect(try parse(source)) }
+            else { used = Set(stale.compactMap { $0.attr("Id") }) }
+            guard stale.allSatisfy({ $0.attr("Id").map(used.contains) == false }) else { throw SlideError.unsafeEdit("削除スライドを他のパーツが参照しています: \(source)") }
+            rels.content.removeAll { if case .node(let node) = $0 { stale.contains { $0 === node } } else { false } }
+            try saveRelationships(source, rels)
         }
     }
     func validateCloneDependencies() throws {
@@ -358,18 +395,13 @@ final class PPTXWriter {
             if let scope = PPTXInventory.ambiguousScopes(inventory, part: nil, owners: removedPaths).first(where: { $0.slideID.map { !removed.contains($0) } ?? true }) {
                 throw SlideError.unsafeEdit("スライド削除に影響する未知参照を判断できません: \(scope.part) \(scope.path)")
             }
-            let package = try OPCPackage(storage.data,limits:storage.limits)
-            // 削除スライドだけが使うパーツと、どこからも参照されないパーツは、一緒に使われなくなる。
+            // どこからも参照されないパーツと、削除スライドだけが使うパーツは、一緒に使われなくなる。
             let reached = Set(inventory.references.filter { $0.kind == .relationship }.compactMap(\.targetPart))
-            let ignored = PPTXInventory.owned(by: removedPaths, in: inventory).union([storage.mainPart])
             for path in storage.archive.paths where path.hasSuffix(".rels") {
-                let components = path.split(separator:"/").map(String.init)
-                guard let index = components.firstIndex(of:"_rels"), let filename = components.last, filename.hasSuffix(".rels") else { continue }
-                let source = (components.prefix(index) + [String(filename.dropLast(5))]).joined(separator:"/")
-                if ignored.contains(source) || source != ".rels" && !reached.contains(source) { continue }
-                let rels = try package.relationships(from:source == ".rels" ? "" : source)
-                if rels.values.contains(where:{ $0.path.map { removedPaths.contains($0) } ?? false }) { throw SlideError.unsafeEdit("削除スライドを他のパーツが参照しています: \(source)") }
+                if let source = PPTXInventory.relationshipSource(path), !source.isEmpty, !reached.contains(source) { releasedSources.insert(source) }
             }
+            releasedSources.formUnion(PPTXInventory.owned(by: removedPaths, in: inventory)); releasedSources.insert(storage.mainPart)
+            releasedSlides.formUnion(removedPaths)
             warnings.add(.orphanedParts,part:storage.mainPart,element:"sldIdLst",message:"削除スライドの未参照パーツを保全のため残します")
         }
         for slide in presentation.slides where original[slide.id] == nil && presentation.slideClones[slide.id] == nil { slidePaths[slide.id] = unique("ppt/slides","xml"); parts[slidePaths[slide.id]!] = Data() }

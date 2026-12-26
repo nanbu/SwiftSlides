@@ -1,7 +1,7 @@
 import Foundation
 
 /// フォント名とポイントサイズ。東アジア・複合文字用フォントを別指定できる。フォントファイルは埋め込まない。
-public struct Font: Sendable, Equatable, Codable {
+public struct Font: Sendable, Hashable, Codable {
     public var family: String?
     public var size: Double?
     public var eastAsianFamily: String?
@@ -25,11 +25,11 @@ public struct Underline: Sendable, Hashable, Codable, RawRepresentable, Expressi
     public static let wavy = Self(rawValue: "wavy")
 }
 /// 文字の直接指定書式。nilは未指定で、実効値の計算ではない。
-public struct TextStyle: Sendable, Equatable, Codable {
+public struct TextStyle: Sendable, Hashable, Codable {
     public enum Strikethrough: String, Sendable, Codable { case none, single, double }
     public enum Capitalization: String, Sendable, Codable { case none, small, all }
     /// 多くのrunが使わない属性。すべてnilなら箱を持たない。
-    private struct Extra: Sendable, Equatable, Codable {
+    private struct Extra: Sendable, Hashable, Codable {
         var underline: Underline?
         var strikethrough: Strikethrough?
         var capitalization: Capitalization?
@@ -106,9 +106,9 @@ public struct TextStyle: Sendable, Equatable, Codable {
     }
 }
 /// リンク先。既存文書の内部スライド参照はパーツパスで保持する。
-public enum Link: Sendable, Equatable, Codable { case external(String), slide(String) }
+public enum Link: Sendable, Hashable, Codable { case external(String), slide(String) }
 /// フィールド。日付などの更新は`TextFieldEvaluator`で求め、`cachedText`へ書く。
-public struct TextField: Sendable, Equatable, Codable {
+public struct TextField: Sendable, Hashable, Codable {
     /// PowerPointのフィールド名。`datetime1`〜`datetime13`なども使える。
     public struct Kind: RawRepresentable, Hashable, Sendable, Codable {
         public let rawValue: String
@@ -122,8 +122,8 @@ public struct TextField: Sendable, Equatable, Codable {
     public init(_ kind: Kind, cachedText: String) { self.kind = kind; self.cachedText = cachedText }
 }
 /// 一つの文字書式を持つ文字列・フィールド・数式。行内の改行は`"\n"`。
-public struct TextRun: Sendable, Equatable, Codable {
-    public enum Content: Sendable, Equatable, Codable {
+public struct TextRun: Sendable, Hashable, Codable {
+    public enum Content: Sendable, Hashable, Codable {
         case text(String)
         indirect case field(TextField)
         indirect case equation(Equation)
@@ -142,15 +142,15 @@ public struct TextRun: Sendable, Equatable, Codable {
 /// 行の揃え位置。
 public enum TextAlignment: String, Sendable, Codable { case left = "l", center = "ctr", right = "r", justified = "just" }
 /// 段落の箇条書き。
-public enum Bullet: Sendable, Equatable, Codable { case none, character(String), numbered(String, start: Int) }
-public struct TabStop: Sendable, Equatable, Codable {
+public enum Bullet: Sendable, Hashable, Codable { case none, character(String), numbered(String, start: Int) }
+public struct TabStop: Sendable, Hashable, Codable {
     public enum Alignment: String, Sendable, Codable { case left, center, right, decimal }
     public var position: Double
     public var alignment: Alignment
     public init(_ position: Double, alignment: Alignment = .left) { self.position = position; self.alignment = alignment }
 }
 /// 段落書式。余白はpt。nilと0を区別する。
-public struct ParagraphStyle: Sendable, Equatable, Codable {
+public struct ParagraphStyle: Sendable, Hashable, Codable {
     public var alignment: TextAlignment?
     public var level: Int?
     public var leftMargin: Double?
@@ -175,7 +175,7 @@ public struct ParagraphStyle: Sendable, Equatable, Codable {
     }
 }
 /// 段落。defaultTextStyleは直接指定の既定run書式。
-public struct Paragraph: Sendable, Equatable, Codable {
+public struct Paragraph: Sendable, Hashable, Codable {
     public var runs: [TextRun]
     public var style: ParagraphStyle
     public var defaultTextStyle: TextStyle
@@ -188,8 +188,8 @@ public struct Paragraph: Sendable, Equatable, Codable {
 /// 図形内テキストの縦位置。
 public enum VerticalAlignment: String, Sendable, Codable { case top = "t", center = "ctr", bottom = "b" }
 /// 図形内の段落・余白・折り返し。レンダリングや文字計測は行わない。
-public struct TextBody: Sendable, Equatable, Codable {
-    public enum Autofit: Sendable, Equatable, Codable {
+public struct TextBody: Sendable, Hashable, Codable {
+    public enum Autofit: Sendable, Hashable, Codable {
         case none
         /// 縮小率はPowerPointが次の編集時に計算し直す。ライブラリは文字を計測しない。
         case shrinkText(scale: Double = 1)

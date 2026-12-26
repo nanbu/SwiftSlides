@@ -1,8 +1,8 @@
 import Foundation
 
 /// 既存のSmartArt。配置の計算はしない。
-public struct Diagram: Sendable, Equatable, Codable {
-    public struct Node: Sendable, Equatable, Codable, Identifiable {
+public struct Diagram: Sendable, Hashable, Codable {
+    public struct Node: Sendable, Hashable, Codable, Identifiable {
         public let id: String
         public var text: TextBody
         public var children: [Node]
@@ -19,7 +19,7 @@ public struct Diagram: Sendable, Equatable, Codable {
     }
 }
 /// 通常の図形と接続線で作る図解。SmartArtではない。
-public struct ShapeDiagram: Sendable, Equatable, Codable {
+public struct ShapeDiagram: Sendable, Hashable, Codable {
     public struct Kind: RawRepresentable, Hashable, Sendable, Codable {
         public let rawValue: String
         public init(rawValue: String) { self.rawValue = rawValue }
@@ -30,7 +30,7 @@ public struct ShapeDiagram: Sendable, Equatable, Codable {
         public static let hierarchy = Self(rawValue: "hierarchy")
         public static let list = Self(rawValue: "list")
     }
-    public struct Node: Sendable, Equatable, Codable {
+    public struct Node: Sendable, Hashable, Codable {
         public var text: String
         public var children: [Node]
         public init(_ text: String, children: [Node] = []) { self.text = text; self.children = children }

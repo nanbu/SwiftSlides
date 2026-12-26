@@ -1,7 +1,7 @@
 import Foundation
 
 /// テーマの12色。
-public struct ThemeColors: Sendable, Equatable, Codable {
+public struct ThemeColors: Sendable, Hashable, Codable {
     public var dark1: Color
     public var light1: Color
     public var dark2: Color
@@ -24,7 +24,7 @@ public struct ThemeColors: Sendable, Equatable, Codable {
     /// DrawingMLの名前で引く表。`ColorResolver`の`theme`へそのまま渡せる。
     public var bySchemeName: [String: Color] { Dictionary(uniqueKeysWithValues: Self.slots.map { ($0.0, self[keyPath: $0.1]) }) }
 }
-public struct Theme: Sendable, Equatable, Codable {
+public struct Theme: Sendable, Hashable, Codable {
     public var name: String
     public var titleFont: Font
     public var bodyFont: Font
@@ -32,7 +32,7 @@ public struct Theme: Sendable, Equatable, Codable {
     public init(name: String = "SwiftSlides", titleFont: Font = .init(family: "Aptos Display", eastAsianFamily: "Yu Gothic"), bodyFont: Font = .init(family: "Aptos", eastAsianFamily: "Yu Gothic"), colors: ThemeColors = .init()) { self.name = name; self.titleFont = titleFont; self.bodyFont = bodyFont; self.colors = colors }
 }
 /// レイアウトから位置と書式を継承する枠。
-public struct Placeholder: Sendable, Equatable, Codable {
+public struct Placeholder: Sendable, Hashable, Codable {
     public struct Kind: RawRepresentable, Hashable, Sendable, Codable {
         public let rawValue: String
         public init(rawValue: String) { self.rawValue = rawValue }
@@ -52,7 +52,7 @@ public struct Placeholder: Sendable, Equatable, Codable {
     public var index: Int?
     public init(_ kind: Kind, index: Int? = nil) { self.kind = kind; self.index = index }
 }
-public enum PlaceholderSelector: Sendable, Equatable {
+public enum PlaceholderSelector: Sendable, Hashable {
     /// titleとcenteredTitle。
     case title
     case subtitle
@@ -64,7 +64,7 @@ public enum PlaceholderSelector: Sendable, Equatable {
     case index(Int)
 }
 /// スライドのレイアウト。
-public struct SlideLayout: Sendable, Equatable, Codable, Identifiable {
+public struct SlideLayout: Sendable, Hashable, Codable, Identifiable {
     public struct Kind: RawRepresentable, Hashable, Sendable, Codable {
         public let rawValue: String
         public init(rawValue: String) { self.rawValue = rawValue }
@@ -87,13 +87,13 @@ public struct SlideLayout: Sendable, Equatable, Codable, Identifiable {
     }
     @discardableResult public mutating func editElement<R>(id: String, _ body: (inout Element) throws -> R) throws -> R { try elements.edit(id: id, body) }
 }
-public struct TextLevelStyle: Sendable, Equatable, Codable {
+public struct TextLevelStyle: Sendable, Hashable, Codable {
     public var paragraph: ParagraphStyle
     public var text: TextStyle
     public init(paragraph: ParagraphStyle = .init(), text: TextStyle = .init()) { self.paragraph = paragraph; self.text = text }
 }
 /// スライドマスター。
-public struct SlideMaster: Sendable, Equatable, Codable, Identifiable {
+public struct SlideMaster: Sendable, Hashable, Codable, Identifiable {
     public let id: String
     public var name: String
     public var theme: Theme
@@ -109,7 +109,7 @@ public struct SlideMaster: Sendable, Equatable, Codable, Identifiable {
     }
     @discardableResult public mutating func editElement<R>(id: String, _ body: (inout Element) throws -> R) throws -> R { try elements.edit(id: id, body) }
 }
-public enum LayoutSelector: Sendable, Equatable {
+public enum LayoutSelector: Sendable, Hashable {
     case kind(SlideLayout.Kind)
     case named(String)
     case id(String)

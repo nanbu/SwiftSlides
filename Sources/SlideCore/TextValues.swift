@@ -1,12 +1,12 @@
 import Foundation
 
 /// percentageは100%=1。測定後の行高へ換算するのはレンダラーの責務。
-public enum TextSpacing: Sendable, Equatable, Codable {
+public enum TextSpacing: Sendable, Hashable, Codable {
     case points(Double)
     case percentage(Double)
 }
 
-public struct TextFieldContext: Sendable, Equatable, Codable {
+public struct TextFieldContext: Sendable, Hashable, Codable {
     public var slideNumber: Int
     public var date: Date
     public var localeIdentifier: String
@@ -15,7 +15,7 @@ public struct TextFieldContext: Sendable, Equatable, Codable {
         self.slideNumber = slideNumber; self.date = date; self.localeIdentifier = localeIdentifier; self.timeZoneIdentifier = timeZoneIdentifier
     }
 }
-public struct TextFieldEvaluation: Sendable, Equatable, Codable {
+public struct TextFieldEvaluation: Sendable, Hashable, Codable {
     public let text: String
     public let diagnostics: [SlideDiagnostic]
 }

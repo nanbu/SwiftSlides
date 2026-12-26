@@ -30,7 +30,7 @@ extension CodecSet {
     }
 }
 
-package struct CloneSlideLink: Sendable, Codable {
+package struct CloneSlideLink: Sendable, Equatable, Codable {
     package let part: String
     package let relationshipID: String
     package let slideID: String
@@ -41,7 +41,7 @@ package struct CloneSlideLink: Sendable, Codable {
 }
 
 /// writerが原本XMLとして扱う、不変の取り込みsnapshot。
-package struct SlideClone: Sendable, Codable {
+package struct SlideClone: Sendable, Equatable, Codable {
     package let baseline: Slide
     /// この取り込みで加えたマスター。
     package let masters: [SlideMaster]

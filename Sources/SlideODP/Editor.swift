@@ -70,6 +70,7 @@ final class ODPEditSession {
             renames[old[i].name] = context.pageNames[slide.id]
         }
         try checkReferences()
+        for slide in old where context.pageNames[slide.id] == nil { context.removedPageNames[slide.id] = slide.name }
         var outputs: [Output] = [], master = pageNodes[0].odf(ODF.draw, "master-page-name")
         for slide in slides {
             try OperationCancellation.check()

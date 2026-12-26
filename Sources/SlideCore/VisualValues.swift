@@ -1,6 +1,6 @@
 import Foundation
 
-public enum ColorBase: Sendable, Equatable, Codable {
+public enum ColorBase: Sendable, Hashable, Codable {
     case sRGB(String), scheme(String), system(name: String, fallback: String?)
     /// scRGBは線形成分。HSLのhueは度、sat/lumは0...1。
     case scRGB(red: Double, green: Double, blue: Double)
@@ -8,25 +8,25 @@ public enum ColorBase: Sendable, Equatable, Codable {
     case preset(String)
 }
 /// XMLの操作名・値・名前空間を順番どおり保持。値はOOXMLの字句値。
-public struct ColorTransform: Sendable, Equatable, Codable {
+public struct ColorTransform: Sendable, Hashable, Codable {
     public var name: String
     public var value: String?
     public var namespace: String
     public init(name: String, value: String? = nil, namespace: String = "http://schemas.openxmlformats.org/drawingml/2006/main") { self.name = name; self.value = value; self.namespace = namespace }
 }
-public struct ColorValue: Sendable, Equatable, Codable {
+public struct ColorValue: Sendable, Hashable, Codable {
     public var base: ColorBase
     public var transforms: [ColorTransform]
     public init(base: ColorBase, transforms: [ColorTransform] = []) { self.base = base; self.transforms = transforms }
 }
-public struct ResolvedColor: Sendable, Equatable, Codable {
+public struct ResolvedColor: Sendable, Hashable, Codable {
     public var red: Double
     public var green: Double
     public var blue: Double
     public var alpha: Double
     public init(red: Double, green: Double, blue: Double, alpha: Double = 1) { self.red = red; self.green = green; self.blue = blue; self.alpha = alpha }
 }
-public struct ColorResolution: Sendable, Equatable, Codable {
+public struct ColorResolution: Sendable, Hashable, Codable {
     /// 未解決操作が一つでもあればnil。部分結果を実効色として返さない。
     public let color: ResolvedColor?
     public let diagnostics: [SlideDiagnostic]
@@ -75,13 +75,13 @@ public enum ColorResolver {
     }
 }
 
-public struct GeometryPoint: Sendable, Equatable, Codable {
+public struct GeometryPoint: Sendable, Hashable, Codable {
     /// 数値またはguide参照。独自座標領域の値で、ポイントへ早期換算しない。
     public var x: String
     public var y: String
     public init(x: String, y: String) { self.x = x; self.y = y }
 }
-public enum PathCommand: Sendable, Equatable, Codable {
+public enum PathCommand: Sendable, Hashable, Codable {
     case move(GeometryPoint), line(GeometryPoint)
     case quadratic(control: GeometryPoint, end: GeometryPoint)
     case cubic(control1: GeometryPoint, control2: GeometryPoint, end: GeometryPoint)
@@ -89,7 +89,7 @@ public enum PathCommand: Sendable, Equatable, Codable {
     case close
     case unsupported(String)
 }
-public struct GeometryPath: Sendable, Equatable, Codable {
+public struct GeometryPath: Sendable, Hashable, Codable {
     public var width: Double?
     public var height: Double?
     public var fillMode: String?
@@ -98,12 +98,12 @@ public struct GeometryPath: Sendable, Equatable, Codable {
     public var commands: [PathCommand]
     public init(width: Double? = nil, height: Double? = nil, fillMode: String? = nil, stroke: Bool? = nil, extrusionOK: Bool? = nil, commands: [PathCommand] = []) { self.width = width; self.height = height; self.fillMode = fillMode; self.stroke = stroke; self.extrusionOK = extrusionOK; self.commands = commands }
 }
-public struct GeometryGuide: Sendable, Equatable, Codable {
+public struct GeometryGuide: Sendable, Hashable, Codable {
     public var name: String
     public var formula: String
     public init(name: String, formula: String) { self.name = name; self.formula = formula }
 }
-public struct CustomGeometry: Sendable, Equatable, Codable {
+public struct CustomGeometry: Sendable, Hashable, Codable {
     public var paths: [GeometryPath]
     public var guides: [GeometryGuide]
     public var adjustments: [GeometryGuide]

@@ -1,8 +1,8 @@
 import Foundation
 
 /// 図形の形。組込図形の名前と調整値、または自由曲線。
-public struct ShapeGeometry: Sendable, Equatable, Codable, ExpressibleByStringLiteral {
-    public enum Kind: Sendable, Equatable, Codable {
+public struct ShapeGeometry: Sendable, Hashable, Codable, ExpressibleByStringLiteral {
+    public enum Kind: Sendable, Hashable, Codable {
         /// 調整値はDrawingMLの値そのもの（`50000`が0.5）。
         case preset(String, adjustments: [String: Double])
         case path(ShapePath)
@@ -30,8 +30,8 @@ public struct ShapeGeometry: Sendable, Equatable, Codable, ExpressibleByStringLi
     public var preset: String? { if case .preset(let name, _) = kind, !name.isEmpty { name } else { nil } }
 }
 /// 自由曲線。角度は時計回りの度。
-public struct ShapePath: Sendable, Equatable, Codable {
-    package enum Command: Sendable, Equatable, Codable {
+public struct ShapePath: Sendable, Hashable, Codable {
+    package enum Command: Sendable, Hashable, Codable {
         case move(Point), line(Point), quadratic(Point, control: Point), cubic(Point, control1: Point, control2: Point)
         case arc(radiusX: Double, radiusY: Double, start: Double, sweep: Double), close
     }
@@ -48,7 +48,7 @@ public struct ShapePath: Sendable, Equatable, Codable {
     public mutating func addArc(radiusX: Double, radiusY: Double, startAngle: Double, sweepAngle: Double) { commands.append(.arc(radiusX: radiusX, radiusY: radiusY, start: startAngle, sweep: sweepAngle)) }
     public mutating func close() { commands.append(.close) }
 }
-public struct Shape: Sendable, Equatable, Codable {
+public struct Shape: Sendable, Hashable, Codable {
     public var geometry: ShapeGeometry
     public var text: TextBody?
     /// テキストボックスと、図形の中のラベルを区別する。
@@ -56,9 +56,9 @@ public struct Shape: Sendable, Equatable, Codable {
     public init(_ geometry: ShapeGeometry = .rectangle, text: TextBody? = nil, isTextBox: Bool = false) { self.geometry = geometry; self.text = text; self.isTextBox = isTextBox }
 }
 /// 線または接続線。
-public struct Connector: Sendable, Equatable, Codable {
+public struct Connector: Sendable, Hashable, Codable {
     public enum Edge: String, Sendable, Codable { case top, left, bottom, right }
-    public enum End: Sendable, Equatable, Codable {
+    public enum End: Sendable, Hashable, Codable {
         /// 位置。`Element.frame`・反転・回転と同じ値を保つ。
         case point(Point)
         case edge(Edge, of: String)
@@ -71,7 +71,7 @@ public struct Connector: Sendable, Equatable, Codable {
     public init(_ geometry: ShapeGeometry = .straightConnector, start: End, end: End) { self.geometry = geometry; self.start = start; self.end = end }
 }
 
-public struct Bevel: Sendable, Equatable, Codable {
+public struct Bevel: Sendable, Hashable, Codable {
     public struct Preset: RawRepresentable, Hashable, Sendable, Codable {
         public let rawValue: String
         public init(rawValue: String) { self.rawValue = rawValue }
@@ -86,7 +86,7 @@ public struct Bevel: Sendable, Equatable, Codable {
     public init(_ preset: Preset = .circle, width: Double = 6, height: Double = 6) { self.preset = preset; self.width = width; self.height = height }
 }
 /// 図形の厚みと素材。長さはpt。
-public struct Shape3D: Sendable, Equatable, Codable {
+public struct Shape3D: Sendable, Hashable, Codable {
     public struct Material: RawRepresentable, Hashable, Sendable, Codable {
         public let rawValue: String
         public init(rawValue: String) { self.rawValue = rawValue }
@@ -107,7 +107,7 @@ public struct Shape3D: Sendable, Equatable, Codable {
     }
 }
 /// 図形を見る向きと照明。
-public struct Scene3D: Sendable, Equatable, Codable {
+public struct Scene3D: Sendable, Hashable, Codable {
     public struct Camera: RawRepresentable, Hashable, Sendable, Codable {
         public let rawValue: String
         public init(rawValue: String) { self.rawValue = rawValue }
@@ -122,7 +122,7 @@ public struct Scene3D: Sendable, Equatable, Codable {
         public static let balanced = Self(rawValue: "balanced")
         public static let soft = Self(rawValue: "soft")
     }
-    public struct Rotation: Sendable, Equatable, Codable {
+    public struct Rotation: Sendable, Hashable, Codable {
         public var x: Double
         public var y: Double
         public var z: Double
@@ -134,7 +134,7 @@ public struct Scene3D: Sendable, Equatable, Codable {
     public var lightRig: LightRig
     public init(camera: Camera = .front, rotation: Rotation? = nil, lightRig: LightRig = .threePoint) { self.camera = camera; self.rotation = rotation; fieldOfView = nil; self.lightRig = lightRig }
 }
-public struct Model3D: Sendable, Equatable, Codable {
+public struct Model3D: Sendable, Hashable, Codable {
     /// GLB。
     public let asset: Asset
     /// 3Dモデルを表示できないアプリと、読み込み前に見せる画像。

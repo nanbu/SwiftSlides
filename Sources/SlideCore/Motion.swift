@@ -2,8 +2,8 @@ import Foundation
 
 /// 動きが始まる辺。
 public enum SlideEdge: String, Sendable, Codable { case left, right, top, bottom }
-public struct SlideTransition: Sendable, Equatable, Codable {
-    public struct Effect: Sendable, Equatable, Codable {
+public struct SlideTransition: Sendable, Hashable, Codable {
+    public struct Effect: Sendable, Hashable, Codable {
         /// 元形式での名前。
         public let name: String
         /// 向きなど、効果ごとの指定。元形式の字句値。
@@ -41,9 +41,9 @@ public struct SlideTransition: Sendable, Equatable, Codable {
 }
 
 /// 上から順に再生するアニメーションの一項目。
-public struct SlideAnimation: Sendable, Equatable, Codable, Identifiable {
+public struct SlideAnimation: Sendable, Hashable, Codable, Identifiable {
     /// 出現と終了に共通の動き。
-    public struct Preset: Sendable, Equatable, Codable {
+    public struct Preset: Sendable, Hashable, Codable {
         public let name: String
         package let edge: SlideEdge?
         package init(name: String, edge: SlideEdge? = nil) { self.name = name; self.edge = edge }
@@ -54,7 +54,7 @@ public struct SlideAnimation: Sendable, Equatable, Codable, Identifiable {
         public static func wipe(from edge: SlideEdge) -> Self { .init(name: "wipe", edge: edge) }
         public static func float(from edge: SlideEdge) -> Self { .init(name: "float", edge: edge) }
     }
-    public enum Emphasis: Sendable, Equatable, Codable {
+    public enum Emphasis: Sendable, Hashable, Codable {
         case pulse
         case spin(degrees: Double)
         case scale(Double)
@@ -62,7 +62,7 @@ public struct SlideAnimation: Sendable, Equatable, Codable, Identifiable {
         case textColor(Color)
         case opacity(Double)
     }
-    public enum Effect: Sendable, Equatable, Codable {
+    public enum Effect: Sendable, Hashable, Codable {
         case entrance(Preset)
         case exit(Preset)
         case emphasis(Emphasis)
@@ -71,21 +71,21 @@ public struct SlideAnimation: Sendable, Equatable, Codable, Identifiable {
         /// 未解釈の項目。順番の移動と削除だけができる。
         case unmodeled(name: String)
     }
-    public enum Target: Sendable, Equatable, Codable {
+    public enum Target: Sendable, Hashable, Codable {
         case element(String)
         case paragraphs(ClosedRange<Int>, of: String)
         case chart(ChartBuild, of: String)
     }
     public enum ChartBuild: String, Sendable, Codable { case bySeries, byCategory }
     public enum TextBuild: String, Sendable, Codable { case allAtOnce, byParagraph, byWord, byLetter }
-    public enum Start: Sendable, Equatable, Codable {
+    public enum Start: Sendable, Hashable, Codable {
         case onClick
         case withPrevious
         case afterPrevious
         /// 指定した要素をクリックしたとき。
         case onClickOf(String)
     }
-    public enum Repeat: Sendable, Equatable, Codable { case count(Double), untilNextClick, untilEndOfSlide }
+    public enum Repeat: Sendable, Hashable, Codable { case count(Double), untilNextClick, untilEndOfSlide }
     public let id: String
     public var effect: Effect
     public var target: Target
@@ -113,8 +113,8 @@ extension Slide {
     @discardableResult public mutating func addAnimation(_ animation: SlideAnimation) -> String { animations.append(animation); return animation.id }
 
     /// 「直前の動作の後」に再生するものは、一覧の末尾に位置を加える。
-    @discardableResult public mutating func addMedia(_ media: Media, frame: Rect, alternativeText: String? = nil) -> String {
-        var element = Element(content: .media(media), frame: frame)
+    @discardableResult public mutating func addMedia(_ media: Media, frame: Rect, name: String = "", alternativeText: String? = nil) -> String {
+        var element = Element(name: name, content: .media(media), frame: frame)
         element.alternativeText = alternativeText; elements.append(element)
         if media.playback.start == .afterPrevious { addAnimation(.unmodeled(name: "media"), to: element.id, start: .afterPrevious, duration: .zero) }
         return element.id

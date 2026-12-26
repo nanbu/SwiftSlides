@@ -3,9 +3,9 @@ import Foundation
 extension Slide {
     /// 通常の図形と接続線を並べたグループを末尾へ加え、グループのIDを返す。throwしたら何も加えない。
     /// 文字は計測しない。収まらない文字は、アプリが次に編集したときに縮小する。
-    @discardableResult public mutating func addShapeDiagram(_ diagram: ShapeDiagram, frame: Rect) throws -> String {
+    @discardableResult public mutating func addShapeDiagram(_ diagram: ShapeDiagram, frame: Rect, name: String = "", alternativeText: String? = nil) throws -> String {
         let children = try DiagramLayout(diagram, frame: frame).elements
-        return add(.init(content: .group(.init(children: children, childFrame: frame)), frame: frame))
+        return add(.init(name: name, content: .group(.init(children: children, childFrame: frame)), frame: frame), alternativeText)
     }
 }
 

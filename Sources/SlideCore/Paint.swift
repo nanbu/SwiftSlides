@@ -19,7 +19,7 @@ public struct ThemeColor: RawRepresentable, Hashable, Sendable, Codable, Express
     public static let followedHyperlink: Self = "folHlink"
 }
 /// RGBまたはテーマ参照。テーマ参照は継承した見た目の解決結果ではない。
-public enum Color: Sendable, Equatable, Codable {
+public enum Color: Sendable, Hashable, Codable {
     case rgb(String)
     case theme(ThemeColor)
     /// 色変換を含む値。順序を維持する。
@@ -63,7 +63,7 @@ public enum Color: Sendable, Equatable, Codable {
     }
 }
 /// 図形・線・文字・スライド背景・表セルの塗り。
-public enum Fill: Sendable, Equatable, Codable {
+public enum Fill: Sendable, Hashable, Codable {
     case none
     case solid(Color)
     indirect case gradient(GradientFill)
@@ -72,14 +72,14 @@ public enum Fill: Sendable, Equatable, Codable {
     /// 親グループの塗りを使う。
     case group
 }
-public struct GradientFill: Sendable, Equatable, Codable {
-    public struct Stop: Sendable, Equatable, Codable {
+public struct GradientFill: Sendable, Hashable, Codable {
+    public struct Stop: Sendable, Hashable, Codable {
         public var position: Double
         public var color: Color
         public init(_ position: Double, _ color: Color) { self.position = position; self.color = color }
     }
     public enum Path: String, Sendable, Codable { case circle, rectangle, shape }
-    public enum Kind: Sendable, Equatable, Codable {
+    public enum Kind: Sendable, Hashable, Codable {
         /// 0は左から右、90は上から下。
         case linear(angle: Double, isScaled: Bool = false)
         /// focusは中心になる矩形の、各辺からの割合。全辺0.5で中央の一点。
@@ -92,7 +92,7 @@ public struct GradientFill: Sendable, Equatable, Codable {
     public init(from start: Color, to end: Color, angle: Double = 0) { self.init(kind: .linear(angle: angle), stops: [.init(0, start), .init(1, end)]) }
     public static func radial(from center: Color, to edge: Color) -> GradientFill { .init(kind: .path(.circle, focus: .init(0.5)), stops: [.init(0, center), .init(1, edge)]) }
 }
-public struct PatternFill: Sendable, Equatable, Codable {
+public struct PatternFill: Sendable, Hashable, Codable {
     /// DrawingMLの模様名。
     public struct Preset: RawRepresentable, Hashable, Sendable, Codable {
         public let rawValue: String
@@ -109,8 +109,8 @@ public struct PatternFill: Sendable, Equatable, Codable {
     public var background: Color
     public init(_ preset: Preset, foreground: Color, background: Color) { self.preset = preset; self.foreground = foreground; self.background = background }
 }
-public struct ImageFill: Sendable, Equatable, Codable {
-    public enum Mode: Sendable, Equatable, Codable {
+public struct ImageFill: Sendable, Hashable, Codable {
+    public enum Mode: Sendable, Hashable, Codable {
         case stretch(Insets = .zero)
         case tile(scaleX: Double = 1, scaleY: Double = 1, offset: Point = Point(x: 0, y: 0))
     }
@@ -122,10 +122,10 @@ public struct ImageFill: Sendable, Equatable, Codable {
 /// 線端の矢印形。
 public enum Arrowhead: String, Sendable, Codable { case none, triangle, stealth, diamond, oval, arrow }
 /// 塗りを持つ線。幅はpt。
-public struct Stroke: Sendable, Equatable, Codable {
+public struct Stroke: Sendable, Hashable, Codable {
     public enum Dash: String, Sendable, Codable { case solid, dot, dash, lgDash, dashDot, lgDashDot, lgDashDotDot, sysDash, sysDot, sysDashDot, sysDashDotDot }
     public enum Cap: String, Sendable, Codable { case flat, round, square }
-    public enum Join: Sendable, Equatable, Codable { case round, bevel, miter(limit: Double?) }
+    public enum Join: Sendable, Hashable, Codable { case round, bevel, miter(limit: Double?) }
     public var fill: Fill
     /// nilは継承。
     public var width: Double?
@@ -145,7 +145,7 @@ public struct Stroke: Sendable, Equatable, Codable {
 }
 
 /// 種類ごとの効果。DrawingMLの効果リストは、各効果を一度だけ持つ。
-public struct Effects: Sendable, Equatable, Codable {
+public struct Effects: Sendable, Hashable, Codable {
     public var shadow: Shadow?
     public var innerShadow: InnerShadow?
     public var glow: Glow?
@@ -160,7 +160,7 @@ public struct Effects: Sendable, Equatable, Codable {
     /// テーマの効果も使わない。`nil`は継承。
     public static let none = Effects()
 }
-public struct Shadow: Sendable, Equatable, Codable {
+public struct Shadow: Sendable, Hashable, Codable {
     public var color: Color
     public var blurRadius: Double
     public var distance: Double
@@ -173,7 +173,7 @@ public struct Shadow: Sendable, Equatable, Codable {
         self.color = color; self.blurRadius = blurRadius; self.distance = distance; self.angle = angle; scaleX = 1; scaleY = 1; rotatesWithShape = nil
     }
 }
-public struct InnerShadow: Sendable, Equatable, Codable {
+public struct InnerShadow: Sendable, Hashable, Codable {
     public var color: Color
     public var blurRadius: Double
     public var distance: Double
@@ -182,12 +182,12 @@ public struct InnerShadow: Sendable, Equatable, Codable {
         self.color = color; self.blurRadius = blurRadius; self.distance = distance; self.angle = angle
     }
 }
-public struct Glow: Sendable, Equatable, Codable {
+public struct Glow: Sendable, Hashable, Codable {
     public var color: Color
     public var radius: Double
     public init(color: Color, radius: Double) { self.color = color; self.radius = radius }
 }
-public struct Reflection: Sendable, Equatable, Codable {
+public struct Reflection: Sendable, Hashable, Codable {
     public var opacity: Double
     /// 映る高さの割合。
     public var length: Double

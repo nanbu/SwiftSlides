@@ -1,8 +1,8 @@
 import Foundation
 
 /// 画像・動画・3Dモデルが共有する資源への参照。
-public struct Asset: Sendable, Equatable, Codable {
-    public enum Location: Sendable, Equatable, Codable {
+public struct Asset: Sendable, Hashable, Codable {
+    public enum Location: Sendable, Hashable, Codable {
         case data(Data)
         /// 保存時に読む。それまでに変更・削除されていればthrowする。
         case file(URL)
@@ -10,7 +10,7 @@ public struct Asset: Sendable, Equatable, Codable {
         /// 読み取った文書の中の資源。
         case part(String)
     }
-    private struct Stamp: Sendable, Equatable, Codable { let size: Int; let modified: Date? }
+    private struct Stamp: Sendable, Hashable, Codable { let size: Int; let modified: Date? }
     public let location: Location
     public let contentType: String
     private let stamp: Stamp?
@@ -53,7 +53,7 @@ public struct Asset: Sendable, Equatable, Codable {
     package var partPath: String? { if case .part(let path) = location { path } else { nil } }
 }
 /// 画像と、表示のしかた。元画像のbytesは切り抜いても変えない。
-public struct Image: Sendable, Equatable, Codable {
+public struct Image: Sendable, Hashable, Codable {
     public enum ContentMode: String, Sendable, Codable {
         /// 枠に合わせて変形する。
         case stretch
@@ -62,7 +62,7 @@ public struct Image: Sendable, Equatable, Codable {
         /// 縦横比を保って枠を埋める。はみ出す分をcropに入れる。
         case fill
     }
-    public struct Adjustments: Sendable, Equatable, Codable {
+    public struct Adjustments: Sendable, Hashable, Codable {
         public var opacity: Double?
         /// -1〜1。0は元のまま。
         public var brightness: Double?
