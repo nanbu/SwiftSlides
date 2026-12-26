@@ -1,5 +1,35 @@
 # 移行
 
+## 0.10.0から0.11.0
+
+破壊的変更を0.11.0に集めた。互換用の別名はない。読み書きの動作と、出力されるファイルは変わらない。
+
+| 0.10.0 | 0.11.0 |
+|---|---|
+| `SlideWarning` | `SlideDiagnostic` |
+| `warning.part` / `warning.element` | `warning.location.part` / `warning.location.sourceElement` |
+| `warning.slideID` / `warning.elementID` | `warning.location.slideID` / `warning.location.elementID` |
+| `warning.diagnostic(stage: .read)` | 不要。`warning`がそのまま`SlideDiagnostic` |
+| `ReadResult`・`WriteResult`・`SlideReadResult`・`SourceXMLReadResult`・`KeynoteInventory`の`diagnostics` | `warnings` |
+| `Presentation.readDiagnostics` | `Presentation.readWarnings` |
+| `SlideWarning.Code` | `DiagnosticCode`。`.droppedContent`などの名前は同じ。enumではないので、`switch`には`default`が要る |
+| `PreservationSummary.warningCounts`のキー`SlideWarning.Code` | `DiagnosticCode`。`warningCounts[.droppedContent]`はそのまま使える |
+| `SlideError.unknownFormat` | `.unrecognizedFormat` |
+| `SlideError.corruptedPackage(text)` | `.corruptedContainer(detail: text)` |
+| `SlideError.invalidXML(part:detail:)` | `.malformedPart(path:detail:)` |
+| `SlideError.missingPart(path)` | `.missingPart(path: path)` |
+| `SlideError.unsupportedContainer(text)`・`limitExceeded(text)`・`invalidModel(text)`・`unsafeEdit(text)` | 同じ名前で、`detail:`を付ける |
+| `SlideReader(fileBackedURL: url, codecs: codecs, cacheBudget: budget)` | `SlideReader(contentsOf: url, codecs: codecs, access: .fileBacked(cacheBudget: budget))` |
+| `codecs.fileSlideReader(contentsOf: url)` | `codecs.slideReader(contentsOf: url, access: .fileBacked())` |
+| `resolveElement(slideID: slide, elementID: element)` | `resolveElement(id: element, onSlide: slide)` |
+| `Stroke.Dash.lgDash`・`lgDashDot`・`lgDashDotDot` | `.longDash`・`.longDashDot`・`.longDashDotDot` |
+| `Stroke.Dash.sysDash`・`sysDot`・`sysDashDot`・`sysDashDotDot` | `.systemDash`・`.systemDot`・`.systemDashDot`・`.systemDashDotDot` |
+| `FeatureCapability.evidence`、`CapabilityEvidence` | なし。根拠は`docs/capabilities.json`にある |
+
+`catch SlideError.unsafeEdit(let text)`のように値を受け取る書き方は、ラベルなしのままで使える。保存済みのモデルのJSONは、線種の名前も含めてそのまま読める。
+
+1.0の後に守る範囲は[安定性](api-stability.md)に示す。
+
 ## 0.9.1から0.10.0
 
 宣言の書き換えは要らない。次の動作に頼っている箇所だけを確かめる。
@@ -51,7 +81,7 @@
 
 ## API全体レビューに伴う移行（0.1.0の公開前）
 
-API互換性は未保証。SwiftSheets 1.0の公開範囲と命名規則に揃えた変更を以下に記す。表の「現行」は0.1.0の名前で、0.2.0で変わったものは上の表が優先する。
+API互換性は未保証。SwiftSheets 1.0の公開範囲と命名規則に揃えた変更を以下に記す。表の「現行」は0.1.0の名前で、後の版で変わったものは上の表が優先する。
 
 | 従来 | 現行 |
 |---|---|

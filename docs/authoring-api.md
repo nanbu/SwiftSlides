@@ -236,7 +236,7 @@ public struct ImageFill: Sendable, Equatable, Codable {
     public init(_ image: Image, mode: Mode = .stretch())
 }
 public struct Stroke: Sendable, Equatable, Codable {
-    public enum Dash: String, Sendable, Codable { case solid, dot, dash, lgDash, dashDot, lgDashDot, lgDashDotDot, sysDash, sysDot, sysDashDot, sysDashDotDot }
+    public enum Dash: String, Sendable, Codable { case solid, dot, dash, longDash, dashDot, longDashDot, longDashDotDot, systemDash, systemDot, systemDashDot, systemDashDotDot }
     public enum Cap: String, Sendable, Codable { case flat, round, square }
     public enum Join: Sendable, Equatable, Codable { case round, bevel, miter(limit: Double?) }
     public var fill: Fill

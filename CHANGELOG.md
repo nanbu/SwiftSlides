@@ -2,6 +2,24 @@
 
 SemVerに従う。1.0未満ではAPI変更をminorで示し、互換性を保証しない。バージョン定数・README・この台帳を同時に更新する。
 
+## [0.11.0] — 2026-12-26
+
+1.0の前に、公開APIの名前と範囲をそろえた。互換性を壊す変更を含む。書き換え方は[移行](docs/api-migration.md)にある。読み書きの動作と、出力されるファイルは変えていない。
+
+### 破壊的変更
+
+- 警告の型を`SlideDiagnostic`だけにした。`SlideWarning`と`diagnostic(stage:)`を無くし、読み書きの結果のプロパティ名は`warnings`にそろえた。種類は`.droppedContent`のように書ける。
+- `SlideError`のcaseの名前と引数ラベルをそろえた。
+- 選択読取でファイルを開く入口を`contentsOf:`の一つにし、読み方を`access:`で選ぶ。
+- `resolveElement(slideID:elementID:)`を`resolveElement(id:onSlide:)`にした。
+- `Stroke.Dash`の略語を`longDash`・`systemDash`などに改めた。`rawValue`とJSONは変えていない。
+- `CapabilityEvidence`と`FeatureCapability.evidence`を公開APIから外した。
+
+### 追加
+
+- 1.0の後に守る範囲を[安定性](docs/api-stability.md)に定め、対象外の宣言を`docs/detail-api.json`に挙げた。
+- 安定APIのすべての宣言に説明を付けた。APIリファレンスとXcodeのクイックヘルプで、単位・範囲・nilの意味を確かめられる。
+
 ## [0.10.0] — 2026-12-26
 
 公開済みの宣言は変えていない。動作の変更は、次の節にまとめた。
