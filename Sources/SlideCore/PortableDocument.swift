@@ -109,11 +109,15 @@ private struct PortableBuilder {
                 else if transition.effect.name == "none" { transition.effect = .cut; slide.transition = transition }
                 else { slide.transition = nil; lose("ANI-001", "画面切り替え\(transition.effect.name)は変換できません") }
             }
+            var removed = false, kept = false
             slide.animations.removeAll { animation in
                 // 音声と動画の始まる位置は、再生設定と一緒に書く。
-                if animation.isMediaStart, [.pptx, .pptm].contains(format) { return false }
-                if case .unmodeled(let name) = animation.effect { lose("ANI-005", "型で表せない動き\(name)は変換できません"); return true }
-                return false
+                if animation.isMediaStart, [.pptx, .pptm].contains(format) {
+                    if removed, !kept, case .element(let id) = animation.target { lose("MED-004", "直前の動きを変換できないため、スライドを開くと再生が始まります", element: id, substituted: true) }
+                    return false
+                }
+                if case .unmodeled(let name) = animation.effect { lose("ANI-005", "型で表せない動き\(name)は変換できません"); removed = true; return true }
+                kept = true; return false
             }
             detach(&slide)
             result.slides.append(slide)

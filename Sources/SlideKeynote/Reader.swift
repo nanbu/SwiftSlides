@@ -166,7 +166,7 @@ struct KeynoteSource: NativeSlideSource {
                     let dataID=object.fields.contains(where:{ $0.number == 14 }) ? try ref(object.fields,14) : nil
                     let remote=try Self.string(object.fields,17),kind:MediaReference.Kind=(try Self.optionalInteger(object.fields,9)) == 1 ? .audio : .video
                     if dataID != nil || remote != nil { e.media=[.init(kind:kind,reference:.init(relationshipID:dataID.map(String.init) ?? String(id),path:dataID.flatMap { assets[$0] },externalTarget:remote))] }
-                    if object.fields.contains(where:{ $0.number == 15 }),let path=assets[try ref(object.fields,15)] { e.image = .init(path:path) }
+                    if object.fields.contains(where:{ $0.number == 15 }),let id=try? ref(object.fields,15),let path=assets[id] { e.image = .init(path:path) }
                 }
                 f=try fields(Self.bytes(f,1))
             } else { warnings.append(.init(code:.unsupportedContent,part:object.part,element:"type \(object.type)",message:"未知drawableをobject索引に保持します",slideID:String(o.id),elementID:String(id)));return e }

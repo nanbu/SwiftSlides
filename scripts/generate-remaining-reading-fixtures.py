@@ -63,9 +63,10 @@ def chunk(build_id, automatic, delay=0.0): return ref(1,build_id) + double(3,del
 def slide(drawables, builds, chunks): return b''.join(ref(7,i) for i in drawables) + b''.join(ref(2,i) for i in builds) + b''.join(ref(43,i) for i in chunks)
 media_files = {1:'fictional.mp4', 2:'fictional.mp3', 3:'poster.png'}
 media_objects = [(1,1,ref(2,2)+field(3,b'')), (2,2,field(3,ref(2,10)+ref(2,11))+field(4,field(1,960.0)+field(2,540.0))), (10,4,ref(2,20)), (11,4,ref(2,21)),
- (20,5,slide([30,31,32],[40,41],[50,51])), (21,5,slide([33,34],[43,44,45],[53,54,55])),
+ (20,5,slide([30,31,32],[40,41],[50,51])), (21,5,slide([33,34,35],[43,44,45],[53,54,55])),
  (30,3007,movie(1,12.0,ref(15,3),start=2.0,volume=0.5,loop=2,across=1)), (31,3007,movie(2,3.0,audio=1,across=1)), (32,3007,movie(1,12.0,volume=0.0,loop=1)),
  (33,3007,movie(1,12.0)), (34,3007,movie(2,3.0,audio=1)),
+ (35,3007,field(1,field(1,geometry))+double(3,2)+field(7,'x')+ref(14,1)+field(24,'x')),
  (40,8,build(30,'apple:movie-start')), (41,8,build(31,'apple:audio-start')), (43,8,build(33,'apple:movie-start')), (44,8,build(33,'Dissolve')), (45,8,build(34,'apple:audio-start')),
  (50,153,chunk(40,0)), (51,153,chunk(41,1,1.5)), (53,153,chunk(43,1,0.5)), (54,153,chunk(44,0)), (55,153,chunk(45,1)),
  (70,11006,b''.join(field(4,field(1,i)+field(3,name)+field(4,name)) for i,name in media_files.items()))]

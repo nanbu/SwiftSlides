@@ -141,6 +141,8 @@ func keynoteFormulaMergeAndAxes(_ name: String) throws {
     #expect(deck.slides[1].animations.map(\.id) == ["44", "45"])
     // 終わりの位置・往復・ほかの再生に続く指定・待ち時間は、読めないことを知らせる。
     #expect(notes("30") == ["MED-003", "MED-003"] && notes("31") == ["MED-003", "MED-004"] && notes("32") == ["MED-003"] && notes("33") == ["MED-003", "MED-004"] && notes("34") == ["MED-003"])
+    // 値の形が違っても、文書は読める。
+    #expect(try media(1, 2).playback == .init(start: .automatically) && notes("35") == ["MED-003"])
     let reader = try SlideReader(data: fixture("native-media.keynote.zip"))
     let read = try await reader.readSlides()
     #expect(read.map(\.slide) == deck.slides && read.flatMap(\.warnings).filter { $0.element == "media" } == deck.readWarnings.filter { $0.element == "media" })
@@ -153,6 +155,9 @@ func keynoteFormulaMergeAndAxes(_ name: String) throws {
     #expect(first.trimStart == .seconds(2) && first.volume == 0.5 && first.loops && first.start == .onClick && first.slideCount == 1 && audio.slideCount == 999)
     #expect(slides[0].elements[2].media?.playback.start == .automatically && slides[1].elements[1].media?.kind == .audio)
     #expect(result.warnings.filter { $0.elementID == "30" && $0.message.contains("次のスライド") }.map(\.code) == [.droppedContent])
+    // 直前の動きが残らない音声は、スライドを開くと始まる。
+    #expect(audio.start == .automatically && slides[1].elements[1].media?.playback.start == .automatically)
+    #expect(result.warnings.filter { $0.feature == "MED-004" }.map(\.elementID) == ["31", "33", "34"])
     // 音声の始まる位置は、変換できない動きに数えない。
     #expect(result.warnings.filter { $0.feature == "ANI-005" }.map(\.message) == ["型で表せない動きDissolveは変換できません"])
 }

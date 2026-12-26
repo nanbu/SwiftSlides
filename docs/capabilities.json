@@ -877,7 +877,7 @@
       "profile": "keynoteIWA",
       "operation": "read",
       "fixture": "native-media.keynote.zip",
-      "fixtureSHA256": "8a9b3664e09d88de365a4e997e30ad268888c26b188b39054eb8d584205f8b1e",
+      "fixtureSHA256": "6fec84e4efe88bdd8d69331b231de1e5e651836356052ed98ad79560851d1219",
       "test": "keynoteMediaKeepsItsPlayback",
       "scope": "架空wireの始まりの位置・音量・繰り返し・スライド間の再生・始め方・表紙を照合。番号の意味はKeynote 16.0の保存物で確認。"
     },

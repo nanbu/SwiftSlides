@@ -16,7 +16,7 @@ extension KeynoteSource {
                     func note(_ message: String, _ feature: FeatureID = "MED-003") {
                         warnings.append(.init(code: .uninterpretedFormatting, part: object.part, element: "media", message: message, feature: feature, slideID: slideID, elementID: id))
                     }
-                    try settings(object.fields, into: &media.playback, note: { note($0) })
+                    settings(object.fields, into: &media.playback, note: { note($0) })
                     start(id, of: &slide, chunks: chunks, starts: starts, into: &media.playback, note: { note($0, "MED-004") })
                     elements[index].content = .media(media)
                 default: continue
@@ -27,16 +27,22 @@ extension KeynoteSource {
         try visit(&elements); slide.elements = elements
         return warnings
     }
-    private func settings(_ fields: [KeynoteField], into playback: inout Media.Playback, note: (String) -> Void) throws {
-        func seconds(_ field: UInt32) throws -> Double? { fields.contains { $0.number == field } ? try Self.float(fields, field) : nil }
-        if let start = try seconds(3), start > 0 { playback.trimStart = .milliseconds(Int64((min(start, 1e9) * 1000).rounded())) }
+    private func settings(_ fields: [KeynoteField], into playback: inout Media.Playback, note: (String) -> Void) {
+        // 版によって書き方が違っても、文書全体の読み取りは止めない。
+        var unreadable = false
+        func value<T>(_ field: UInt32, _ read: ([KeynoteField], UInt32) throws -> T?) -> T? {
+            guard fields.contains(where: { $0.number == field }) else { return nil }
+            do { return try read(fields, field) } catch { unreadable = true; return nil }
+        }
+        if let start = value(3, Self.float), start > 0 { playback.trimStart = .milliseconds(Int64((min(start, 1e9) * 1000).rounded())) }
         // 終わりは素材の先頭からの時刻。素材の長さは記録されない。
-        if let end = try seconds(4) { note("再生は素材の\((end * 1000).rounded() / 1000)秒の位置で終わります。素材の長さが記録されていないため、末尾の切り出しがあるかは分かりません") }
-        if let volume = try seconds(7) { playback.volume = (Double(min(1, max(0, volume))) * 10_000).rounded() / 10_000 }
-        let loop = try Self.optionalInteger(fields, 24) ?? 0
+        if let end = value(4, Self.float) { note("再生は素材の\((end * 1000).rounded() / 1000)秒の位置で終わります。素材の長さが記録されていないため、末尾の切り出しがあるかは分かりません") }
+        if let volume = value(7, Self.float) { playback.volume = (min(1, max(0, volume)) * 10_000).rounded() / 10_000 }
+        let loop = value(24, Self.optionalInteger) ?? 0
         playback.loops = loop != 0
         if loop > 1 { note("往復する繰り返しを、ふつうの繰り返しとして読みます") }
-        if try Self.optionalInteger(fields, 28) == 1 { playback.slideCount = 999 }
+        if value(28, Self.optionalInteger) == 1 { playback.slideCount = 999 }
+        if unreadable { note("読めない再生設定があり、既定の値を使います") }
     }
     private static func startsMedia(_ item: SlideAnimation) -> Bool { item.effect == .unmodeled(name: "apple:movie-start") || item.effect == .unmodeled(name: "apple:audio-start") }
     /// 再生を始めるビルドがなければ、Keynoteはスライドを開くと再生を始める。
