@@ -98,7 +98,7 @@ package struct ModelConversion {
     package func text(_ native: NativeDetails.TextBody) -> TextBody {
         var result = TextBody(paragraphs: native.paragraphs.map { source in
             var paragraph = Paragraph(runs: source.runs.map { source in
-                var run = TextRun(source.text, style: style(source.style), link: source.link)
+                var run = TextRun(source.text, style: style(source.style), link: source.link, ruby: source.ruby)
                 if let equation = source.equation { run.content = .equation(Equation(equation)) }
                 else if let field = source.field { run.content = .field(.init(.init(rawValue: field.type), cachedText: field.cachedText)) }
                 return run
@@ -107,7 +107,7 @@ package struct ModelConversion {
             return paragraph
         })
         result.insets = native.insets; result.verticalAlignment = native.verticalAlignment; result.wrapsText = native.wrapsText
-        result.autofit = native.autofit; result.direction = native.direction; result.columnCount = native.columnCount; result.columnSpacing = native.columnSpacing; result.levelStyles = levels(native.listStyle)
+        result.autofit = native.autofit; result.direction = native.direction; result.warp = native.warp; result.columnCount = native.columnCount; result.columnSpacing = native.columnSpacing; result.levelStyles = levels(native.listStyle)
         return result
     }
 

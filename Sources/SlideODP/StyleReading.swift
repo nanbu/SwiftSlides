@@ -219,6 +219,10 @@ extension ODPPageParser {
                 if name == nil { warn(node, "番号の書式を、算用数字として読みます", code: .uninterpretedFormatting, feature: "TXT-010") }
                 bullet = .numbered(name ?? "arabicPeriod", start: level["text:start-value"].flatMap(Int.init) ?? 1)
             }
+        case "text:list-level-style-image" where level["xlink:href"].flatMap({ try? reference($0) })?.path != nil:
+            let path = try reference(level["xlink:href"]!).path!
+            guard let type = ImageFormat.detect(try archive.read(path))?.contentType else { fallthrough }
+            bullet = .image(.init(part: path, contentType: type))
         default: warn(node, "画像の記号を、点として読みます", code: .uninterpretedFormatting, feature: "TXT-011"); bullet = .character("•")
         }
         return (bullet, margin, hanging)

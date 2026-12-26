@@ -109,6 +109,7 @@ extension KIFContext {
                 switch bullet {
                 case .none: label = "none"
                 case .character(let mark): label = .one("string", .object(["string": .string(mark), "scale": 1, "offset": 0])); counters[index] = nil
+                case .image: lose("TXT-011", "画像の箇条書き記号を、点にします", element: element, substituted: true); label = .one("string", .object(["string": "•", "scale": 1, "offset": 0])); counters[index] = nil
                 case .numbered(let name, let first):
                     let format = KIFNumbering.format(name)
                     if format == nil { lose("TXT-010", "番号の書式\(name)を、ピリオドの付く算用数字にします", element: element, substituted: true) }
@@ -157,6 +158,7 @@ extension KIFContext {
             case .equation: lose("OBJ-005", "数式を、文字にします", element: element, substituted: true)
             case .field(let field): lose("TXT-020", "自動で更新するフィールド\(field.kind.rawValue)を、表示中の文字にします", element: element, substituted: true)
             }
+            if run.ruby != nil { lose("TXT-016", "ふりがなは残りません", element: element) }
             text = text.replacingOccurrences(of: "\u{0B}", with: "\n")
             var style = base.overlaying(run.style)
             let link = try run.link.flatMap { try target($0, element: element) }
@@ -195,6 +197,7 @@ extension KIFContext {
     func layout(_ body: TextBody?, width: Double, element: String) throws -> KIFValue {
         let body = body ?? .init(), i = body.insets ?? Self.defaultInsets
         if body.wrapsText == false { lose("TXT-014", "折り返さない指定は残りません", element: element, substituted: true) }
+        if let warp = body.warp, warp.style != .none { lose("TXT-019", "文字の変形は残りません", element: element) }
         var isVertical = false
         switch body.direction {
         case nil, .horizontal?: break

@@ -241,7 +241,7 @@ extension Element {
             guard let base = inherited.text else { continue }
             text.insets = text.insets ?? base.insets; text.verticalAlignment = text.verticalAlignment ?? base.verticalAlignment
             text.wrapsText = text.wrapsText ?? base.wrapsText; text.autofit = text.autofit ?? base.autofit; text.direction = text.direction ?? base.direction
-            text.columnCount = text.columnCount ?? base.columnCount; text.columnSpacing = text.columnSpacing ?? base.columnSpacing
+            text.warp = text.warp ?? base.warp; text.columnCount = text.columnCount ?? base.columnCount; text.columnSpacing = text.columnSpacing ?? base.columnSpacing
         }
         if shape.geometry == .inherited { shape.geometry = .rectangle }
         sources.reverse()

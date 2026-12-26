@@ -4,8 +4,8 @@ import SlideCore
 extension ODPPageEditor {
     /// 箇条書きとしての位置と記号。
     private struct ListState: Hashable {
-        var level: Int, bullet: String, margin: Double?, indent: Double?
-        init(_ style: ParagraphStyle) { level = style.level ?? 0; bullet = style.bullet.map { "\($0)" } ?? ""; margin = style.leftMargin; indent = style.indent }
+        var level: Int, bullet: Bullet?, margin: Double?, indent: Double?
+        init(_ style: ParagraphStyle) { level = style.level ?? 0; bullet = style.bullet; margin = style.leftMargin; indent = style.indent }
     }
     private func leaves(_ nodes: [ODFNode]) -> [ODFNode] { nodes.flatMap { $0.name == "text:p" ? [$0] : leaves($0.children) } }
     private func definition(_ leaf: ODFNode, _ key: String = "text:style-name") -> ODFNode? { leaf[key].flatMap { context.automatic.definitions[$0] }.map { var node = $0; node["style:name"] = nil; return node } }
@@ -121,6 +121,15 @@ extension ODPPageEditor {
     }
     private static func markup(_ content: ODFNode.Content) -> MarkupNode.Content { switch content { case .text(let text): .text(text); case .node(let node): .node(node.markup) } }
     private func run(_ source: ODPTrace.Run, old: TextRun, new: TextRun, paragraph: MarkupNode?, element: String) throws -> [MarkupNode.Content] {
+        let content = try plainRun(source, old: old, new: new, paragraph: paragraph, element: element)
+        guard let ruby = new.ruby else { return content }
+        // 元のふりがなの書式を引き継ぐ。
+        let node = source.ruby?.shallow() ?? ODFNode("text:ruby").markup, base = ODFNode("text:ruby-base").markup
+        let text = source.ruby?.children.first { $0.matches("text:ruby-text") }?.shallow() ?? ODFNode("text:ruby-text").markup
+        node.setODF("xml:id", nil); base.content = content; text.content = [.text(ruby.text)]; node.content = [.node(base), .node(text)]
+        return [.node(node)]
+    }
+    private func plainRun(_ source: ODPTrace.Run, old: TextRun, new: TextRun, paragraph: MarkupNode?, element: String) throws -> [MarkupNode.Content] {
         var isAtom = false; if case .text = new.content {} else { isAtom = true }
         var content = isAtom && old.content == new.content ? source.content : try context.content(new, element: element).map(Self.markup)
         func wrap(_ node: MarkupNode) { let copy = node.shallow(); copy.setODF("xml:id", nil); copy.content = content; content = [.node(copy)] }

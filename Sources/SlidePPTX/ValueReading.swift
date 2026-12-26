@@ -24,7 +24,11 @@ extension PPTXReader {
         if pr?.child("buNone") != nil { ps.bullet = Bullet.none }
         else if let b = pr?.child("buChar")?.attr("char") { ps.bullet = .character(b) }
         else if let b = pr?.child("buAutoNum"), let type = b.attr("type") { ps.bullet = .numbered(type, start: b.attr("startAt").flatMap(Int.init) ?? 1) }
-        for c in pr?.children ?? [] where !["defRPr", "lnSpc", "spcBef", "spcAft", "buNone", "buChar", "buAutoNum", "tabLst"].contains(c.name) { warn(part, c, .uninterpretedFormatting) }
+        else if let node = pr?.child("buBlip") {
+            if let id = node.child("blip")?.rel("embed"), let path = (try? relationships(from: part))?[id]?.path, let type = package.type(of: path), node.child("blip")?.children.isEmpty == true { ps.bullet = .image(.init(part: path, contentType: type)) }
+            else { warn(part, node, .uninterpretedFormatting, "画像の箇条書き記号を原本に保持します", feature: "TXT-011") }
+        }
+        for c in pr?.children ?? [] where !["defRPr", "lnSpc", "spcBef", "spcAft", "buNone", "buChar", "buAutoNum", "buBlip", "tabLst"].contains(c.name) { warn(part, c, .uninterpretedFormatting) }
         if let pr { for (key, value) in pr.attributes where !["algn", "lvl", "marL", "indent"].contains(key) && !Self.isDefault(key, value) { warnings.add(.uninterpretedFormatting, part: part, element: key, message: "段落属性を原本に保持します") } }
         return ps
     }

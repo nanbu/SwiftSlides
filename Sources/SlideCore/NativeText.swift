@@ -55,6 +55,7 @@ extension NativeDetails {
         public var field: TextField?
         /// 読取専用。textは数式の字句文字列であり、線形式・計算結果ではない。
         public var equation: Equation?
+        public var ruby: Ruby?
         public init(_ text: String, style: TextStyle = .init(), link: Link? = nil, field: TextField? = nil) { self.text = text; self.style = style; self.link = link; self.field = field }
     }
     /// フィールドの原本キャッシュ。runの書式と段落内の境界はTextRunに保持する。
@@ -89,6 +90,7 @@ extension NativeDetails {
             case listStyle
             case autofit
             case direction
+            case warp
             case columnCount
             case columnSpacing
         }
@@ -101,6 +103,7 @@ extension NativeDetails {
         public var listStyle: TextListStyle?
         public var autofit: SlideCore.TextBody.Autofit?
         public var direction: SlideCore.TextBody.Direction?
+        public var warp: TextWarp?
         public var columnCount: Int?
         public var columnSpacing: Double?
         public init(paragraphs: [Paragraph] = [], insets: Insets? = nil, verticalAlignment: VerticalAlignment? = nil, wrapsText: Bool? = nil, listStyle: TextListStyle? = nil) {

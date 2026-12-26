@@ -202,6 +202,10 @@ struct PPTXXML {
             case nil: break
             case Optional.some(.none): node.insert(a("buNone"), order: Self.paragraphOrder)
             case .character(let character): node.insert(a("buChar", ["char": character]), order: Self.paragraphOrder)
+            case .image(let asset):
+                guard let assetID else { throw SlideError.unsafeEdit(detail: "この場所の箇条書きには画像を使えません") }
+                let blip = a("blip"); blip.setRel("embed", try assetID(asset), strict: strict)
+                node.insert(a("buBlip", [:], [blip]), order: Self.paragraphOrder)
             case .numbered(let type, let start): node.insert(a("buAutoNum", ["type": type, "startAt": start == 1 ? nil : String(start)]), order: Self.paragraphOrder)
             }
         }
@@ -221,6 +225,14 @@ struct PPTXXML {
         if old.verticalAlignment != new.verticalAlignment { node.set("anchor", new.verticalAlignment?.rawValue) }
         if old.wrapsText != new.wrapsText { node.set("wrap", new.wrapsText.map { $0 ? "square" : "none" }) }
         if old.direction != new.direction { node.set("vert", direction(new.direction)) }
+        if old.warp != new.warp {
+            if let warp = new.warp {
+                let existing = node.child("prstTxWarp").flatMap { $0.attr("prst") == warp.style.rawValue ? $0 : nil }, made = existing ?? a("prstTxWarp", ["prst": warp.style.rawValue], [a("avLst")])
+                if made.child("avLst") == nil { made.content.append(.node(a("avLst"))) }
+                try patchAdjustments(made.child("avLst")!, from: existing == nil ? [:] : old.warp?.adjustments ?? [:], to: warp.adjustments)
+                if existing == nil { node.put(made, named: "prstTxWarp", order: Self.bodyOrder) }
+            } else { node.remove(["prstTxWarp"]) }
+        }
         if old.columnCount != new.columnCount { node.set("numCol", try new.columnCount.map { try Self.scaled(Double($0), 1, 1...16, "段の数") }) }
         if old.columnSpacing != new.columnSpacing { node.set("spcCol", try new.columnSpacing.map { try Self.scaled($0, 12_700, Self.lengths, "段の間隔") }) }
         if old.autofit != new.autofit {

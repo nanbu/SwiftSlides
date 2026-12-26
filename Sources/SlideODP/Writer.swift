@@ -136,7 +136,7 @@ struct ODPWriter {
 extension ODPWritingContext {
     /// 段ごとの箇条書きの書式。
     func listLevels(_ levels: [TextLevelStyle], element: String) throws -> [ODFNode] {
-        try levels.enumerated().map { index, level in try self.level(index, level.paragraph.bullet ?? .none, margin: level.paragraph.leftMargin ?? 0, indent: level.paragraph.indent ?? 0, element: element) }
+        try levels.enumerated().map { index, level in try self.level(index, level.paragraph.bullet ?? .none, margin: level.paragraph.leftMargin ?? 0, indent: level.paragraph.indent ?? 0, size: level.text.font.size ?? 18, element: element) }
     }
     /// リンク先になれるように、重ならない名前を割り当てる。
     func namePages(_ slides: [Slide]) {

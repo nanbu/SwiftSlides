@@ -15,7 +15,7 @@ enum ODFNumbering {
 }
 
 extension ODPWritingContext {
-    func level(_ level: Int, _ bullet: Bullet, margin: Double, indent: Double, element: String) throws -> ODFNode {
+    func level(_ level: Int, _ bullet: Bullet, margin: Double, indent: Double, size: Double, element: String) throws -> ODFNode {
         let hanging = max(0, -indent)
         let properties = ODFNode("style:list-level-properties", ["text:space-before": try ODFValue.points(margin - hanging), "text:min-label-width": try ODFValue.points(hanging)])
         let text = ODFNode("style:text-properties", ["fo:font-size": "100%"])
@@ -23,6 +23,11 @@ extension ODPWritingContext {
         case .none: return ODFNode("text:list-level-style-number", ["text:level": "\(level + 1)", "style:num-format": ""], [properties])
         case .character(let mark):
             return ODFNode("text:list-level-style-bullet", ["text:level": "\(level + 1)", "text:bullet-char": mark], [properties, text])
+        case .image(let asset):
+            // 高さを文字に合わせ、幅は画像の縦横比で決める。
+            let pixels = try? presentation.data(for: asset), ratio = pixels.flatMap { data in ImageFormat.detect(data)?.pixelSize(data) }.map { $0.1 > 0 ? Double($0.0) / Double($0.1) : 1 } ?? 1
+            var place = properties; place["style:vertical-pos"] = "middle"; place["style:vertical-rel"] = "line"; place["fo:width"] = try ODFValue.points(size * ratio); place["fo:height"] = try ODFValue.points(size)
+            return ODFNode("text:list-level-style-image", ["text:level": "\(level + 1)", "xlink:href": try reference(asset), "xlink:type": "simple", "xlink:show": "embed", "xlink:actuate": "onLoad"], [place])
         case .numbered(let name, let start):
             var format = ODFNumbering.attributes(name)
             if format == nil { lose("TXT-010", "番号の書式\(name)を、算用数字にします", element: element, substituted: true); format = ("1", "", ".") }
@@ -73,7 +78,7 @@ extension ODPWritingContext {
             if !children.isEmpty { node["text:style-name"] = automatic.name(ODFNode("style:style", ["style:family": "paragraph"], children), prefix: "P") }
             node.content = try paragraph.runs.flatMap { try run($0, element: element) }
             guard inList else { flush(); result.append(node); continue }
-            let definition = inherits ? nil : try level(index, bullet ?? .none, margin: effective.leftMargin ?? 0, indent: effective.indent ?? 0, element: element)
+            let definition = inherits ? nil : try level(index, bullet ?? .none, margin: effective.leftMargin ?? 0, indent: effective.indent ?? 0, size: size, element: element)
             if !pending.isEmpty, isStyled != (definition != nil) || definition != nil && definitions[index] != nil && definitions[index] != definition { flush() }
             isStyled = definition != nil; definitions[index] = definition
             pending.append(.init(level: index, definition: definition, node: node))
@@ -97,6 +102,12 @@ extension ODPWritingContext {
         return content
     }
     func run(_ run: TextRun, element: String) throws -> [ODFNode.Content] {
+        let content = try plainRun(run, element: element)
+        guard let ruby = run.ruby else { return content }
+        var base = ODFNode("text:ruby-base"); base.content = content
+        return [.node(ODFNode("text:ruby", [:], [base, ODFNode("text:ruby-text", text: ruby.text)]))]
+    }
+    private func plainRun(_ run: TextRun, element: String) throws -> [ODFNode.Content] {
         var content = try content(run, element: element)
         if let link = run.link {
             var node = ODFNode("text:a", ["xlink:href": try target(link), "xlink:type": "simple"]); node.content = content; content = [.node(node)]
@@ -158,6 +169,7 @@ extension ODPWritingContext {
         case .rotated270: result["loext:writing-mode"] = "bt-lr"
         case .vertical: result["style:writing-mode"] = "tb-rl"; lose("TXT-015", "一文字ずつ積む縦書きを、通常の縦書きにします", element: element, substituted: true)
         }
+        if let warp = body.warp, warp.style != .none { lose("TXT-019", "文字の変形は残りません。文字は残します", element: element) }
         var columns: ODFNode?
         if let count = body.columnCount {
             guard (1...16).contains(count) else { throw SlideError.invalidModel(detail: "段組みは1〜16です") }

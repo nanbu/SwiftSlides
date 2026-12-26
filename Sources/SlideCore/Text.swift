@@ -161,8 +161,10 @@ public struct TextRun: Sendable, Hashable, Codable {
     public var style: TextStyle
     /// 文字に付けたリンク。
     public var link: Link?
+    /// ふりがな。改行を含まない文字列に付ける。ODPだけに保存でき、PPTXにはふりがなの仕組みがない。
+    public var ruby: Ruby?
     /// 文字列から作る。
-    public init(_ text: String, style: TextStyle = .init(), link: Link? = nil) { content = .text(text); self.style = style; self.link = link }
+    public init(_ text: String, style: TextStyle = .init(), link: Link? = nil, ruby: Ruby? = nil) { content = .text(text); self.style = style; self.link = link; self.ruby = ruby }
     public init(field: TextField, style: TextStyle = .init()) { content = .field(field); self.style = style; link = nil }
     public init(equation: Equation) { content = .equation(equation); style = .init(); link = nil }
     /// 文字列。フィールドは保存済みの表示、数式は字句の並び。
@@ -175,7 +177,11 @@ public struct TextRun: Sendable, Hashable, Codable {
 /// 行の揃え位置。
 public enum TextAlignment: String, Sendable, Codable { case left = "l", center = "ctr", right = "r", justified = "just" }
 /// 段落の箇条書き。
-public enum Bullet: Sendable, Hashable, Codable { case none, character(String), numbered(String, start: Int) }
+public enum Bullet: Sendable, Hashable, Codable {
+    case none, character(String), numbered(String, start: Int)
+    /// 画像の記号。大きさは文字に合わせる。SVGは使えない。
+    case image(Asset)
+}
 /// タブの位置。
 public struct TabStop: Sendable, Hashable, Codable {
     /// タブの位置での文字のそろえ方。
@@ -266,6 +272,8 @@ public struct TextBody: Sendable, Hashable, Codable {
     public var autofit: Autofit?
     /// 文字の向き。nilは継承。
     public var direction: Direction?
+    /// 文字の列の変形。nilは継承。
+    public var warp: TextWarp?
     /// 段の数。PPTXには1〜16を保存できる。nilは継承。
     public var columnCount: Int?
     /// 段の間隔（pt）。nilは継承。
@@ -274,12 +282,12 @@ public struct TextBody: Sendable, Hashable, Codable {
     /// レイアウトのプレースホルダーでは、スライドのプレースホルダーへ継承される。
     public var levelStyles: [TextLevelStyle]
     public init(paragraphs: [Paragraph] = []) { self.paragraphs = paragraphs; levelStyles = [] }
-    private enum CodingKeys: String, CodingKey { case paragraphs, insets, verticalAlignment, wrapsText, autofit, direction, columnCount, columnSpacing, levelStyles }
+    private enum CodingKeys: String, CodingKey { case paragraphs, insets, verticalAlignment, wrapsText, autofit, direction, warp, columnCount, columnSpacing, levelStyles }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         paragraphs = try c.decode([Paragraph].self, forKey: .paragraphs); insets = try c.decodeIfPresent(Insets.self, forKey: .insets)
         verticalAlignment = try c.decodeIfPresent(VerticalAlignment.self, forKey: .verticalAlignment); wrapsText = try c.decodeIfPresent(Bool.self, forKey: .wrapsText)
-        autofit = try c.decodeIfPresent(Autofit.self, forKey: .autofit); direction = try c.decodeIfPresent(Direction.self, forKey: .direction)
+        autofit = try c.decodeIfPresent(Autofit.self, forKey: .autofit); direction = try c.decodeIfPresent(Direction.self, forKey: .direction); warp = try c.decodeIfPresent(TextWarp.self, forKey: .warp)
         columnCount = try c.decodeIfPresent(Int.self, forKey: .columnCount); columnSpacing = try c.decodeIfPresent(Double.self, forKey: .columnSpacing)
         levelStyles = try c.decodeIfPresent([TextLevelStyle].self, forKey: .levelStyles) ?? []
     }
@@ -287,7 +295,7 @@ public struct TextBody: Sendable, Hashable, Codable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(paragraphs, forKey: .paragraphs); try c.encodeIfPresent(insets, forKey: .insets)
         try c.encodeIfPresent(verticalAlignment, forKey: .verticalAlignment); try c.encodeIfPresent(wrapsText, forKey: .wrapsText)
-        try c.encodeIfPresent(autofit, forKey: .autofit); try c.encodeIfPresent(direction, forKey: .direction)
+        try c.encodeIfPresent(autofit, forKey: .autofit); try c.encodeIfPresent(direction, forKey: .direction); try c.encodeIfPresent(warp, forKey: .warp)
         try c.encodeIfPresent(columnCount, forKey: .columnCount); try c.encodeIfPresent(columnSpacing, forKey: .columnSpacing)
         if !levelStyles.isEmpty { try c.encode(levelStyles, forKey: .levelStyles) }
     }

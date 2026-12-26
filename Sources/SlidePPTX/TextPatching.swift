@@ -178,6 +178,7 @@ struct TextPatcher {
             node = xml.a("fld", ["id": try fieldID(), "type": try Self.type(field)], [Self.text(xml, field.cachedText)])
         case .equation(let equation): return try EquationXML.make(equation, run, xml: xml)
         }
+        reportRuby(run)
         let copied = template?.0?.copy(), properties = copied ?? xml.a("rPr")
         try patchProperties(properties, from: copied == nil ? .init("") : template!.1, to: run)
         if copied != nil || !properties.isBlank { node.content.insert(.node(properties), at: 0) }
@@ -185,6 +186,7 @@ struct TextPatcher {
     }
     private func update(_ node: MarkupNode, from old: TextRun, to new: TextRun) throws {
         if new.equation != nil { try EquationXML.patch(node, from: old, to: new, xml: xml); return }
+        reportRuby(new)
         if old.style != new.style || old.link != new.link {
             let properties = node.child("rPr") ?? xml.a("rPr")
             try patchProperties(properties, from: old, to: new)
@@ -195,6 +197,7 @@ struct TextPatcher {
             if let text = node.child("t") { text.content = [.text(new.text)] } else { node.content.append(.node(Self.text(xml, new.text))) }
         }
     }
+    private func reportRuby(_ run: TextRun) { if run.ruby != nil { xml.lose?("ruby", "PPTXにはふりがなを保存できません。元の文字は残します", "TXT-016") } }
     private func patchProperties(_ node: MarkupNode, from old: TextRun, to new: TextRun) throws {
         try xml.patchStyle(node, from: old.style, to: new.style)
         guard old.link != new.link else { return }

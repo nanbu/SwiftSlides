@@ -169,6 +169,7 @@ extension PPTXReader {
                 if let value=element?.text?.wrapsText { resolved.wrapsText=value;origins["text.wrapsText"]=origin }
                 if let value=element?.text?.autofit { resolved.autofit=value;origins["text.autofit"]=origin }
                 if let value=element?.text?.direction { resolved.direction=value;origins["text.direction"]=origin }
+                if let value=element?.text?.warp { resolved.warp=value;origins["text.warp"]=origin }
                 if let value=element?.text?.columnCount { resolved.columnCount=value;origins["text.columnCount"]=origin }
                 if let value=element?.text?.columnSpacing { resolved.columnSpacing=value;origins["text.columnSpacing"]=origin }
             }

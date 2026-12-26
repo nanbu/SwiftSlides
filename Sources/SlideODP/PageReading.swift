@@ -426,6 +426,12 @@ final class ODPPageParser {
                         else { try append(child.text, item, style: style, link: link, field: .init(id: "", type: child.name == "page-number" ? "slidenum" : "datetime", cachedText: child.text)) }
                         endsWithSpace = false
                     case "soft-page-break": break
+                    case "ruby":
+                        guard let base = child.children.first(where: { $0.matches("text:ruby-base") }), let text = child.children.first(where: { $0.matches("text:ruby-text") })?.text else { isKnown = false; warn(child, "ふりがなの構造を解釈できません", feature: "TXT-016"); try visit(child, style: style, link: link); continue }
+                        let first = runs.count
+                        canJoin = false; try visit(base, style: style, link: link); canJoin = false
+                        if runs.count == first + 1, runs[first].field == nil, runs[first].equation == nil, !runs[first].text.isEmpty, !runs[first].text.contains(where: \.isNewline), !text.isEmpty { runs[first].ruby = .init(text); sources[first].ruby = child }
+                        else { isKnown = false; warn(child, "書式の分かれた文字に付いたふりがなを原本に保持します", feature: "TXT-016") }
                     case "bookmark", "bookmark-start", "bookmark-end": isKnown = false
                     default: isKnown = false; warn(child, "未対応inlineの表示文字だけを投影します", feature: "TXT-020"); try visit(child, style: style, link: link)
                     }
@@ -559,7 +565,7 @@ struct ODPConnection { let target: String; let site: Int? }
 
 /// 値と、それを読んだ元の要素の対応。
 final class ODPTrace {
-    struct Run { var chain: [MarkupNode]; var content: [MarkupNode.Content] }
+    struct Run { var chain: [MarkupNode]; var content: [MarkupNode.Content]; var ruby: MarkupNode? }
     /// 要素のIDから、描画要素を引く。
     var elements: [String: MarkupNode] = [:]
     var order: [MarkupNode] = []

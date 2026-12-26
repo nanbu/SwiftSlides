@@ -20,6 +20,7 @@ package enum ModelValidation {
         for n in [s.leftMargin, s.indent] { if let n { try number(n) } }
         for value in [s.lineSpacing, s.spaceBefore, s.spaceAfter] { switch value { case .points(let n), .percentage(let n): try number(n, nonnegative: true); case nil: break } }
         if case .character(let c) = s.bullet { guard c.count == 1 else { throw SlideError.invalidModel(detail: "箇条書きの記号は1文字です") }; try string(c) }
+        if case .image(let asset) = s.bullet, asset.contentType == "image/svg+xml" { throw SlideError.invalidModel(detail: "箇条書きの記号にSVGは使えません") }
         if case .numbered(let type, let start) = s.bullet { guard numberings.contains(type), (1...32767).contains(start) else { throw SlideError.invalidModel(detail: "箇条書き番号の種類・開始値が不正です") } }
     }
     package static func levels(_ list: [TextLevelStyle]) throws { for level in list { try paragraphStyle(level.paragraph); try style(level.text) } }
@@ -27,10 +28,15 @@ package enum ModelValidation {
         try OperationCancellation.check()
         guard let t else { return }
         try insets(t.insets); try levels(t.levelStyles)
+        for value in t.warp?.adjustments.values.map(\.self) ?? [] { try number(value) }
         for p in t.paragraphs {
             try paragraphStyle(p.style); try style(p.defaultTextStyle); try style(p.endTextStyle)
             for run in p.runs {
                 try string(run.text); try style(run.style)
+                if let ruby = run.ruby {
+                    guard case .text(let base) = run.content, !base.isEmpty, !base.contains(where: \.isNewline), !ruby.text.isEmpty, !ruby.text.contains(where: \.isNewline) else { throw SlideError.invalidModel(detail: "ふりがなは、改行のない文字列だけに付けられます") }
+                    try string(ruby.text)
+                }
                 if let field = run.field { try string(field.kind.rawValue) }
                 switch run.link { case .external(let target), .slide(let target): try string(target); guard !target.isEmpty else { throw SlideError.invalidModel(detail: "空のリンク") }; case nil: break }
             }

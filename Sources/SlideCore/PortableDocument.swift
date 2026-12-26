@@ -83,6 +83,7 @@ private struct PortableBuilder {
             let id = masters[m].id
             (container, slideID) = (id, nil)
             masters[m].elements = try elements(masters[m].elements)
+            masters[m].titleStyles = try levels(masters[m].titleStyles, element: ""); masters[m].bodyStyles = try levels(masters[m].bodyStyles, element: ""); masters[m].otherStyles = try levels(masters[m].otherStyles, element: "")
             masters[m].background = try fill(masters[m].background ?? source.backgrounds[id])
             for l in masters[m].layouts.indices {
                 container = masters[m].layouts[l].id
@@ -233,9 +234,20 @@ private struct PortableBuilder {
         result.fill = try fill(value.fill); result.outline = try stroke(value.outline); result.effects = effects(value.effects, element: element)
         return result
     }
+    private mutating func bullet(_ value: Bullet?, element: String) throws -> Bullet? {
+        guard case .image(let source) = value else { return value }
+        guard let image = try image(.init(asset: source)) else { lose("TXT-011", "箇条書きの記号の画像の形式を変換できないため、点にします", element: element, substituted: true); return .character("•") }
+        return .image(image.asset)
+    }
+    private mutating func levels(_ value: [TextLevelStyle], element: String) throws -> [TextLevelStyle] {
+        var result = value
+        for l in result.indices { result[l].text = try style(result[l].text, element: element); result[l].paragraph.bullet = try bullet(result[l].paragraph.bullet, element: element) }
+        return result
+    }
     private mutating func text(_ value: TextBody, element: String) throws -> TextBody {
         var result = value
         for p in result.paragraphs.indices {
+            result.paragraphs[p].style.bullet = try bullet(result.paragraphs[p].style.bullet, element: element)
             result.paragraphs[p].defaultTextStyle = try style(result.paragraphs[p].defaultTextStyle, element: element)
             result.paragraphs[p].endTextStyle = try style(result.paragraphs[p].endTextStyle, element: element)
             for r in result.paragraphs[p].runs.indices {
@@ -248,7 +260,7 @@ private struct PortableBuilder {
                 }
             }
         }
-        for l in result.levelStyles.indices { result.levelStyles[l].text = try style(result.levelStyles[l].text, element: element) }
+        result.levelStyles = try levels(result.levelStyles, element: element)
         return result
     }
 
@@ -503,7 +515,7 @@ extension Element {
 extension TextBody {
     package mutating func fill(from other: TextBody) {
         insets = insets ?? other.insets; verticalAlignment = verticalAlignment ?? other.verticalAlignment; wrapsText = wrapsText ?? other.wrapsText; autofit = autofit ?? other.autofit
-        direction = direction ?? other.direction; columnCount = columnCount ?? other.columnCount; columnSpacing = columnSpacing ?? other.columnSpacing
+        direction = direction ?? other.direction; warp = warp ?? other.warp; columnCount = columnCount ?? other.columnCount; columnSpacing = columnSpacing ?? other.columnSpacing
         levelStyles = levelStyles.overlaying(on: other.levelStyles)
     }
 }

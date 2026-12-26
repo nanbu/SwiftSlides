@@ -10,10 +10,14 @@ SemVerに従う。1.0未満ではAPI変更をminorで示し、互換性を保証
 - 独自のプロパティを`Metadata.customProperties`で読み書きできる。
 - セクションを`Presentation.sections`で読み書きでき、`addSection(_:startingAt:)`で作れる。
 - 発表の設定を`Presentation.showSettings`、印刷の設定を`Presentation.printSettings`で読み書きできる。ODPには、発表の設定の一部を保存する。
+- 文字の列の変形（ワードアート風）を`TextBody.warp`で読み書きできる。PPTXだけに保存する。
+- 画像の箇条書き記号を`Bullet.image`で読み書きできる。
+- ふりがなを`TextRun.ruby`で読み書きできる。ODPだけに保存する。PPTXにはふりがなの仕組みがない。
 
 ### 動作の変更
 
 - `PresentationFormat`に`.potx`と`.ppsx`が加わった。すべてのcaseを並べた`switch`には、追加か`default`が要る。
+- `Bullet`に`.image`が加わった。
 
 ## [0.11.0] — 2026-12-26
 
