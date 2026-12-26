@@ -7,6 +7,9 @@ SemVerに従う。1.0未満ではAPI変更をminorで示し、互換性を保証
 ### 追加
 
 - PowerPointのテンプレート（`.potx`）とスライドショー（`.ppsx`）を読み書きできる。種類だけを変える保存は、ほかの内容を変えない。
+- 独自のプロパティを`Metadata.customProperties`で読み書きできる。
+- セクションを`Presentation.sections`で読み書きでき、`addSection(_:startingAt:)`で作れる。
+- 発表の設定を`Presentation.showSettings`、印刷の設定を`Presentation.printSettings`で読み書きできる。ODPには、発表の設定の一部を保存する。
 
 ### 動作の変更
 

@@ -384,12 +384,16 @@ public struct Metadata: Sendable, Hashable, Codable {
     public var version: String?
     /// ODPには保存できない。
     public var identifier: String?
+    /// 独自の項目。型で表せない項目は含まず、`readWarnings`で知らせて原本に残す。
+    public var customProperties: [CustomProperty]
     public init(title: String? = nil, subject: String? = nil, creator: String? = nil, description: String? = nil, keywords: String? = nil, lastModifiedBy: String? = nil,
                 created: Date? = nil, modified: Date? = nil, lastPrinted: Date? = nil, revision: String? = nil, language: String? = nil,
-                category: String? = nil, contentStatus: String? = nil, version: String? = nil, identifier: String? = nil) {
+                category: String? = nil, contentStatus: String? = nil, version: String? = nil, identifier: String? = nil,
+                customProperties: [CustomProperty] = []) {
         self.title = title; self.subject = subject; self.creator = creator; self.description = description; self.keywords = keywords; self.lastModifiedBy = lastModifiedBy
         self.created = created; self.modified = modified; self.lastPrinted = lastPrinted; self.revision = revision; self.language = language
         self.category = category; self.contentStatus = contentStatus; self.version = version; self.identifier = identifier
+        self.customProperties = customProperties
     }
 }
 /// 形式中立のスライド文書。読み取った原本は値と共に保持される。
@@ -412,6 +416,14 @@ public struct Presentation: Sendable {
     /// マクロの`vbaProject.bin`。nilにするとマクロを取り除く。実行・解析・生成はしない。
     /// マクロを持つ文書は`write(as: .pptm)`で保存する。
     public var macroProject: Asset?
+    /// スライドのまとまり。空なら、まとまりを使わない。
+    ///
+    /// 保存するときに、スライドの並びに合わせる。新しいスライドと移したスライドは、直前のスライドのまとまりに入る。
+    public var sections: [SlideSection]
+    /// 発表の設定。nilは指定なし。
+    public var showSettings: SlideShowSettings?
+    /// 印刷の設定。nilは指定なし。
+    public var printSettings: PrintSettings?
     package var removesSignatures = false
     /// 読み取ったときの形式。新しく作った文書ではnil。
     public package(set) var sourceFormat: PresentationFormat?
@@ -425,7 +437,7 @@ public struct Presentation: Sendable {
     /// 標準の6レイアウトを持つマスターを作る。レイアウトの位置は`size`から決まる。
     public init(size: Size = .widescreen, theme: Theme = .init(), slides: [Slide] = [], metadata: Metadata = .init()) {
         self.size = size; self.slides = slides; masters = [.standard(theme: theme, size: size)]; self.metadata = metadata
-        firstSlideNumber = nil; macroProject = nil; sourceFormat = nil; readWarnings = []; packageParts = []; storage = nil
+        firstSlideNumber = nil; macroProject = nil; sections = []; sourceFormat = nil; readWarnings = []; packageParts = []; storage = nil
     }
     /// すべてのスライドの文字。スライドの間は空行で区切る。
     public var plainText: String { slides.map(\.plainText).joined(separator: "\n\n") }
@@ -490,8 +502,7 @@ public struct PackagePart: Sendable, Hashable, Codable {
 extension Presentation: Equatable {
     /// 内容と、保存に使う元の情報が同じなら等しい。`readWarnings`と`packageParts`は比べない。
     public static func == (a: Presentation, b: Presentation) -> Bool {
-        a.size == b.size && a.firstSlideNumber == b.firstSlideNumber && a.sourceFormat == b.sourceFormat && a.removesSignatures == b.removesSignatures
-            && a.metadata == b.metadata && a.slides == b.slides && a.masters == b.masters && a.macroProject == b.macroProject
+        a.snapshot == b.snapshot && a.sourceFormat == b.sourceFormat && a.removesSignatures == b.removesSignatures
             && a.slideClones == b.slideClones && a.storage?.notesOmitted == b.storage?.notesOmitted && a.storage?.data == b.storage?.data
     }
 }
@@ -502,17 +513,17 @@ package struct Preservation: Sendable {
     package let limits: PackageLimits
     /// 詳細値を読み直すときも、読み取り時に渡された外部workbookの供給元を使う。
     package var workbookProvider: (@Sendable (PartReference) throws -> Data)?
-    package let originalSize: Size
-    package let originalSlides: [Slide]
-    package let originalMetadata: Metadata
-    package let originalMasters: [SlideMaster]
-    package let originalFirstSlideNumber: Int?
-    package let originalMacroProject: Asset?
+    /// 読み取ったときの状態。
+    package let original: ModelSnapshot
+    package var originalSize: Size { original.size }
+    package var originalSlides: [Slide] { original.slides }
+    package var originalMetadata: Metadata { original.metadata }
+    package var originalMasters: [SlideMaster] { original.masters }
     package let slidePaths: [String: String]
     package let notesPaths: [String: String]
     package let notesOmitted: Bool
     package init(data: Data, archive: PackageArchive, mainPart: String, limits: PackageLimits, original: Presentation, slidePaths: [String: String], notesPaths: [String: String], notesOmitted: Bool) {
-        self.data = data; self.archive = archive; self.mainPart = mainPart; self.limits = limits; originalSize = original.size; originalSlides = original.slides; originalMetadata = original.metadata; originalMasters = original.masters
-        originalFirstSlideNumber = original.firstSlideNumber; originalMacroProject = original.macroProject; self.slidePaths = slidePaths; self.notesPaths = notesPaths; self.notesOmitted = notesOmitted
+        self.data = data; self.archive = archive; self.mainPart = mainPart; self.limits = limits; self.original = original.snapshot
+        self.slidePaths = slidePaths; self.notesPaths = notesPaths; self.notesOmitted = notesOmitted
     }
 }

@@ -27,6 +27,7 @@ struct ODPDocument: Sendable {
     let pageIndex: ODPPageIndex
     let descriptors: [SlideDescriptor]
     let summary: PresentationSummary
+    let showSettings: SlideShowSettings?
     let initialWarnings: [SlideDiagnostic]
     /// 最初のページのマスターページの名前。
     let firstMaster: String?
@@ -84,7 +85,7 @@ struct ODPDocument: Sendable {
             pages.append(.init(range:range,namespaces:page.namespaces)); descriptors.append(.init(id:id,name:page.odf(ODF.draw,"name") ?? "",index:i))
         }
         self.pages = pages; self.descriptors = descriptors
-        var metadata = Metadata()
+        var metadata = Metadata(), hiddenProperties: [String] = []
         if archive.entries["meta.xml"] != nil {
             let meta = try tree("meta.xml",rootName:"document-meta")
             if let node = meta.child("meta",ns:ODF.office) {
@@ -96,17 +97,18 @@ struct ODPDocument: Sendable {
                 metadata.lastPrinted = DocumentDate.date(node.child("print-date",ns:ODF.meta)?.text)
                 metadata.revision = node.child("editing-cycles",ns:ODF.meta)?.text; metadata.language = node.child("language",ns:NS.dc)?.text
                 let keywords = node.children(ODF.meta,"keyword").map(\.text); metadata.keywords = keywords.isEmpty ? nil : keywords.joined(separator:", "); metadata.description = node.child("description",ns:NS.dc)?.text
+                for item in ODPCustomProperties.items(node) { if let property = item.property { metadata.customProperties.append(property) } else { hiddenProperties.append(ODPCustomProperties.name(item.node) ?? "") } }
             }
         }
         let parts = archive.paths.map { path -> PackagePart in let e = archive.entries[path]!; return .init(path:path,contentType:types[path].flatMap { $0.isEmpty ? Asset.contentType(forExtension:String(path.split(separator:".").last ?? "")) : $0 },compressedSize:e.compressedSize,expandedSize:e.expandedSize) }
         self.summary = .init(format:.odp,size:size,slideCount:pages.count,metadata:metadata,parts:parts)
         var warnings: [SlideDiagnostic] = [], declarations: [String: String] = [:]
+        showSettings = ODPShowSettings.read(presentation.child("settings",ns:ODF.presentation))
         for node in presentation.children where !(node.namespace == ODF.draw && node.name == "page") {
             if node.namespace == ODF.presentation, ["footer-decl","date-time-decl","header-decl"].contains(node.name) {
                 declarations["\(node.name.dropLast(5))|\(node.odf(ODF.presentation,"name") ?? "")"] = node.text
             } else if node.matches("presentation:settings"), node.children.isEmpty {
                 var features: [FeatureID?] = []
-                if node.odf(ODF.presentation,"endless") == "true" { features.append("SHW-003") }
                 if node.odf(ODF.presentation,"start-page") != nil || node.odf(ODF.presentation,"show") != nil { features.append("SHW-004") }
                 for feature in features.isEmpty ? [nil] : features { warnings.append(.init(code:.uninterpretedFormatting,part:"content.xml",element:node.name,message:"スライドショーの設定を原本に保持します",feature:feature)) }
             } else { warnings.append(.init(code:.unsupportedContent,part:"content.xml",element:node.name,message:"ページ以外のpresentation内容を原本に保持します",feature:"SHW-004")) }
@@ -119,6 +121,7 @@ struct ODPDocument: Sendable {
         for part in parts where !["mimetype","content.xml","styles.xml","meta.xml","META-INF/manifest.xml"].contains(part.path) && !(part.contentType?.hasPrefix("image/") ?? false) && !part.path.hasSuffix("/") {
             warnings.append(.init(code:.unsupportedPart,part:part.path,element:"part",message:"未解釈ODPパーツを原本に保持します",feature:Self.isContent(part.path) ? part.path.hasPrefix("META-INF/") ? "SEC-006" : "SEC-005" : nil))
         }
+        for name in hiddenProperties { warnings.append(.init(code:.unsupportedContent,part:"meta.xml",element:"user-defined",message:"型で表せない独自のプロパティを原本に保持します: \(name)",feature:"MTA-002")) }
         initialWarnings = warnings; self.declarations = declarations
     }
     func nativeSlide(at index: Int) throws -> (slide: NativeDetails.Slide, warnings: [SlideDiagnostic]) {
@@ -153,7 +156,7 @@ struct ODPDocument: Sendable {
             var slide = try conversion.slide(result.slide); parser.finish(&slide)
             slides.append(slide); warnings += result.warnings
         }
-        var p = Presentation(size:summary.size,slides:slides,metadata:summary.metadata); p.masters = []; p.firstSlideNumber = styles.layoutValue(master:firstMaster,"style:first-page-number").flatMap(Int.init)
+        var p = Presentation(size:summary.size,slides:slides,metadata:summary.metadata); p.masters = []; p.showSettings = showSettings; p.firstSlideNumber = styles.layoutValue(master:firstMaster,"style:first-page-number").flatMap(Int.init)
         let storage = Preservation(data:data,archive:archive,mainPart:"content.xml",limits:options.limits,original:p,slidePaths:Dictionary(uniqueKeysWithValues:slides.map { ($0.id,"content.xml") }),notesPaths:[:],notesOmitted:!options.includesNotes)
         var details = NativeDetailSource { [options] in try ODPDocument($0,options:options) }
         details.appearance = { [self] in try ODPAppearance.collect($0,self) }

@@ -82,13 +82,15 @@ func conversionKeepsTheContents(_ name: String, _ format: PresentationFormat) th
     ]
     for (xml, expected) in shows {
         let data = try changedFixture { $0["ppt/presProps.xml"] = $0["ppt/presProps.xml"]!.replacingUTF8("<p:extLst>", xml + "<p:extLst>") }
-        for format in [PresentationFormat.odp, .keyx] { #expect(try features(data, format) == expected, "\(xml)") }
+        #expect(try features(data, .keyx) == expected, "\(xml)")
+        // 繰り返しはODPにも保存できる。
+        #expect(try features(data, .odp) == (xml.contains("loop=\"1\"") ? [] : expected), "\(xml)")
         #expect(try features(data, .pptm) == [])
     }
     let settings: [(String, Set<String>)] = [("presentation:endless=\"true\"", ["SHW-003"]), ("presentation:start-page=\"p\"", ["SHW-004"]), ("presentation:endless=\"true\" presentation:show=\"s\"", ["SHW-003", "SHW-004"]), ("presentation:mouse-visible=\"false\"", [])]
     for (attributes, expected) in settings {
         let data = try changedFixture("libreoffice.odp") { $0["content.xml"] = $0["content.xml"]!.replacingUTF8("presentation:mouse-visible=\"false\"", attributes) }
-        for format in [PresentationFormat.pptx, .keyx] { #expect(try features(data, format) == expected, "\(attributes)") }
+        #expect(try features(data, .keyx) == expected, "\(attributes)"); #expect(try features(data, .pptx) == expected.subtracting(["SHW-003"]), "\(attributes)")
         #expect(try features(data, .odp) == [])
     }
 }

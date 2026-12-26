@@ -463,6 +463,29 @@ PPTXのセクション`DOC-005`とカスタムスライドショー`DOC-006`、P
 - マクロを持つ文書は`.pptm`だけに保存できる。`.potm`と`.ppsm`は扱わない。
 - 別文書からのスライドの取り込みは、PPTX・POTX・PPSXの間で行える。
 
+### 独自のプロパティ
+
+- `Metadata.customProperties`は、名前と型付きの値（文字・整数・実数・真偽・日時）の並び。名前は空にできず、大文字と小文字を区別せずに重ならない。
+- 型で表せない項目と、名前が重なる二つ目以降は、`MTA-002`の警告で知らせて原本に残す。その名前と重なる項目の追加は拒否する。変えていない項目の要素・番号・リンク先は書き換えない。
+- PPTXへは、Officeが受け付ける`lpwstr` / `i4` / `r8` / `bool` / `filetime`で書く。32ビットに収まらない整数は`r8`で書き、置き換えとして知らせる。
+- ODPの数は一種類なので、小数点のない数を整数として読む。`.keyx`には残らず、損失として知らせる。
+
+### セクション
+
+- `Presentation.sections`は、名前とスライドのIDの並び。空のまとまりも保存する。`addSection(_:startingAt:)`は、指定したスライドから始まるまとまりを作る。
+- 保存するときに、スライドの並びに合わせる。移したスライドと新しいスライドは直前のスライドのまとまりに入り、消したまとまりのスライドは前のまとまりに入る。
+- PPTXだけに保存できる。ODPと`.keyx`では損失`DOC-005`になる。
+
+### 発表と印刷の設定
+
+- `Presentation.showSettings`と`printSettings`は、`presProps.xml`の`showPr`と`prnPr`。nilは要素がないことを表す。変えた値だけを書き、知らない拡張は残す。
+- 発表の範囲は先頭を1と数えた番号。文書の枚数に合わない範囲と、文書にない目的別スライドショーの番号は、設定を変えて保存するときに拒否する。
+- ODPには、ウインドウでの表示・繰り返し・アニメーションの有無・時間で進むかを保存する。残りは`SHW-003` / `SHW-004` / `SHW-005` / `SHW-007`の損失。録音した説明の再生だけは、属性がないことと「再生しない」を区別できないので、損失に挙げない。
+
+### 状態の比較
+
+- 文書の項目は`ModelSnapshot`にまとめ、等価の判定・変更の有無・保存計画の照合で同じ値を比べる。`Presentation`に項目を足すときは、ここと`PortableBuilder.build`に足す。
+
 ## API全体レビューによる統一（2026-10-08）
 
 SwiftSheetsの1.0前の整理（B.46–B.68、B.89–B.94）に合わせ、文書操作は`CodecSet`とumbrellaの同じ動詞・ラベルを使う。メモリ保存の正規入口は`Presentation.write(as:options:)`、計画済み保存は`write(using:options:)`とする。公開前の0.1.0で`data` / `encoded` / `save`の別名を削除し、警告を受け取れる`write`へ一本化する。`WriteResult.data`と`warnings`は不変とする。`inspect`は全入口・公開codecで`InspectOptions(limits:)`を受ける。エラーの引数ラベルは`noCodec(for:)`と`unsupportedEncryption(detail:)`へ揃える。URLのread / inspect / slideReaderとpassword付き入口にも`format:`を提供する。省略時は内容判定、明示時は選択codecの内容検査とし、拡張子から推測しない。

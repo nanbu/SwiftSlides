@@ -137,11 +137,18 @@ struct PPTXReader {
     }
     func metadata() throws -> Metadata {
         let roots = try relationships(from: "")
-        guard let part = roots.values.first(where: { $0.type == "core-properties" })?.path else { return .init() }
-        let root = try tree(part)
-        guard root.namespace == NS.core, root.name == "coreProperties" else { throw SlideError.corruptedContainer(detail: "不正なcore metadata") }
         var result = Metadata()
-        for property in CoreProperty.all { property.read(root.children.first { $0.namespace == property.namespace && $0.name == property.name }?.text, into: &result) }
+        if let part = roots.values.first(where: { $0.type == "core-properties" })?.path {
+            let root = try tree(part)
+            guard root.namespace == NS.core, root.name == "coreProperties" else { throw SlideError.corruptedContainer(detail: "不正なcore metadata") }
+            for property in CoreProperty.all { property.read(root.children.first { $0.namespace == property.namespace && $0.name == property.name }?.text, into: &result) }
+        }
+        if let part = roots.values.first(where: { CustomPropertiesXML.relationships.contains($0.type) })?.path {
+            for item in try CustomPropertiesXML.items(try tree(part), part: part) {
+                if let property = item.property { result.customProperties.append(property) }
+                else { warnings.add(.unsupportedContent, part: part, element: "property", message: "型で表せない独自のプロパティを原本に保持します: \(item.node.attr("name") ?? "")", feature: "MTA-002") }
+            }
+        }
         return result
     }
     func slideSize() throws -> Size { try header().1 }
@@ -160,7 +167,7 @@ struct PPTXReader {
             if let notes = try relationships(from:path).values.first(where: { $0.type == "notesSlide" })?.path { notesPaths[id] = notes }
             slidePaths[id] = path; slides.append(slide)
         }
-        for child in root.children where !["sldIdLst","sldSz","notesSz","sldMasterIdLst","notesMasterIdLst","defaultTextStyle"].contains(child.name) { warn(package.mainPart,child) }
+        for child in root.children where !["sldIdLst","sldSz","notesSz","sldMasterIdLst","notesMasterIdLst","defaultTextStyle"].contains(child.name) && !(child.name == "extLst" && child.children.allSatisfy { $0.attr("uri") == PresentationPropertiesXML.sectionURI }) { warn(package.mainPart,child) }
         for part in package.parts {
             try OperationCancellation.check()
             if part.path.hasPrefix("_xmlsignatures/") { warnings.add(.unsupportedPart, part: part.path, element: "signature", message: "署名は検証しません。removeSignatures()を呼ぶまで編集保存は拒否します", feature: "SEC-006") }
@@ -171,6 +178,11 @@ struct PPTXReader {
         presentation.masters = try masters(root, relationships: try relationships(from: package.mainPart), conversion: &conversion)
         if let raw = root.attr("firstSlideNum"), Int(raw) == nil { throw SlideError.corruptedContainer(detail: "最初のスライド番号が不正です") }
         presentation.firstSlideNumber = root.attr("firstSlideNum").flatMap(Int.init)
+        presentation.sections = sections(root, slides: list.map(\.0))
+        if let part = try relationships(from: package.mainPart).values.first(where: { $0.type == "presProps" })?.path {
+            let properties = try tree(part)
+            presentation.showSettings = showSettings(properties.child("showPr"), part: part); presentation.printSettings = printSettings(properties.child("prnPr"))
+        }
         // 別の文書へそのまま代入できるよう、bytesを持つ値にする。
         if let macros = package.parts.first(where: { Self.isMacroProject($0.path) }) { presentation.macroProject = .init(data: try package.archive.read(macros.path), contentType: PPTXWriter.macroType) }
         var storage = Preservation(data: data, archive: package.archive, mainPart: package.mainPart, limits: options.limits, original: presentation, slidePaths: slidePaths, notesPaths: notesPaths, notesOmitted: !options.includesNotes)

@@ -60,15 +60,8 @@ enum PPTXAppearance {
         }
         result.losses += losses(presentation)
         if let path = presentation.storage?.mainPart {
-            // スライドの並びに付く情報は、モデルに含めていない。
-            let root = try reader.tree(path), sections = root.descendants("section", ns: PPTXWriter.sectionNamespace), shows = root.descendants("custShow")
-            if !sections.isEmpty { result.losses.append(.init(code: .unsupportedPart, part: path, element: "sectionLst", message: "セクション", feature: "DOC-005")) }
+            let shows = try reader.tree(path).descendants("custShow")
             if !shows.isEmpty { result.losses.append(.init(code: .unsupportedPart, part: path, element: "custShowLst", message: "カスタムスライドショー", feature: "DOC-006")) }
-            for relation in try reader.relationships(from: path).values where relation.type == "presProps" {
-                guard let part = relation.path, let show = try reader.tree(part).child("showPr") else { continue }
-                if ["1", "true"].contains(show.attr("loop")) || show.child("kiosk") != nil { result.losses.append(.init(code: .unsupportedPart, part: part, element: "showPr", message: "スライドショーの繰り返しと自動実行の設定", feature: "SHW-003")) }
-                if show.child("sldRg") != nil || show.child("custShow") != nil { result.losses.append(.init(code: .unsupportedPart, part: part, element: "showPr", message: "スライドショーの範囲", feature: "SHW-004")) }
-            }
         }
         return result
     }
@@ -111,7 +104,7 @@ enum PPTXAppearance {
             if let feature = warning.feature?.rawValue, covered.contains(feature) || covered.contains(String(feature.prefix(3))) { return false }
             return !coveredElements.contains(warning.location.sourceElement)
         }.map { warning in var value = warning; value.feature = warning.feature ?? features[warning.location.sourceElement]; return value }
-        for (prefix, feature, message) in [("customXml/", "OBJ-009", "カスタムXML"), ("docProps/custom.xml", "MTA-002", "独自のプロパティ"), ("ppt/fonts/", "IMG-009", "埋め込みフォント"),
+        for (prefix, feature, message) in [("customXml/", "OBJ-009", "カスタムXML"), ("ppt/fonts/", "IMG-009", "埋め込みフォント"),
                                            ("ppt/handoutMasters/", "DOC-010", "配布資料マスター"), ("ppt/tags/", "OBJ-009", "タグ")] as [(String, FeatureID, String)] {
             if let part = presentation.packageParts.first(where: { $0.path.hasPrefix(prefix) }) { result.append(.init(code: .unsupportedPart, part: part.path, element: "part", message: message, feature: feature)) }
         }

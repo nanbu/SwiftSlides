@@ -68,7 +68,7 @@ final class PPTXWriter {
                 for warning in source.warnings { writer.warnings.add(warning) }
                 return try writer.write()
             }
-            if presentation.sourceFormat == format, !presentation.removesSignatures, presentation.macroProject == storage.originalMacroProject, presentation.size == storage.originalSize, presentation.slides == storage.originalSlides, presentation.metadata == storage.originalMetadata, presentation.masters == storage.originalMasters, presentation.firstSlideNumber == storage.originalFirstSlideNumber { return .init(data:storage.data) }
+            if presentation.sourceFormat == format, !presentation.removesSignatures, presentation.snapshot == storage.original { return .init(data:storage.data) }
             guard presentation.signatureStatus == .unsigned else { throw SlideError.unsafeEdit(detail: "署名付き文書は編集保存できません。removeSignatures()で署名を取り除いてください") }
             for path in storage.archive.paths where !path.hasSuffix("/") { parts[path] = Data(); unchanged.insert(path) }
             slidePaths = storage.slidePaths
@@ -375,9 +375,12 @@ final class PPTXWriter {
         put(main,PPTXXML.envelope("presentation","<p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"\(masterID)\"/></p:sldMasterIdLst><p:sldIdLst>\(list)</p:sldIdLst><p:sldSz cx=\"\(PPTXXML.emu(presentation.size.width))\" cy=\"\(PPTXXML.emu(presentation.size.height))\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle>\(defaults)</p:defaultTextStyle>"),type:format.powerPointMainType)
         try saveCommentAuthors(mainRels,strict:false)
         try updateMacros(main:main,rels:mainRels,original:nil)
-        let mainNode = try parse(main); mainNode.set("firstSlideNum",presentation.firstSlideNumber.map(String.init)); try registerClonedMasters(mainNode, rels: mainRels, strict: false); put(main, mainNode.xml)
+        let mainNode = try parse(main); mainNode.set("firstSlideNum",presentation.firstSlideNumber.map(String.init)); try registerClonedMasters(mainNode, rels: mainRels, strict: false)
+        try writeSections(mainNode,numbers:Dictionary(uniqueKeysWithValues:presentation.slides.enumerated().map { ($1.id,String(256+$0)) }),strict:false)
+        try writePresentationProperties(main:mainNode,mainPart:main,rels:mainRels,strict:false); put(main, mainNode.xml)
         try saveRelationships(main,mainRels)
         put("docProps/core.xml",try PPTXXML.core(presentation.metadata),type:"application/vnd.openxmlformats-package.core-properties+xml")
+        try writeCustomProperties(strict: false)
         let rootRels = try relationships(""); try addRelationship(rootRels,type:"officeDocument",target:"/"+main); try addRelationship(rootRels,type:NS.rels+"/metadata/core-properties",target:"/docProps/core.xml"); try saveRelationships("",rootRels)
         try contentTypes()
     }
@@ -431,9 +434,12 @@ final class PPTXWriter {
         if presentation.slides.map(\.id) != storage.originalSlides.map(\.id) {
             let node = try MarkupNode.fragment("<p:sldIdLst>\(list)</p:sldIdLst>",strict:strict)
             if main.child("sldIdLst") != nil { main.replace("sldIdLst",with:node) } else { main.insert(node,order:Self.presentationOrder) }
-            if let sections = main.descendants("sectionLst",ns:Self.sectionNamespace).first { Self.updateSections(sections,slides:order) }
             mainRels.content.removeAll { item in guard case .node(let n) = item, let target = n.attr("Target"), n.attr("Type")?.hasSuffix("/slide") == true else { return false }; return (try? OPCPackage.resolve(target,from:storage.mainPart)).map { removedPaths.contains($0) } ?? false }
         }
+        if presentation.sections != storage.original.sections || presentation.slides.map(\.id) != storage.originalSlides.map(\.id) {
+            try writeSections(main,numbers:Dictionary(uniqueKeysWithValues:zip(presentation.slides.map(\.id),order)),strict:strict)
+        }
+        try writePresentationProperties(main:main,mainPart:storage.mainPart,rels:mainRels,strict:strict)
         if presentation.size != storage.originalSize, let size = main.child("sldSz") { size.set("cx",PPTXXML.emu(presentation.size.width)); size.set("cy",PPTXXML.emu(presentation.size.height)) }
         main.set("firstSlideNum",presentation.firstSlideNumber.map(String.init))
         // Register one notes master relationship; keep any original optional ID list unchanged.
@@ -442,36 +448,13 @@ final class PPTXWriter {
             try addRelationship(mainRels,type:"notesMaster",target:"/"+path,strict:strict)
         }
         try saveCommentAuthors(mainRels,strict:strict)
-        try updateMacros(main:storage.mainPart,rels:mainRels,original:storage.originalMacroProject)
+        try updateMacros(main:storage.mainPart,rels:mainRels,original:storage.original.macroProject)
         if presentation.sourceFormat != format { overrides[storage.mainPart] = format.powerPointMainType }
         try saveRelationships(storage.mainPart,mainRels)
         if try parse(storage.mainPart).xml != main.xml { put(storage.mainPart,main.xml) }
         if presentation.metadata != storage.originalMetadata { try patchMetadata(storage) }
+        if presentation.metadata.customProperties != storage.originalMetadata.customProperties { try writeCustomProperties(strict: strict) }
         if !overrides.isEmpty || !removedParts.isEmpty { try contentTypes() }
-    }
-    static let sectionNamespace = "http://schemas.microsoft.com/office/powerpoint/2010/main"
-    /// セクションは、連続したスライドの範囲である。並びを変えたスライドと新しいスライドは、直前のスライドのセクションへ入れる。
-    static func updateSections(_ list: MarkupNode, slides: [String]) {
-        let sections = list.children.filter { $0.name == "section" && $0.namespace == sectionNamespace }
-        guard !sections.isEmpty else { return }
-        var home: [String: Int] = [:], entries: [String: MarkupNode] = [:]
-        for (index, section) in sections.enumerated() { for entry in section.descendants("sldId", ns: sectionNamespace) { if let id = entry.attr("id") { home[id] = index; entries[id] = entry } } }
-        // 元のセクションの順を保てる、最も長い並びを残す。
-        let known = slides.filter { home[$0] != nil }; var best = [Int](repeating: 1, count: known.count), previous = [Int?](repeating: nil, count: known.count)
-        for i in known.indices { for j in 0..<i where home[known[j]]! <= home[known[i]]! && best[j] + 1 > best[i] { best[i] = best[j] + 1; previous[i] = j } }
-        var kept: Set<String> = [], cursor = best.indices.max { best[$0] < best[$1] }
-        while let index = cursor { kept.insert(known[index]); cursor = previous[index] }
-        var members = [[MarkupNode]](repeating: [], count: sections.count), current = 0
-        for slide in slides {
-            if kept.contains(slide) { current = home[slide]! }
-            members[current].append(entries[slide] ?? { let entry = MarkupNode(name: "sldId", namespace: sectionNamespace, qualifiedName: "p14:sldId", namespaces: ["p14": sectionNamespace]); entry.set("id", slide); return entry }())
-        }
-        for (section, entries) in zip(sections, members) {
-            let holder: MarkupNode
-            if let existing = section.children.first(where: { $0.name == "sldIdLst" && $0.namespace == sectionNamespace }) { holder = existing }
-            else { holder = .init(name: "sldIdLst", namespace: sectionNamespace, qualifiedName: "p14:sldIdLst", namespaces: ["p14": sectionNamespace]); section.content.insert(.node(holder), at: 0) }
-            holder.content = entries.map(MarkupNode.Content.node)
-        }
     }
     func patchMetadata(_ storage: Preservation) throws {
         let package = try OPCPackage(storage.data,limits:storage.limits)

@@ -57,6 +57,7 @@ package enum ModelValidation {
         if let number = p.firstSlideNumber, !(Int(Int32.min)...Int(Int32.max)).contains(number) { throw SlideError.invalidModel(detail: "最初のスライド番号が範囲外です") }
         let info = p.metadata
         for value in [info.title, info.subject, info.creator, info.description, info.keywords, info.lastModifiedBy, info.revision, info.language, info.category, info.contentStatus, info.version, info.identifier] { if let value { try string(value) } }
+        try CustomProperty.validate(info.customProperties)
         for date in [info.created, info.modified, info.lastPrinted] { if let date { _ = try DocumentDate.string(date) } }
         for master in p.masters {
             try string(master.name); try string(master.theme.name); try font(master.theme.titleFont, allowSupplemental: true); try font(master.theme.bodyFont, allowSupplemental: true)

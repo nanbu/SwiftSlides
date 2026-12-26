@@ -27,7 +27,14 @@ struct KIFWriter {
     private func document(_ source: PortableDocument, _ context: KIFContext) throws -> KIFValue {
         let p = source.presentation
         guard !p.slides.isEmpty else { throw SlideError.invalidModel(detail: "Keynoteには、スライドが1枚以上必要です") }
-        if p.metadata != Metadata() { context.lose("MTA-001", "題名や作成者などの文書情報は残りません") }
+        var info = p.metadata; info.customProperties = []
+        if info != Metadata() { context.lose("MTA-001", "題名や作成者などの文書情報は残りません") }
+        if !p.metadata.customProperties.isEmpty { context.lose("MTA-002", "独自のプロパティは残りません") }
+        if let show = p.showSettings {
+            if show.loops || show.mode != .presenter || !show.playsAnimations || !show.usesTimings { context.lose("SHW-003", "発表の進め方の設定は残りません") }
+            if show.range != .all { context.lose("SHW-004", "発表に使うスライドの範囲は残りません") }
+            if show.penColor != nil { context.lose("SHW-005", "ペンの色は残りません") }
+        }
         if let first = p.firstSlideNumber, first != 1 { context.lose("DOC-008", "最初のスライドの番号は残りません") }
         for (index, slide) in p.slides.enumerated() { context.slideIdentifiers[slide.id] = "slide-\(index + 1)" }
         var pages: [Page] = [], pageOf: [String: Int] = [:]

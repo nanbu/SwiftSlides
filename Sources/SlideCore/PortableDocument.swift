@@ -67,6 +67,12 @@ private struct PortableBuilder {
             if format == .pptm { result.macroProject = try asset(macro) } else { lose("SEC-005", "マクロは変換先に含まれません") }
         }
         if presentation.signatureStatus != .unsigned { lose("SEC-006", "電子署名は変換先に含まれません") }
+        if format.isPowerPoint { result.sections = presentation.sections; result.printSettings = presentation.printSettings } else {
+            if !presentation.sections.isEmpty { lose("DOC-005", "セクションは変換先に含まれません") }
+            if let print = presentation.printSettings, print != .init() { lose("SHW-007", "印刷の設定は変換先に含まれません") }
+        }
+        result.showSettings = presentation.showSettings
+        if case .customShow = result.showSettings?.range { result.showSettings?.range = .all; lose("SHW-004", "発表に使うスライドの範囲は変換先に含まれません") }
         let retained = Set(presentation.slides.map(\.id))
         for slide in presentation.slides { if let path = presentation.storage?.slidePaths[slide.id] { slideIDs[path] = slide.id } }
         for warning in source.losses where warning.location.slideID.map(retained.contains) ?? true {

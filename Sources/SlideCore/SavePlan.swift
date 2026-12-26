@@ -47,20 +47,10 @@ public struct SavePlan: Sendable {
     }
 }
 
-private struct ModelSnapshot: Encodable {
-    let size: Size
-    let slides: [Slide]
-    let metadata: Metadata
-    let masters: [SlideMaster]
-    let sourceFormat: PresentationFormat?
-    let firstSlideNumber: Int?
-    let macroProject: Asset?
-    let removesSignatures: Bool
-}
-
 extension Presentation {
     package func modelFingerprint() throws -> String {
-        try Fingerprint.encode(ModelSnapshot(size: size, slides: slides, metadata: metadata, masters: masters, sourceFormat: sourceFormat, firstSlideNumber: firstSlideNumber, macroProject: macroProject, removesSignatures: removesSignatures))
+        struct State: Encodable { let model: ModelSnapshot; let sourceFormat: PresentationFormat?; let removesSignatures: Bool }
+        return try Fingerprint.encode(State(model: snapshot, sourceFormat: sourceFormat, removesSignatures: removesSignatures))
     }
     package func sourceFingerprint() throws -> String {
         struct Snapshot: Encodable { let original: String; let clones: [String: SlideClone] }

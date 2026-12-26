@@ -10,7 +10,7 @@ struct ODPEditor {
 
     private var isUnchanged: Bool {
         let p = presentation
-        return !p.removesSignatures && p.size == storage.originalSize && p.slides == storage.originalSlides && p.metadata == storage.originalMetadata && p.masters == storage.originalMasters && p.firstSlideNumber == storage.originalFirstSlideNumber && p.macroProject == nil
+        return !p.removesSignatures && p.snapshot == storage.original
     }
     func write() throws -> WriteResult {
         try OperationCancellation.check()
@@ -155,8 +155,19 @@ final class ODPEditSession {
         for case .node(let node) in outputs { collect(node) }
         let edited = styles.styles.filter { names.contains($0.name) }.map(\.node), added = context.automatic.nodes.filter { ($0["style:name"]).map(names.contains) ?? false }.map(\.markup)
         try Self.append(edited + added, to: "automatic-styles", before: ["body"], in: &content)
+        try editSettings()
         if content.isChanged { patched["content.xml"] = content.data }
         definitions(usedBy: edited + added)
+    }
+    private func editSettings() throws {
+        if !presentation.sections.isEmpty { context.warnings.add(.droppedContent, part: "content.xml", element: "page", message: "セクションはODPに保存できません", feature: "DOC-005") }
+        if let print = presentation.printSettings, print != .init() { context.warnings.add(.droppedContent, part: "content.xml", element: "settings", message: "印刷の設定はODPに保存できません", feature: "SHW-007") }
+        guard presentation.showSettings != storage.original.showSettings else { return }
+        ODPShowSettings.losses(presentation.showSettings, context.warnings)
+        if let node = pagesContainer.child("settings", ns: ODF.presentation) {
+            let range = try content.ranges([node])[0]; ODPShowSettings.update(node, presentation.showSettings)
+            content.replace(range, with: Data(node.xml(in: pagesContainer.namespaces).utf8))
+        } else if let settings = ODPShowSettings.node(presentation.showSettings) { try content.append(settings.markup.xml(in: pagesContainer.namespaces), to: pagesContainer) }
     }
     /// 共通の定義のうち、`styles.xml`へ足すもの。
     private var shared: [ODFNode] = []
@@ -219,6 +230,7 @@ final class ODPEditSession {
         for (new, old) in zip(try ODPWriter.properties(m), try ODPWriter.properties(old)) where people.contains(new.name) ? changesPeople : new.value != old.value {
             set(new.name, new.value.map { [$0] } ?? [])
         }
+        if m.customProperties != old.customProperties { try ODPCustomProperties.update(node, to: m.customProperties) }
         patch.replace(range, with: Data(node.xml(in: patch.root.namespaces).utf8)); patched["meta.xml"] = patch.data
     }
     var version: String { content.root.odf(ODF.office, "version") ?? "1.3" }

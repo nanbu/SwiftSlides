@@ -48,7 +48,7 @@ struct ODPWriter {
             context.theme = inheritance.master?.theme ?? p.theme; context.palette = source.palette(slide.id); context.slideID = slide.id
             pageNodes.append(try context.page(slide, inheritance: inheritance, base: .page(pages[inheritance.layout?.id ?? ""]!)))
         }
-        context.slideID = nil
+        context.slideID = nil; ODPShowSettings.losses(p.showSettings, context.warnings)
         let frames = order.flatMap { page in page.frames.sorted { $0.key < $1.key }.map { key, node in
             var node = node; node["style:name"] = "\(page.name)-\(key)"; node["style:display-name"] = "\(page.displayName)-\(key)"
             if key.hasPrefix("outline"), key != "outline1" { node["style:parent-style-name"] = "\(page.name)-outline1" }
@@ -62,7 +62,7 @@ struct ODPWriter {
             ODFNode("office:styles", [:], definitions.filter { !isStyle($0) } + [defaults, standard] + definitions.filter(isStyle) + frames),
             ODFNode("office:automatic-styles", [:], masterStyles.nodes),
             ODFNode("office:master-styles", [:], [ODFNode("draw:layer-set", [:], ["layout", "background", "backgroundobjects", "controls", "measurelines"].map { ODFNode("draw:layer", ["draw:name": $0]) })] + masterNodes)]).document
-        context.parts["content.xml"] = ODFNode("office:document-content", ["office:version": version], [ODFNode("office:automatic-styles", [:], context.automatic.nodes), ODFNode("office:body", [:], [ODFNode("office:presentation", [:], pageNodes)])]).document
+        context.parts["content.xml"] = ODFNode("office:document-content", ["office:version": version], [ODFNode("office:automatic-styles", [:], context.automatic.nodes), ODFNode("office:body", [:], [ODFNode("office:presentation", [:], pageNodes + (ODPShowSettings.node(p.showSettings).map { [$0] } ?? []))])]).document
         context.parts["meta.xml"] = try ODFNode("office:document-meta", ["office:version": version], [ODFNode("office:meta", [:], [ODFNode("meta:generator", text: "SwiftSlides")] + Self.metadata(p.metadata, context.warnings))]).document
         context.parts["mimetype"] = Data(ODF.mime.utf8)
         var entries = ["/": ODF.mime].merging(context.types) { $1 }
@@ -83,7 +83,7 @@ struct ODPWriter {
     private static func isCount(_ value: String?) -> Bool { value.map { !$0.isEmpty && $0.utf8.allSatisfy { (48...57).contains($0) } } ?? false }
     static func metadata(_ m: Metadata, _ warnings: WarningCollector) throws -> [ODFNode] {
         losses(m, warnings)
-        return try properties(m).compactMap { name, value in value.map { ODFNode(name, text: $0) } }
+        return try properties(m).compactMap { name, value in value.map { ODFNode(name, text: $0) } } + m.customProperties.map(ODPCustomProperties.node)
     }
     static func losses(_ m: Metadata, since old: Metadata = .init(), _ warnings: WarningCollector) {
         let missing = [("category", "分類", m.category, old.category), ("contentStatus", "状態", m.contentStatus, old.contentStatus), ("version", "版", m.version, old.version),

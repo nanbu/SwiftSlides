@@ -21,7 +21,7 @@ enum PPTXCloner {
             throw SlideError.unsafeEdit(detail: "署名付き文書のスライド取り込みは未対応です。removeSignatures()で署名を取り除いてください")
         }
         // 複製の検査では、まだ保存していないマクロの変更を扱わない。
-        func withoutMacroEdits(_ value: Presentation) -> Presentation { var result = value; result.macroProject = value.storage?.originalMacroProject; return result }
+        func withoutMacroEdits(_ value: Presentation) -> Presentation { var result = value; result.macroProject = value.storage?.original.macroProject; return result }
         for (from, to) in options.slideLinks {
             guard source.slides.contains(where: { $0.id == from }), destination.slides.contains(where: { $0.id == to }), from != id else {
                 throw SlideError.invalidModel(detail: "スライドリンク対応表の対象が不正です")
