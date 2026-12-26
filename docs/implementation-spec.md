@@ -2,6 +2,51 @@
 
 この仕様はAPIと対応境界の正典。初期開発版、API互換性は未保証。
 
+## 0.11.0の契約: 名前の統一と安定APIの範囲
+
+1.0の前に、互換性を壊す変更をこの版へ集める。前の版の節と食い違う点は本節を優先する。書き換え方は[移行](api-migration.md)に示す。
+
+### 警告の型
+
+- 警告は`SlideDiagnostic`だけで表す。`SlideWarning`と`diagnostic(stage:)`は無くす。
+- 読み書きの結果のプロパティ名は`warnings`とする。対象は`ReadResult` / `WriteResult` / `SlideReadResult` / `SourceXMLReadResult` / `KeynoteObjectInventory`。同じ内容の`diagnostics`と`Presentation.readDiagnostics`は無くす。
+- `Presentation.readWarnings`は`[SlideDiagnostic]`になる。
+- `SavePlan`と、書式・文字・図の解決結果は`diagnostics`のままとする。保存を止める理由や未解決の項目を含み、読み書きの警告ではないため。
+- 種類は`DiagnosticCode`の`static`メンバーで照合する。値の文字列は変えない。
+- `PreservationSummary.warningCounts`のキーは`DiagnosticCode`になる。JSONでは、従来と同じ文字列をキーに持つオブジェクトで書く。
+
+### エラー
+
+| 0.10.0 | 0.11.0 |
+|---|---|
+| `unknownFormat` | `unrecognizedFormat` |
+| `corruptedPackage(String)` | `corruptedContainer(detail:)` |
+| `invalidXML(part:detail:)` | `malformedPart(path:detail:)` |
+| `missingPart(String)` | `missingPart(path:)` |
+| `unsupportedContainer(String)` | `unsupportedContainer(detail:)` |
+| `limitExceeded(String)` | `limitExceeded(detail:)` |
+| `invalidModel(String)` | `invalidModel(detail:)` |
+| `unsafeEdit(String)` | `unsafeEdit(detail:)` |
+
+説明文は変えない。`missingPart`の値はパーツのパスだけなので、`malformedPart`と同じ`path:`とする。
+
+### 選択読取
+
+- `SlideReader(contentsOf:codecs:format:options:access:)`と`CodecSet.slideReader(contentsOf:format:options:access:)`へまとめる。`fileBackedURL:`と`fileSlideReader`は無くす。
+- `SlideReader.Access`は`.inMemory`（既定）と`.fileBacked(cacheBudget:)`。`.fileBacked`だけでも書け、そのときの`ReaderCacheBudget`は既定の16 MiBである。
+- `ReaderCacheBudget`は合計を圧縮bytesと展開済みパーツへ半分ずつ割り当てる。既定の16 MiBは、0.10.0の既定（8 MiBずつ）と同じになる。`.fileBacked`では`ReadOptions.indexedCacheBytes`を使わない。
+
+### 引数ラベルと線種
+
+- `resolveElement(slideID:elementID:)`は`resolveElement(id:onSlide:)`とする。
+- `Stroke.Dash`は、`lgDash` / `lgDashDot` / `lgDashDotDot`を`longDash` / `longDashDot` / `longDashDotDot`に、`sysDash` / `sysDot` / `sysDashDot` / `sysDashDotDot`を`systemDash` / `systemDot` / `systemDashDot` / `systemDashDotDot`にする。`rawValue`とJSONは元形式の語のまま変えない。
+
+### 安定APIと詳細API
+
+- 範囲は[安定性](api-stability.md)に定める。詳細APIは、1.0の後もminor版で変わり得る。
+- `CapabilityEvidence`と`FeatureCapability.evidence`は公開しない。根拠は`capabilities.json`に残す。旧JSONの`evidence`キーは読み飛ばす。
+- 安定APIの公開宣言には、説明コメントを付ける。コンパイラーが出す公開宣言の一覧を使い、欠けを`scripts/build-docs.sh`で検査する。
+
 ## 0.10.0の契約: 日常の編集と標準プロトコル
 
 公開済みの宣言は変えない。動作が変わるのは、同期APIのキャンセルと、文書情報の扱いである。前の版の節と食い違う点は本節を優先する。
