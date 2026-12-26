@@ -454,6 +454,15 @@ PPTXのセクション`DOC-005`とカスタムスライドショー`DOC-006`、P
 - 参照の破損、不正なモデル、未解釈の内容の変更、上の「まだ保存できないもの」は、`losses`にかかわらず`unsafeEdit`または`invalidModel`で拒否する。
 - `planWrite`は、損失による拒否を全件の診断を持つ保存不可の計画として返す。
 
+## 1.0で加える契約（2026-12-27）
+
+### ファイルの種類
+
+- `.potx`（テンプレート）と`.ppsx`（スライドショー）を、PPTXと同じ仕組みで読み書きする。違いは主となるパーツのContent-Typeだけで、判定は`PresentationFormat.powerPointMainType`の一か所に置く。
+- 未変更の保存は原本bytesそのまま。種類だけを変える保存は、ほかのパーツを変えない。形式を省いた保存は元の種類を保つので、テンプレートから資料を作るときは`write(as: .pptx)`と書く。
+- マクロを持つ文書は`.pptm`だけに保存できる。`.potm`と`.ppsm`は扱わない。
+- 別文書からのスライドの取り込みは、PPTX・POTX・PPSXの間で行える。
+
 ## API全体レビューによる統一（2026-10-08）
 
 SwiftSheetsの1.0前の整理（B.46–B.68、B.89–B.94）に合わせ、文書操作は`CodecSet`とumbrellaの同じ動詞・ラベルを使う。メモリ保存の正規入口は`Presentation.write(as:options:)`、計画済み保存は`write(using:options:)`とする。公開前の0.1.0で`data` / `encoded` / `save`の別名を削除し、警告を受け取れる`write`へ一本化する。`WriteResult.data`と`warnings`は不変とする。`inspect`は全入口・公開codecで`InspectOptions(limits:)`を受ける。エラーの引数ラベルは`noCodec(for:)`と`unsupportedEncryption(detail:)`へ揃える。URLのread / inspect / slideReaderとpassword付き入口にも`format:`を提供する。省略時は内容判定、明示時は選択codecの内容検査とし、拡張子から推測しない。

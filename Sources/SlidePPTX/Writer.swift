@@ -26,7 +26,6 @@ final class PPTXWriter {
     var shapeNumbers: [String: [String: String]] = [:]
     var commentAuthorLists: [CommentStyle: CommentAuthors] = [:]
     private var media: [Data: [(type: String, path: String)]] = [:]
-    static let mainTypes: [PresentationFormat: String] = [.pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml", .pptm: "application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml"]
     static let macroType = "application/vnd.ms-office.vbaProject"
     static let macroRelationship = "http://schemas.microsoft.com/office/2006/relationships/vbaProject"
     func graph(_ storage: Preservation) throws -> PackageGraph {
@@ -62,9 +61,9 @@ final class PPTXWriter {
     func write() throws -> WriteResult {
         try OperationCancellation.check()
         try ModelValidation.presentation(presentation)
-        guard format == .pptm || presentation.macroProject == nil else { throw SlideError.unsafeEdit(detail: "マクロが残っているためPPTXに保存できません。macroProjectをnilにするか、PPTMで保存してください") }
+        guard format == .pptm || presentation.macroProject == nil else { throw SlideError.unsafeEdit(detail: "マクロが残っているため\(format.rawValue.uppercased())に保存できません。macroProjectをnilにするか、PPTMで保存してください") }
         if let storage = presentation.storage {
-            guard presentation.sourceFormat == .pptx || presentation.sourceFormat == .pptm else {
+            guard presentation.sourceFormat?.isPowerPoint == true else {
                 let source = try presentation.portable(for: format), writer = PPTXWriter(source.presentation, format: format, options: options)
                 for warning in source.warnings { writer.warnings.add(warning) }
                 return try writer.write()
@@ -373,7 +372,7 @@ final class PPTXWriter {
         // PowerPoint discovers notes masters through relationships. The optional ID list is omitted.
         for path in overrides.keys.sorted() where overrides[path] == "application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml" { let rid = try addRelationship(mainRels,type:"notesMaster",target:"/"+path); _ = rid }
         let defaults = (1...9).map { "<a:lvl\($0)pPr><a:defRPr sz=\"1800\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl\($0)pPr>" }.joined()
-        put(main,PPTXXML.envelope("presentation","<p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"\(masterID)\"/></p:sldMasterIdLst><p:sldIdLst>\(list)</p:sldIdLst><p:sldSz cx=\"\(PPTXXML.emu(presentation.size.width))\" cy=\"\(PPTXXML.emu(presentation.size.height))\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle>\(defaults)</p:defaultTextStyle>"),type:Self.mainTypes[format])
+        put(main,PPTXXML.envelope("presentation","<p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"\(masterID)\"/></p:sldMasterIdLst><p:sldIdLst>\(list)</p:sldIdLst><p:sldSz cx=\"\(PPTXXML.emu(presentation.size.width))\" cy=\"\(PPTXXML.emu(presentation.size.height))\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle>\(defaults)</p:defaultTextStyle>"),type:format.powerPointMainType)
         try saveCommentAuthors(mainRels,strict:false)
         try updateMacros(main:main,rels:mainRels,original:nil)
         let mainNode = try parse(main); mainNode.set("firstSlideNum",presentation.firstSlideNumber.map(String.init)); try registerClonedMasters(mainNode, rels: mainRels, strict: false); put(main, mainNode.xml)
@@ -444,7 +443,7 @@ final class PPTXWriter {
         }
         try saveCommentAuthors(mainRels,strict:strict)
         try updateMacros(main:storage.mainPart,rels:mainRels,original:storage.originalMacroProject)
-        if presentation.sourceFormat != format { overrides[storage.mainPart] = Self.mainTypes[format] }
+        if presentation.sourceFormat != format { overrides[storage.mainPart] = format.powerPointMainType }
         try saveRelationships(storage.mainPart,mainRels)
         if try parse(storage.mainPart).xml != main.xml { put(storage.mainPart,main.xml) }
         if presentation.metadata != storage.originalMetadata { try patchMetadata(storage) }

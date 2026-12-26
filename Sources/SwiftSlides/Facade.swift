@@ -7,7 +7,7 @@ import Foundation
 
 extension CodecSet {
     /// このライブラリが対応するすべての形式。
-    public static let all = CodecSet([.pptx, .pptm, .odp, .keynote, .ppt, .keynoteLegacy, .sxi, .keyx])
+    public static let all = CodecSet([.pptx, .pptm, .odp, .keynote, .ppt, .keynoteLegacy, .sxi, .keyx, .potx, .ppsx])
 }
 extension Presentation {
     /// 文書を書き出す。形式を省くと元の形式、新しい文書ではPPTXになる。

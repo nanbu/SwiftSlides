@@ -4,7 +4,7 @@ import SlideCore
 /// PowerPointのOPCとPresentationMLを読み書きする形式別コーデック。
 package struct PPTXCodec: PreservationInspectingCodec, SlideImportingCodec {
     package let format: PresentationFormat
-    package init(macroEnabled: Bool = false) { format = macroEnabled ? .pptm : .pptx }
+    package init(_ format: PresentationFormat = .pptx) { precondition(format.isPowerPoint); self.format = format }
     package var capabilities: CodecCapabilities {
         .init(format: format, operations: [
             .inspect: .partial, .read: .partial, .create: .partial,
@@ -40,7 +40,11 @@ extension Codec {
     /// PPTXの読み書き。
     public static let pptx = Codec(PPTXCodec())
     /// マクロを持つPPTMの読み書き。
-    public static let pptm = Codec(PPTXCodec(macroEnabled: true))
+    public static let pptm = Codec(PPTXCodec(.pptm))
+    /// テンプレート（POTX）の読み書き。
+    public static let potx = Codec(PPTXCodec(.potx))
+    /// スライドショー（PPSX）の読み書き。
+    public static let ppsx = Codec(PPTXCodec(.ppsx))
 }
 
 struct PPTXReader {

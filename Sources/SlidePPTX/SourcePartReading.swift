@@ -50,7 +50,7 @@ extension PPTXReader {
 extension Presentation {
     func sourcePartReader(collectsDetails: Bool = false) throws -> PPTXReader {
         try OperationCancellation.check()
-        guard sourceFormat == nil || sourceFormat == .pptx || sourceFormat == .pptm else { throw SlideError.unsafeEdit(detail: "この形式のmaster/layout読取は未対応です") }
+        guard sourceFormat?.isPowerPoint ?? true else { throw SlideError.unsafeEdit(detail: "この形式のmaster/layout読取は未対応です") }
         if let storage {
             var extra: [String:Data] = [:], types: [String:String] = [:]
             for clone in slideClones.values { extra.merge(clone.parts,uniquingKeysWith:{ a,_ in a }); types.merge(clone.contentTypes,uniquingKeysWith:{ a,_ in a }) }

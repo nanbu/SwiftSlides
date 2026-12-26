@@ -55,7 +55,7 @@ private struct PortableBuilder {
 
     init(presentation: Presentation, format: PresentationFormat, source: SourceAppearance) { self.presentation = presentation; self.format = format; self.source = source }
     /// レイアウトを読める形式か。Keynoteと旧形式では、文字の枠の形や位置を読めないことがある。
-    private var hasLayouts: Bool { presentation.sourceFormat.map { [.pptx, .pptm, .odp].contains($0) } ?? true }
+    private var hasLayouts: Bool { presentation.sourceFormat.map { $0.isPowerPoint || $0 == .odp } ?? true }
     private func lose(_ feature: FeatureID, _ message: String, element: String = "", substituted: Bool = false) {
         warnings.add(substituted ? .substitutedContent : .droppedContent, part: "", element: element, message: message, feature: feature, slideID: slideID, elementID: element.isEmpty ? nil : element)
     }
@@ -112,7 +112,7 @@ private struct PortableBuilder {
             var removed = false, kept = false
             slide.animations.removeAll { animation in
                 // 音声と動画の始まる位置は、再生設定と一緒に書く。
-                if animation.isMediaStart, [.pptx, .pptm].contains(format) {
+                if animation.isMediaStart, format.isPowerPoint {
                     if removed, !kept, case .element(let id) = animation.target { lose("MED-004", "直前の動きを変換できないため、スライドを開くと再生が始まります", element: id, substituted: true) }
                     return false
                 }
@@ -303,7 +303,7 @@ private struct PortableBuilder {
                 var borders = cell.borders
                 borders.top = try stroke(borders.top); borders.left = try stroke(borders.left); borders.bottom = try stroke(borders.bottom); borders.right = try stroke(borders.right)
                 borders.diagonalDown = try stroke(borders.diagonalDown); borders.diagonalUp = try stroke(borders.diagonalUp); cell.borders = borders
-                if format == .pptx || format == .pptm {
+                if format.isPowerPoint {
                     if cell.formula != nil { cell.formula = nil; lose("TBL-010", "表の式は変換先に含まれません。表示中の文字を残します", element: id) }
                     if let value = cell.value { cell.value = nil; if value.type != "string" { lose("TBL-009", "表の値の型は変換先に含まれません。表示中の文字を残します", element: id) } }
                 }
@@ -332,7 +332,7 @@ private struct PortableBuilder {
         case .media(let media):
             var value = media.kind == .video ? Media(video: try asset(media.asset), playback: media.playback) : Media(audio: try asset(media.asset), playback: media.playback)
             value.poster = try media.poster.flatMap { try image($0) }
-            if media.kind == .video, value.playback.slideCount > 1, [.pptx, .pptm].contains(format) { value.playback.slideCount = 1; lose("MED-003", "動画を次のスライドへ続ける指定は残りません", element: id) }
+            if media.kind == .video, value.playback.slideCount > 1, format.isPowerPoint { value.playback.slideCount = 1; lose("MED-003", "動画を次のスライドへ続ける指定は残りません", element: id) }
             element.content = .media(value)
         case .model3D(let model):
             guard let poster = try image(model.poster) else { lose("OBJ-007", "3Dモデルの代わりの画像の形式を変換できません", element: id); return nil }

@@ -14,8 +14,8 @@ enum PPTXCloner {
         guard (0...destination.slides.count).contains(insertion) else { throw SlideError.invalidModel(detail: "取り込みの挿入位置が不正です") }
         guard let sourceIndex = source.slides.firstIndex(where: { $0.id == id }) else { throw SlideError.slideNotFound(id: id) }
         guard source.size == destination.size else { throw SlideError.unsafeEdit(detail: "異なるスライド寸法の取り込みは未対応です") }
-        guard duplicate || (source.sourceFormat ?? .pptx) == .pptx && format == .pptx else {
-            throw SlideError.unsafeEdit(detail: "別文書の取り込みはPPTX同士に限ります")
+        guard duplicate || [source.sourceFormat ?? .pptx, format].allSatisfy({ $0.isPowerPoint && $0 != .pptm }) else {
+            throw SlideError.unsafeEdit(detail: "別文書の取り込みは、PPTX・POTX・PPSXの間に限ります")
         }
         guard destination.signatureStatus == .unsigned, source.signatureStatus == .unsigned else {
             throw SlideError.unsafeEdit(detail: "署名付き文書のスライド取り込みは未対応です。removeSignatures()で署名を取り除いてください")
@@ -29,7 +29,7 @@ enum PPTXCloner {
         }
         let sourceFormat = source.sourceFormat ?? .pptx
         let encoded = try PPTXWriter(withoutMacroEdits(source), format: sourceFormat, options: .init()).write()
-        let snapshot = try PPTXCodec(macroEnabled: sourceFormat == .pptm).read(encoded.data,
+        let snapshot = try PPTXCodec(sourceFormat).read(encoded.data,
             options: .init(limits: source.storage?.limits ?? .init(), includesNotes: source.storage?.notesOmitted != true)).presentation
         guard let storage = snapshot.storage, let sourcePart = storage.slidePaths[snapshot.slides[sourceIndex].id] else {
             throw SlideError.unsafeEdit(detail: "取り込み原本のスライドがありません")

@@ -1,10 +1,15 @@
 import Foundation
 
-/// 対応する形式。保存できるのはPPTX・PPTM・ODPと、書き出し専用の`.keyx`で、ほかは読んで変換する。
+/// 対応する形式。保存できるのはPPTX・PPTM・POTX・PPSX・ODPと、書き出し専用の`.keyx`で、ほかは読んで変換する。
+/// 形式は増えることがある。`switch`には`default`を置く。
 public enum PresentationFormat: String, Sendable, Codable, CaseIterable {
     case pptx, pptm, odp, keynote, ppt, keynoteLegacy, sxi
     /// Keynoteの交換用の形式（Keynote Interchange Format）。書き出し専用。
     case keyx
+    /// PowerPointのテンプレート。中身はPPTXと同じで、PowerPointで開くと新しい文書になる。
+    case potx
+    /// PowerPointのスライドショー。中身はPPTXと同じで、開くと発表が始まる。
+    case ppsx
 
     /// 標準拡張子。対応codecの有無とは独立した形式名。
     public var fileExtension: String { self == .keynote || self == .keynoteLegacy ? "key" : rawValue }
@@ -12,12 +17,27 @@ public enum PresentationFormat: String, Sendable, Codable, CaseIterable {
         switch fileExtension.lowercased() {
         case "pptx": self = .pptx
         case "pptm": self = .pptm
+        case "potx": self = .potx
+        case "ppsx": self = .ppsx
         case "odp", "fodp": self = .odp
         case "key": self = .keynote
         case "keyx": self = .keyx
         case "ppt", "pot", "pps": self = .ppt
         case "sxi", "sti": self = .sxi
         default: return nil
+        }
+    }
+}
+extension PresentationFormat {
+    /// PresentationMLのパッケージか。種類の違いは、主となるパーツのContent-Typeだけに現れる。
+    package var isPowerPoint: Bool { powerPointMainType != nil }
+    package var powerPointMainType: String? {
+        switch self {
+        case .pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"
+        case .pptm: "application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml"
+        case .potx: "application/vnd.openxmlformats-officedocument.presentationml.template.main+xml"
+        case .ppsx: "application/vnd.openxmlformats-officedocument.presentationml.slideshow.main+xml"
+        default: nil
         }
     }
 }

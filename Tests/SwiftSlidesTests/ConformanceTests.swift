@@ -7,7 +7,7 @@ import SwiftSlides
 @Test func errorsDescribeThemselvesThroughFoundation() {
     let error: any Error = SlideError.slideNotFound(id: "s1")
     #expect(error.localizedDescription == SlideError.slideNotFound(id: "s1").description)
-    #expect(PresentationFormat.allCases.count == 8 && PresentationFormat.allCases.contains(.keyx))
+    #expect(PresentationFormat.allCases.count == 10 && PresentationFormat.allCases.contains(.keyx))
 }
 
 @Test func modelValuesWorkInSetsAndDictionaries() throws {

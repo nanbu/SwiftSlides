@@ -42,11 +42,8 @@ package struct OPCPackage: Sendable {
         guard archive.entries[main] != nil else { throw SlideError.missingPart(path: main) }
         mainPart = main
         let mime = overrides[main] ?? defs[(main as NSString).pathExtension.lowercased()]
-        switch mime {
-        case "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml": format = .pptx
-        case "application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml": format = .pptm
-        default: throw SlideError.unrecognizedFormat
-        }
+        guard let mime, let known = PresentationFormat.allCases.first(where: { $0.powerPointMainType == mime }) else { throw SlideError.unrecognizedFormat }
+        format = known
     }
     package func type(of path: String) -> String? { contentTypes[path] ?? defaults[(path as NSString).pathExtension.lowercased()] }
     package var parts: [PackagePart] {

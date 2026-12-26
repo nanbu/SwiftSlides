@@ -43,7 +43,7 @@ extension PPTXWriter {
             var used: Set<UInt32> = []
             let types = Dictionary(presentation.packageParts.map { ($0.path, $0.contentType ?? "") }, uniquingKeysWith: { first, _ in first }).merging(overrides) { $1 }
             for (path, type) in types where parts[path]?.isEmpty == false || unchanged.contains(path) {
-                guard type == Self.masterType || Self.mainTypes.values.contains(type) else { continue }
+                guard type == Self.masterType || PresentationFormat.allCases.contains(where: { $0.powerPointMainType == type }) else { continue }
                 for node in try parse(path).children.flatMap(\.children) where ["sldLayoutId", "sldMasterId"].contains(node.name) { if let id = node.attr("id").flatMap(UInt32.init) { used.insert(id) } }
             }
             usedMasterIDs = used
