@@ -442,7 +442,7 @@ package struct ModelConversion {
         var result: [SlideComment] = []
         for (index, comment) in (native.comments ?? []).enumerated() {
             let id = [comment.authorID, comment.id].compactMap(\.self).joined(separator: "-")
-            result.append(.init(id: id.isEmpty ? "comment-\(index)" : id, text: .init(comment.text), author: author(comment.authorName, comment.authorInitials, comment.authorID), created: Self.date(comment.dateTime), anchor: .slide, position: comment.x == 0 && comment.y == 0 ? nil : point(comment.x, comment.y)))
+            result.append(.init(id: id.isEmpty ? "comment-\(index)" : id, text: .init(comment.text), author: author(comment.authorName, comment.authorInitials, comment.authorID), created: DocumentDate.date(comment.dateTime), anchor: .slide, position: comment.x == 0 && comment.y == 0 ? nil : point(comment.x, comment.y)))
         }
         for thread in native.commentThreads ?? [] {
             func all(_ node: SourceXMLNode) -> [SourceXMLNode] { [node] + node.children.flatMap(all) }
@@ -455,22 +455,11 @@ package struct ModelConversion {
                    let range = element.text?.textRange(utf16: start..<start + length) { return .text(range, of: id) }
                 return .element(id)
             }
-            result.append(.init(id: thread.id, text: text(thread.text), author: author(thread.authorName, thread.authorInitials, thread.authorID), created: Self.date(thread.created), anchor: anchor(),
-                position: point(thread.x, thread.y), isResolved: ["resolved", "closed"].contains(thread.status), replies: thread.replies.map { .init(id: $0.id, text: text($0.text), author: author($0.authorName, $0.authorInitials, $0.authorID), created: Self.date($0.created)) }))
+            result.append(.init(id: thread.id, text: text(thread.text), author: author(thread.authorName, thread.authorInitials, thread.authorID), created: DocumentDate.date(thread.created), anchor: anchor(),
+                position: point(thread.x, thread.y), isResolved: ["resolved", "closed"].contains(thread.status), replies: thread.replies.map { .init(id: $0.id, text: text($0.text), author: author($0.authorName, $0.authorInitials, $0.authorID), created: DocumentDate.date($0.created)) }))
         }
         return result
     }
-    /// 時差の指定がない日時は、この環境の時刻帯を使わず協定世界時として読む。
-    private static func date(_ raw: String?) -> Date? {
-        guard let raw, let match = raw.wholeMatch(of: /(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(\.\d+)?(Z|[+-]\d\d:\d\d)?/) else { return nil }
-        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        let parts = DateComponents(year: Int(match.1), month: Int(match.2), day: Int(match.3), hour: Int(match.4), minute: Int(match.5), second: Int(match.6))
-        guard let date = calendar.date(from: parts) else { return nil }
-        var offset = 0.0
-        if let zone = match.8, zone != "Z", let hours = Double(zone.dropFirst().prefix(2)), let minutes = Double(zone.suffix(2)) { offset = (hours * 3600 + minutes * 60) * (zone.first == "-" ? -1 : 1) }
-        return date.addingTimeInterval((match.7.flatMap { Double("0" + $0) } ?? 0) - offset)
-    }
-
     // MARK: マスター
 
     package mutating func layout(_ native: NativeDetails.SlideLayoutPart) throws -> SlideLayout {

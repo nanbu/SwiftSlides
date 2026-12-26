@@ -55,7 +55,9 @@ package enum ModelValidation {
         try OperationCancellation.check()
         try number(p.size.width); try number(p.size.height); guard p.size.width > 0, p.size.height > 0 else { throw SlideError.invalidModel("スライド寸法は正です") }
         if let number = p.firstSlideNumber, !(Int(Int32.min)...Int(Int32.max)).contains(number) { throw SlideError.invalidModel("最初のスライド番号が範囲外です") }
-        for value in [p.metadata.title, p.metadata.subject, p.metadata.creator, p.metadata.description, p.metadata.keywords] { if let value { try string(value) } }
+        let info = p.metadata
+        for value in [info.title, info.subject, info.creator, info.description, info.keywords, info.lastModifiedBy, info.revision, info.language, info.category, info.contentStatus, info.version, info.identifier] { if let value { try string(value) } }
+        for date in [info.created, info.modified, info.lastPrinted] { if let date { _ = try DocumentDate.string(date) } }
         for master in p.masters {
             try string(master.name); try string(master.theme.name); try font(master.theme.titleFont, allowSupplemental: true); try font(master.theme.bodyFont, allowSupplemental: true)
             for list in [master.titleStyles, master.bodyStyles, master.otherStyles] { try levels(list) }

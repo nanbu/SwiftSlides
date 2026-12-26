@@ -63,7 +63,7 @@ struct ODPWriter {
             ODFNode("office:automatic-styles", [:], masterStyles.nodes),
             ODFNode("office:master-styles", [:], [ODFNode("draw:layer-set", [:], ["layout", "background", "backgroundobjects", "controls", "measurelines"].map { ODFNode("draw:layer", ["draw:name": $0]) })] + masterNodes)]).document
         context.parts["content.xml"] = ODFNode("office:document-content", ["office:version": version], [ODFNode("office:automatic-styles", [:], context.automatic.nodes), ODFNode("office:body", [:], [ODFNode("office:presentation", [:], pageNodes)])]).document
-        context.parts["meta.xml"] = ODFNode("office:document-meta", ["office:version": version], [ODFNode("office:meta", [:], [ODFNode("meta:generator", text: "SwiftSlides")] + Self.metadata(p.metadata))]).document
+        context.parts["meta.xml"] = try ODFNode("office:document-meta", ["office:version": version], [ODFNode("office:meta", [:], [ODFNode("meta:generator", text: "SwiftSlides")] + Self.metadata(p.metadata, context.warnings))]).document
         context.parts["mimetype"] = Data(ODF.mime.utf8)
         var entries = ["/": ODF.mime].merging(context.types) { $1 }
         for name in ["content.xml", "styles.xml", "meta.xml"] { entries[name] = "text/xml" }
@@ -73,10 +73,24 @@ struct ODPWriter {
         ODFNode("style:page-layout", [:], [ODFNode("style:page-layout-properties", ["fo:page-width": try ODFValue.points(p.size.width), "fo:page-height": try ODFValue.points(p.size.height), "fo:margin-top": "0pt", "fo:margin-bottom": "0pt", "fo:margin-left": "0pt", "fo:margin-right": "0pt",
             "style:print-orientation": p.size.width >= p.size.height ? "landscape" : "portrait", "style:first-page-number": p.firstSlideNumber.map(String.init)])])
     }
-    static func metadata(_ m: Metadata) -> [ODFNode] {
-        var result: [ODFNode] = []
-        for (name, value) in [("dc:title", m.title), ("dc:subject", m.subject), ("meta:initial-creator", m.creator), ("dc:creator", m.creator), ("dc:description", m.description)] { if let value { result.append(ODFNode(name, text: value)) } }
-        return result + (m.keywords.map { [ODFNode("meta:keyword", text: $0)] } ?? [])
+    /// `meta.xml`の要素の名前と値。値がなければ書かない。
+    static func properties(_ m: Metadata) throws -> [(name: String, value: String?)] {
+        // 作った人が分からず、保存した人だけが分かるときは、空の値で区別する。
+        [("dc:title", m.title), ("dc:subject", m.subject), ("meta:initial-creator", m.creator ?? m.lastModifiedBy.map { _ in "" }), ("dc:creator", m.lastModifiedBy),
+         ("dc:description", m.description), ("meta:keyword", m.keywords), ("meta:creation-date", try m.created.map(DocumentDate.string)), ("dc:date", try m.modified.map(DocumentDate.string)),
+         ("meta:print-date", try m.lastPrinted.map(DocumentDate.string)), ("meta:editing-cycles", isCount(m.revision) ? m.revision : nil), ("dc:language", m.language)]
+    }
+    private static func isCount(_ value: String?) -> Bool { value.map { !$0.isEmpty && $0.utf8.allSatisfy { (48...57).contains($0) } } ?? false }
+    static func metadata(_ m: Metadata, _ warnings: WarningCollector) throws -> [ODFNode] {
+        losses(m, warnings)
+        return try properties(m).compactMap { name, value in value.map { ODFNode(name, text: $0) } }
+    }
+    static func losses(_ m: Metadata, since old: Metadata = .init(), _ warnings: WarningCollector) {
+        let missing = [("category", "分類", m.category, old.category), ("contentStatus", "状態", m.contentStatus, old.contentStatus), ("version", "版", m.version, old.version),
+                       ("identifier", "識別子", m.identifier, old.identifier), ("revision", "整数ではない改訂の番号", isCount(m.revision) ? nil : m.revision, old.revision)]
+        for (name, label, value, old) in missing where value != old && value?.isEmpty == false {
+            warnings.add(.droppedContent, part: "meta.xml", element: name, message: "文書情報の\(label)はODPに保存できません", feature: "MTA-001")
+        }
     }
     static func manifest(_ entries: [String: String], version: String) throws -> Data {
         let ns = ODF.manifest

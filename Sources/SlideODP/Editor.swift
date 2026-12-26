@@ -204,24 +204,20 @@ final class ODPEditSession {
         let m = presentation.metadata, old = storage.originalMetadata
         guard m != old else { return }
         guard storage.archive.entries["meta.xml"] != nil else {
-            context.parts["meta.xml"] = ODFNode("office:document-meta", ["office:version": version], [ODFNode("office:meta", [:], ODPWriter.metadata(m))]).document; context.types["meta.xml"] = "text/xml"; return
+            context.parts["meta.xml"] = try ODFNode("office:document-meta", ["office:version": version], [ODFNode("office:meta", [:], ODPWriter.metadata(m, context.warnings))]).document; context.types["meta.xml"] = "text/xml"; return
         }
         var patch = try XMLPatch(storage.archive.read("meta.xml"), part: "meta.xml", limits: storage.limits)
-        guard let node = patch.root.child("meta", ns: ODF.office) else { try patch.append(ODFNode("office:meta", [:], ODPWriter.metadata(m)).markup.xml(in: patch.root.namespaces), to: patch.root); patched["meta.xml"] = patch.data; return }
+        guard let node = patch.root.child("meta", ns: ODF.office) else { try patch.append(ODFNode("office:meta", [:], ODPWriter.metadata(m, context.warnings)).markup.xml(in: patch.root.namespaces), to: patch.root); patched["meta.xml"] = patch.data; return }
         let range = try patch.ranges([node])[0]
         func set(_ name: String, _ values: [String]) {
             let i = node.index { $0.matches(name) } ?? node.content.count
             node.remove { $0.matches(name) }; node.content.insert(contentsOf: values.map { .node(ODFNode(name, text: $0).markup) }, at: min(i, node.content.count))
         }
-        func one(_ value: String?) -> [String] { value.map { [$0] } ?? [] }
-        if m.title != old.title { set("dc:title", one(m.title)) }
-        if m.subject != old.subject { set("dc:subject", one(m.subject)) }
-        if m.description != old.description { set("dc:description", one(m.description)) }
-        if m.keywords != old.keywords { set("meta:keyword", one(m.keywords)) }
-        if m.creator != old.creator {
-            let hasInitial = node.child("initial-creator", ns: ODF.meta) != nil
-            if m.creator == nil || !hasInitial { set("dc:creator", one(m.creator)) }
-            if hasInitial { set("meta:initial-creator", one(m.creator)) }
+        ODPWriter.losses(m, since: old, context.warnings)
+        // 読めない値を消さないように、変えた項目だけを書く。作った人と保存した人は、組で意味が決まる。
+        let people = ["meta:initial-creator", "dc:creator"], changesPeople = m.creator != old.creator || m.lastModifiedBy != old.lastModifiedBy
+        for (new, old) in zip(try ODPWriter.properties(m), try ODPWriter.properties(old)) where people.contains(new.name) ? changesPeople : new.value != old.value {
+            set(new.name, new.value.map { [$0] } ?? [])
         }
         patch.replace(range, with: Data(node.xml(in: patch.root.namespaces).utf8)); patched["meta.xml"] = patch.data
     }

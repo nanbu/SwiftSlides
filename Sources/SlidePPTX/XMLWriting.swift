@@ -237,11 +237,9 @@ struct PPTXXML {
 
     static func groupHeader() -> String { "<p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>" }
     static func envelope(_ tag: String, _ body: String, strict: Bool = false) -> String { "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:\(tag) xmlns:a=\"\(strict ? NS.strictA : NS.a)\" xmlns:r=\"\(strict ? NS.strictR : NS.r)\" xmlns:p=\"\(strict ? NS.strictP : NS.p)\">\(body)</p:\(tag)>" }
-    static func core(_ metadata: Metadata) -> String {
-        var body = ""
-        for (key,value) in [("title",metadata.title),("subject",metadata.subject),("creator",metadata.creator),("description",metadata.description)] { if let value { body += "<dc:\(key)>\(escapeXML(value))</dc:\(key)>" } }
-        if let keywords = metadata.keywords { body += "<cp:keywords>\(escapeXML(keywords))</cp:keywords>" }
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><cp:coreProperties xmlns:cp=\"\(NS.core)\" xmlns:dc=\"\(NS.dc)\">\(body)</cp:coreProperties>"
+    static func core(_ metadata: Metadata) throws -> String {
+        let body = try CoreProperty.all.compactMap { property in try property.value(metadata).map { property.xml($0) } }.joined()
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><cp:coreProperties \(CoreProperty.namespaces)>\(body)</cp:coreProperties>"
     }
     func theme(_ theme: Theme) throws -> String {
         let colors = try ThemeColors.slots.map { name, slot in

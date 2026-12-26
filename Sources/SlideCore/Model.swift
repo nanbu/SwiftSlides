@@ -294,10 +294,34 @@ public struct Slide: Sendable, Hashable, Codable, Identifiable {
 public struct Metadata: Sendable, Hashable, Codable {
     public var title: String?
     public var subject: String?
+    /// 最初に作った人。
     public var creator: String?
     public var description: String?
     public var keywords: String?
-    public init(title: String? = nil, subject: String? = nil, creator: String? = nil, description: String? = nil, keywords: String? = nil) { self.title = title; self.subject = subject; self.creator = creator; self.description = description; self.keywords = keywords }
+    /// 最後に保存した人。
+    public var lastModifiedBy: String?
+    public var created: Date?
+    public var modified: Date?
+    public var lastPrinted: Date?
+    /// 保存した回数など、文書が持つ改訂の番号。ODPには0以上の整数だけを保存できる。
+    public var revision: String?
+    /// `ja-JP`のような言語タグ。
+    public var language: String?
+    /// ODPには保存できない。
+    public var category: String?
+    /// 「下書き」「最終版」などの状態。ODPには保存できない。
+    public var contentStatus: String?
+    /// ODPには保存できない。
+    public var version: String?
+    /// ODPには保存できない。
+    public var identifier: String?
+    public init(title: String? = nil, subject: String? = nil, creator: String? = nil, description: String? = nil, keywords: String? = nil, lastModifiedBy: String? = nil,
+                created: Date? = nil, modified: Date? = nil, lastPrinted: Date? = nil, revision: String? = nil, language: String? = nil,
+                category: String? = nil, contentStatus: String? = nil, version: String? = nil, identifier: String? = nil) {
+        self.title = title; self.subject = subject; self.creator = creator; self.description = description; self.keywords = keywords; self.lastModifiedBy = lastModifiedBy
+        self.created = created; self.modified = modified; self.lastPrinted = lastPrinted; self.revision = revision; self.language = language
+        self.category = category; self.contentStatus = contentStatus; self.version = version; self.identifier = identifier
+    }
 }
 /// 形式中立のスライド文書。読み取った原本は値と共に保持される。
 public struct Presentation: Sendable {

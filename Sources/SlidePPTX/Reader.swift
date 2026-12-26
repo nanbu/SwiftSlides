@@ -134,8 +134,9 @@ struct PPTXReader {
         guard let part = roots.values.first(where: { $0.type == "core-properties" })?.path else { return .init() }
         let root = try tree(part)
         guard root.namespace == NS.core, root.name == "coreProperties" else { throw SlideError.corruptedPackage("不正なcore metadata") }
-        func text(_ name: String) -> String? { root.children.first { $0.namespace == NS.dc && $0.name == name }?.text }
-        return .init(title: text("title"), subject: text("subject"), creator: text("creator"), description: text("description"), keywords: root.children.first { $0.namespace == NS.core && $0.name == "keywords" }?.text)
+        var result = Metadata()
+        for property in CoreProperty.all { property.read(root.children.first { $0.namespace == property.namespace && $0.name == property.name }?.text, into: &result) }
+        return result
     }
     func slideSize() throws -> Size { try header().1 }
     func inspect() throws -> PresentationSummary {

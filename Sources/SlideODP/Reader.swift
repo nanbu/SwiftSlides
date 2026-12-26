@@ -86,7 +86,13 @@ struct ODPDocument: Sendable {
             let meta = try tree("meta.xml",rootName:"document-meta")
             if let node = meta.child("meta",ns:ODF.office) {
                 metadata.title = node.child("title",ns:NS.dc)?.text; metadata.subject = node.child("subject",ns:NS.dc)?.text
-                metadata.creator = (node.child("initial-creator",ns:ODF.meta) ?? node.child("creator",ns:NS.dc))?.text; let keywords = node.children(ODF.meta,"keyword").map(\.text); metadata.keywords = keywords.isEmpty ? nil : keywords.joined(separator:", "); metadata.description = node.child("description",ns:NS.dc)?.text
+                let author = node.child("initial-creator",ns:ODF.meta)?.text, modifier = node.child("creator",ns:NS.dc)?.text
+                // 空の`initial-creator`は、作った人が分からないことを表す。
+                metadata.creator = author == "" ? nil : author ?? modifier; metadata.lastModifiedBy = modifier
+                metadata.created = DocumentDate.date(node.child("creation-date",ns:ODF.meta)?.text); metadata.modified = DocumentDate.date(node.child("date",ns:NS.dc)?.text)
+                metadata.lastPrinted = DocumentDate.date(node.child("print-date",ns:ODF.meta)?.text)
+                metadata.revision = node.child("editing-cycles",ns:ODF.meta)?.text; metadata.language = node.child("language",ns:NS.dc)?.text
+                let keywords = node.children(ODF.meta,"keyword").map(\.text); metadata.keywords = keywords.isEmpty ? nil : keywords.joined(separator:", "); metadata.description = node.child("description",ns:NS.dc)?.text
             }
         }
         let parts = archive.paths.map { path -> PackagePart in let e = archive.entries[path]!; return .init(path:path,contentType:types[path].flatMap { $0.isEmpty ? Asset.contentType(forExtension:String(path.split(separator:".").last ?? "")) : $0 },compressedSize:e.compressedSize,expandedSize:e.expandedSize) }

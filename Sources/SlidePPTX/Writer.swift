@@ -378,7 +378,7 @@ final class PPTXWriter {
         try updateMacros(main:main,rels:mainRels,original:nil)
         let mainNode = try parse(main); mainNode.set("firstSlideNum",presentation.firstSlideNumber.map(String.init)); try registerClonedMasters(mainNode, rels: mainRels, strict: false); put(main, mainNode.xml)
         try saveRelationships(main,mainRels)
-        put("docProps/core.xml",PPTXXML.core(presentation.metadata),type:"application/vnd.openxmlformats-package.core-properties+xml")
+        put("docProps/core.xml",try PPTXXML.core(presentation.metadata),type:"application/vnd.openxmlformats-package.core-properties+xml")
         let rootRels = try relationships(""); try addRelationship(rootRels,type:"officeDocument",target:"/"+main); try addRelationship(rootRels,type:NS.rels+"/metadata/core-properties",target:"/docProps/core.xml"); try saveRelationships("",rootRels)
         try contentTypes()
     }
@@ -479,15 +479,19 @@ final class PPTXWriter {
         let path = try package.relationships(from:"").values.first { $0.type == "core-properties" }?.path
         if let path {
             let node = try parse(path)
-            let values = [("title",presentation.metadata.title),("subject",presentation.metadata.subject),("creator",presentation.metadata.creator),("description",presentation.metadata.description),("keywords",presentation.metadata.keywords)]
-            for (name,value) in values {
-                let uri = name == "keywords" ? NS.core : NS.dc
-                if let existing = node.children.first(where:{$0.name == name && $0.namespace == uri}) { existing.content = value.map { [.text($0)] } ?? []; if value == nil { node.content.removeAll { if case .node(let n) = $0 { n === existing } else { false } } } }
-                else if let value { node.content.append(.node(try MarkupNode.parse(Data("<ss:\(name) xmlns:ss=\"\(uri)\">\(escapeXML(value))</ss:\(name)>".utf8),part:path,limits:.init()))) }
+            // 読めない値を消さないように、変えた項目だけを書く。
+            for property in CoreProperty.all {
+                let value = try property.value(presentation.metadata)
+                guard value != (try property.value(storage.originalMetadata)) else { continue }
+                let existing = node.children.first { $0.name == property.name && $0.namespace == property.namespace }
+                if let value {
+                    let new = try MarkupNode.parse(Data("<ss \(CoreProperty.namespaces)>\(property.xml(value))</ss>".utf8), part: path, limits: .init()).children[0]
+                    if let existing { existing.content = new.content } else { node.content.append(.node(new)) }
+                } else { node.content.removeAll { if case .node(let child) = $0 { child === existing } else { false } } }
             }
             put(path,node.xml)
         } else {
-            let new = unique("docProps","xml"); put(new,PPTXXML.core(presentation.metadata),type:"application/vnd.openxmlformats-package.core-properties+xml")
+            let new = unique("docProps","xml"); put(new,try PPTXXML.core(presentation.metadata),type:"application/vnd.openxmlformats-package.core-properties+xml")
             let root = try relationships(""); try addRelationship(root,type:NS.rels+"/metadata/core-properties",target:"/"+new); try saveRelationships("",root)
         }
     }
