@@ -14,7 +14,7 @@ final class ODPPageParser {
     let part: String
     /// 直接の値だけでなく、継承した値も返すか。別の形式へ変換するときに使う。
     let resolves: Bool
-    let warnings = WarningCollector()
+    let warnings = WarningCollector(stage: .read)
     var ids: Set<String> = []
     var nextID = 0
     var reservedIDs: Set<String> = []
@@ -30,13 +30,13 @@ final class ODPPageParser {
     init(archive: PackageArchive, styles: ODPStyleIndex, options: ReadOptions, slideID: String, contentTypes: [String: String], pageIDs: [String: String] = [:], part: String = "content.xml", resolves: Bool = false) {
         self.archive = archive; self.styles = styles; self.options = options; self.slideID = slideID; self.contentTypes = contentTypes; self.pageIDs = pageIDs; self.part = part; self.resolves = resolves
     }
-    func warn(_ node: MarkupNode, _ message: String, code: SlideWarning.Code = .unsupportedContent, id: String? = nil, feature: FeatureID? = nil) {
+    func warn(_ node: MarkupNode, _ message: String, code: DiagnosticCode = .unsupportedContent, id: String? = nil, feature: FeatureID? = nil) {
         warnings.add(code, part: part, element: node.name, message: message, feature: feature, slideID: slideID, elementID: id)
     }
     private static func identifier(_ node: MarkupNode) -> String? { node.odf("http://www.w3.org/XML/1998/namespace", "id") ?? node.odf(ODF.draw, "id") }
     func reserve(_ node: MarkupNode) { if let id = Self.identifier(node) { reservedIDs.insert(id) }; node.children.forEach(reserve) }
 
-    func read(_ node: MarkupNode, descriptor: SlideDescriptor) throws -> (slide: Slide, warnings: [SlideWarning]) {
+    func read(_ node: MarkupNode, descriptor: SlideDescriptor) throws -> (slide: Slide, warnings: [SlideDiagnostic]) {
         reserve(node)
         var elements: [Element] = [], notes: TextBody?
         for child in node.children {

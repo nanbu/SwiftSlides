@@ -201,7 +201,7 @@ func asyncAPIs(_ p: Presentation, _ bytes: Data, _ url: URL) async throws {
     let saved = try await p.write(to: url, using: plan)
     print(read.warnings, summary.slideCount, reader.summary.slideCount, result.warnings, saved.warnings)
 }
-func convertAPI(_ source: URL, _ output: URL) async throws -> [SlideWarning] {
+func convertAPI(_ source: URL, _ output: URL) async throws -> [SlideDiagnostic] {
     _ = try await CodecSet.all.convert(source, to: output, as: .pptx)
     return try await Presentation.convert(source, to: output, as: .odp, writeOptions: .init(losses: .allow(["ANI-005"]))).warnings
 }

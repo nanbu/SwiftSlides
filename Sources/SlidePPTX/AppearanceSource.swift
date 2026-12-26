@@ -105,12 +105,12 @@ enum PPTXAppearance {
         "rtl": "TXT-015", "eaLnBrk": "TXT-016", "latinLnBrk": "TXT-016", "hangingPunct": "TXT-016", "defTabSz": "TXT-008", "fontAlgn": "TXT-008", "marR": "TXT-008", "rot": "TXT-015", "rtlCol": "TXT-017", "anchorCtr": "TXT-014", "upright": "TXT-015",
         "spcFirstLastPara": "TXT-014", "forceAA": "TXT-014", "compatLnSpc": "TXT-014", "vertOverflow": "TXT-014", "horzOverflow": "TXT-014", "fromWordArt": "TXT-014", "prstTxWarp": "TXT-019"]
     /// 読み取り時の警告と、モデルに現れないパーツから、変換先に残らない内容を挙げる。
-    private static func losses(_ presentation: Presentation) -> [SlideWarning] {
+    private static func losses(_ presentation: Presentation) -> [SlideDiagnostic] {
         var result = presentation.readWarnings.filter { warning in
             guard warning.code == .unsupportedContent || warning.code == .uninterpretedFormatting else { return false }
             if let feature = warning.feature?.rawValue, covered.contains(feature) || covered.contains(String(feature.prefix(3))) { return false }
-            return !coveredElements.contains(warning.element)
-        }.map { warning in var value = warning; value.feature = warning.feature ?? features[warning.element]; return value }
+            return !coveredElements.contains(warning.location.sourceElement)
+        }.map { warning in var value = warning; value.feature = warning.feature ?? features[warning.location.sourceElement]; return value }
         for (prefix, feature, message) in [("customXml/", "OBJ-009", "カスタムXML"), ("docProps/custom.xml", "MTA-002", "独自のプロパティ"), ("ppt/fonts/", "IMG-009", "埋め込みフォント"),
                                            ("ppt/handoutMasters/", "DOC-010", "配布資料マスター"), ("ppt/tags/", "OBJ-009", "タグ")] as [(String, FeatureID, String)] {
             if let part = presentation.packageParts.first(where: { $0.path.hasPrefix(prefix) }) { result.append(.init(code: .unsupportedPart, part: part.path, element: "part", message: message, feature: feature)) }

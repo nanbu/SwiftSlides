@@ -107,7 +107,7 @@ public struct PreservationSummary: Sendable, Equatable, Codable {
     /// 現在のモデル内にある、種類を解釈していない要素。グループ内も含む。
     public let opaqueElementCount: Int
     /// 読取時の診断。現在の編集内容の診断ではない。
-    public let warningCounts: [SlideWarning.Code: Int]
+    public let warningCounts: [DiagnosticCode: Int]
 }
 
 extension Presentation {
@@ -118,7 +118,7 @@ extension Presentation {
             if case .opaque = element.content { opaque += 1 }
             pending.append(contentsOf: element.children)
         }
-        var counts: [SlideWarning.Code: Int] = [:]
+        var counts: [DiagnosticCode: Int] = [:]
         for warning in readWarnings { counts[warning.code, default: 0] += warning.count }
         return .init(sourceFormat: sourceFormat, hasOriginal: storage != nil,
                      originalBytes: storage?.data.count ?? 0, retainedPartCount: storage?.archive.paths.count ?? 0,

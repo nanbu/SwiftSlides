@@ -38,7 +38,7 @@ extension Presentation {
 struct KeynoteSource: NativeSlideSource {
     var cacheStatistics: ReadingCacheStatistics? { archive.cacheStatistics.adding(index.cacheStatistics) }
     let data: Data, archive: PackageArchive, options: ReadOptions, index: KeynoteObjectIndex, slideIDs: [UInt64], hidden: [UInt64:Bool], summary: PresentationSummary
-    let dataReferences: [KeynoteDataReference], warnings: [SlideWarning]
+    let dataReferences: [KeynoteDataReference], warnings: [SlideDiagnostic]
     var inventory: KeynoteInventory { get throws { try .init(objects:index.locations.map { try index.object($0) },dataReferences:dataReferences,warnings:warnings) } }
     let assets: [UInt64:String]
     var slideDescriptors: [SlideDescriptor] { slideIDs.enumerated().map { .init(id:String($0.element),index:$0.offset) } }
@@ -92,7 +92,7 @@ struct KeynoteSource: NativeSlideSource {
                 dataReferences.append(try .init(id:id,path:assets[id],remoteURL:Self.string(f,7),fields:f,rawData:field.bytes ?? Data()))
             }
         }
-        var warnings:[SlideWarning]=[.init(code:.unsupportedContent,part:"Index/Document.iwa",element:"IWA",message:"Keynoteの未解釈書式・式tokenの追加属性・固有build・未知objectをwire索引に保持します。全機能の意味解釈・外観は未検証")]
+        var warnings:[SlideDiagnostic]=[.init(code:.unsupportedContent,part:"Index/Document.iwa",element:"IWA",message:"Keynoteの未解釈書式・式tokenの追加属性・固有build・未知objectをwire索引に保持します。全機能の意味解釈・外観は未検証")]
         for object in objects {
             let missing=object.objectReferences.filter { index.byID[$0] == nil }
             if !missing.isEmpty { warnings.append(.init(code:.unsupportedContent,part:object.part,element:"object \(object.id)",message:"未知object参照が未解決: \(missing)")) }
@@ -129,9 +129,9 @@ struct KeynoteSource: NativeSlideSource {
         }
         return try attributedText(strings,storage:o)
     }
-    func nativeSlide(at index:Int) throws -> (slide: Slide, warnings: [SlideWarning]) {
+    func nativeSlide(at index:Int) throws -> (slide: Slide, warnings: [SlideDiagnostic]) {
         guard slideIDs.indices.contains(index) else { throw SlideError.invalidModel("Keynote slide index範囲外") }
-        let id=slideIDs[index],o=try object(id);var ids=Set<UInt64>(),warnings:[SlideWarning]=[],textBudget=0,cellBudget=0
+        let id=slideIDs[index],o=try object(id);var ids=Set<UInt64>(),warnings:[SlideDiagnostic]=[],textBudget=0,cellBudget=0
         func element(_ id:UInt64,depth:Int) throws -> Element {
             try OperationCancellation.check()
             guard depth < options.limits.maxXMLDepth,ids.insert(id).inserted else { throw SlideError.corruptedPackage("Keynote drawable循環/重複") }

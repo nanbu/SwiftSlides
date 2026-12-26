@@ -41,17 +41,17 @@ final class ODPPageEditor {
 
     /// 警告を残さずに書き出す。
     func quietly<T>(_ body: () throws -> T) rethrows -> T {
-        let warnings = context.warnings; context.warnings = .init(); defer { context.warnings = warnings }
+        let warnings = context.warnings; context.warnings = .init(stage: .write); defer { context.warnings = warnings }
         return try body()
     }
     /// 元の値と新しい値を同じ規則で書き出す。元からある損失は、新しい損失に数えない。
     func pair<T>(_ before: () throws -> T, _ after: () throws -> T) throws -> (old: T, new: T) {
-        func key(_ warning: SlideWarning) -> [String] { [warning.message, warning.element, warning.feature.map { "\($0)" } ?? ""] }
+        func key(_ warning: SlideDiagnostic) -> [String] { [warning.message, warning.location.sourceElement, warning.feature.map { "\($0)" } ?? ""] }
         let warnings = context.warnings
         defer { context.warnings = warnings; (context.shapeIDs, context.connectionTargets) = links.new }
-        context.warnings = .init(); (context.shapeIDs, context.connectionTargets) = links.old
+        context.warnings = .init(stage: .write); (context.shapeIDs, context.connectionTargets) = links.old
         let first = try before(), known = Set(context.warnings.result.map(key))
-        context.warnings = .init(); (context.shapeIDs, context.connectionTargets) = links.new
+        context.warnings = .init(stage: .write); (context.shapeIDs, context.connectionTargets) = links.new
         let second = try after()
         for warning in context.warnings.result where !known.contains(key(warning)) { warnings.add(warning) }
         return (first, second)

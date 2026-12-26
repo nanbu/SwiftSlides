@@ -128,7 +128,7 @@ func keynoteFormulaMergeAndAxes(_ name: String) throws {
 @Test func keynoteMediaKeepsItsPlayback() async throws {
     let deck = try Presentation(data: fixture("native-media.keynote.zip"))
     func media(_ slide: Int, _ element: Int) throws -> Media { try #require(deck.slides[slide].elements[element].media) }
-    func notes(_ id: String) -> [FeatureID?] { deck.readWarnings.filter { $0.elementID == id && $0.element == "media" }.map(\.feature) }
+    func notes(_ id: String) -> [FeatureID?] { deck.readWarnings.filter { $0.location.elementID == id && $0.location.sourceElement == "media" }.map(\.feature) }
     let video = try media(0, 0), audio = try media(0, 1), plain = try media(0, 2)
     #expect(video.kind == .video && video.playback.trimStart == .seconds(2) && video.playback.volume == 0.5 && video.playback.loops && video.playback.slideCount == 999 && video.playback.start == .onClick)
     #expect(try video.poster.map { try deck.data(for: $0.asset) } == fixture("fixture.png"))
@@ -145,7 +145,7 @@ func keynoteFormulaMergeAndAxes(_ name: String) throws {
     #expect(try media(1, 2).playback == .init(start: .automatically) && notes("35") == ["MED-003"])
     let reader = try SlideReader(data: fixture("native-media.keynote.zip"))
     let read = try await reader.readSlides()
-    #expect(read.map(\.slide) == deck.slides && read.flatMap(\.warnings).filter { $0.element == "media" } == deck.readWarnings.filter { $0.element == "media" })
+    #expect(read.map(\.slide) == deck.slides && read.flatMap(\.warnings).filter { $0.location.sourceElement == "media" } == deck.readWarnings.filter { $0.location.sourceElement == "media" })
 }
 @Test func keynoteMediaConvertsWithItsPlayback() throws {
     let deck = try Presentation(data: fixture("native-media.keynote.zip"))
@@ -154,10 +154,10 @@ func keynoteFormulaMergeAndAxes(_ name: String) throws {
     let first = try #require(slides[0].elements[0].media?.playback), audio = try #require(slides[0].elements[1].media?.playback)
     #expect(first.trimStart == .seconds(2) && first.volume == 0.5 && first.loops && first.start == .onClick && first.slideCount == 1 && audio.slideCount == 999)
     #expect(slides[0].elements[2].media?.playback.start == .automatically && slides[1].elements[1].media?.kind == .audio)
-    #expect(result.warnings.filter { $0.elementID == "30" && $0.message.contains("次のスライド") }.map(\.code) == [.droppedContent])
+    #expect(result.warnings.filter { $0.location.elementID == "30" && $0.message.contains("次のスライド") }.map(\.code) == [.droppedContent])
     // 直前の動きが残らない音声は、スライドを開くと始まる。
     #expect(audio.start == .automatically && slides[1].elements[1].media?.playback.start == .automatically)
-    #expect(result.warnings.filter { $0.feature == "MED-004" }.map(\.elementID) == ["31", "33", "34"])
+    #expect(result.warnings.filter { $0.feature == "MED-004" }.map(\.location.elementID) == ["31", "33", "34"])
     // 音声の始まる位置は、変換できない動きに数えない。
     #expect(result.warnings.filter { $0.feature == "ANI-005" }.map(\.message) == ["型で表せない動きDissolveは変換できません"])
 }
@@ -269,7 +269,7 @@ func legacyXMLReadOnlyCodecs(_ input: (String, PresentationFormat, String)) thro
     let tokens = try #require(table.rows[1][2].nativeFormula).tokens
     #expect(tokens.map(\.kind) == ["CELL_REFERENCE_NODE", "CELL_REFERENCE_NODE", "ADDITION_NODE"])
     #expect(tokens[0].row == 1 && tokens[0].column == 0 && tokens[1].row == 1 && tokens[1].column == 1)
-    #expect(!p.readWarnings.contains { $0.element == "table" })
+    #expect(!p.readWarnings.contains { $0.location.sourceElement == "table" })
 }
 
 @Test(arguments: ["1.2", "1.3", "1.4"])

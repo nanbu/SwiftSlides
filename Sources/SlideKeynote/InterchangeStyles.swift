@@ -4,7 +4,7 @@ import SlideCore
 /// ひとつの文書を書く間に使う資源・識別子・警告。
 final class KIFContext {
     let presentation: Presentation
-    let warnings = WarningCollector()
+    let warnings = WarningCollector(stage: .write)
     var palette: Palette
     var theme: Theme
     var slideID: String?

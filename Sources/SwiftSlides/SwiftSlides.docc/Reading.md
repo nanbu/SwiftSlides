@@ -30,7 +30,7 @@ Swift 6.4 / Swift 6言語モード。同期codec契約に加え、read / inspect
 
 `capabilities.capability(for:operation:profile:)`は機能ID・操作・プロファイルが一致する宣言とfixtureの証拠を返します。StrictとTransitionalは別々に照会し、未掲載はunverifiedです。証拠は回帰テストの定義への参照で、実アプリ互換性の保証ではありません。
 
-`ReadResult.diagnostics`と`WriteResult.diagnostics`はwarningsの構造化投影です。安定コード、read/write段階、処理内容、判明した機能IDと位置、件数を返します。位置のsourceElementはXML名等であり、モデルelementIDとは別です。
+`ReadResult.warnings`と`WriteResult.warnings`は`SlideDiagnostic`の配列です。安定コード、read/write段階、処理内容、判明した機能IDと位置、件数を返します。位置のsourceElementはXML名等であり、モデルelementIDとは別です。
 
 
 ## ODPと選択reader

@@ -83,7 +83,7 @@ extension Model3DDocument {
             return .init(name:item["name"]?.string,samplers:samplers,channels:channels,source:item)
         }
     } }
-    public var warnings: [SlideWarning] {
+    public var warnings: [SlideDiagnostic] {
         unresolvedResources.map { .init(code:.unsupportedContent,part:$0,element:"buffer",message:"3D外部資源が未供給です") }
         + requiredExtensions.map { .init(code:.unsupportedContent,part:"model",element:$0,message:"glTF必須extensionの意味は原本に保持します。標準属性の解釈と区別してください") }
     }

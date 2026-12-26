@@ -221,7 +221,7 @@ let result = try deck.write(to: output, using: plan)
 
 ### 結果と診断
 
-`ReadResult`はPresentationとdiagnostics、`WriteResult`はDataとdiagnostics（既存warningsは維持）。ファイル・ストリーム保存はData全体を返す必要のない`SaveResult`を追加する。`ConversionResult`は読取・保存の両診断とconversion planを持つ。0.1.0で旧data()入口を削除し、保存bytesと警告を持つ結果型を使う。
+`ReadResult`はPresentationとwarnings、`WriteResult`はDataとwarnings。どちらも`SlideDiagnostic`の配列。ファイル・ストリーム保存はData全体を返す必要のない`SaveResult`を追加する。`ConversionResult`は読取・保存の両診断とconversion planを持つ。0.1.0で旧data()入口を削除し、保存bytesと警告を持つ結果型を使う。
 
 診断はstable code/FeatureID、severity、stage、subject、slide/element/part/field位置、action、loss domain、count、説明を持つ。安定コードはRawRepresentableのstructで拡張可能にする。保持・未解決・未検証・書換え・損失を区別し、表示文言をプログラム判定に使わない。
 
@@ -256,7 +256,7 @@ let writer = try StreamingWriter(to: output, as: .pptx, size: .widescreen)
 do {
     for slide in generatedSlides { try writer.append(slide) }
     let result = try writer.close()
-    consume(result.diagnostics)
+    consume(result.warnings)
 } catch {
     try writer.cancel()
     throw error

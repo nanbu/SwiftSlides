@@ -175,7 +175,7 @@ func projectionPreservesSourceAndRefusesUnsupportedEdits(_ name: String) throws 
     }
     let p = try Presentation(data:noDrawing)
     #expect(p.native.slides[0].elements[2].diagram?.dataTexts == ["Data text"])
-    #expect(p.readDiagnostics.contains { $0.feature == "OBJ-001" && $0.message.contains("ありません") })
+    #expect(p.readWarnings.contains { $0.feature == "OBJ-001" && $0.message.contains("ありません") })
     #expect(try p.write().data == noDrawing)
     let missing = try changedFixture("reading-models.pptx") { $0.removeValue(forKey:"ppt/charts/readingChart.xml") }
     #expect(throws:SlideError.self) { try Presentation(data:missing) }
@@ -232,8 +232,8 @@ func fieldAndSpacingEditsKeepRunsAndStrictNamespace(_ name: String) throws {
         parts["ppt/slides/slide1.xml"] = Data(xml.utf8)
     }
     let p = try Presentation(data:changed)
-    #expect(p.readDiagnostics.contains { $0.feature == "TXT-020" })
-    #expect(p.readDiagnostics.contains { $0.feature == "GEO-004" })
+    #expect(p.readWarnings.contains { $0.feature == "TXT-020" })
+    #expect(p.readWarnings.contains { $0.feature == "GEO-004" })
     #expect(p.native.slides[0].elements[0].customGeometry?.guides.first?.formula == "val 20")
     #expect(try p.write().data == changed)
     let noCache = try changedFixture("reading-models.pptx") { parts in
@@ -244,7 +244,7 @@ func fieldAndSpacingEditsKeepRunsAndStrictNamespace(_ name: String) throws {
     let withoutCache = try Presentation(data:noCache)
     let data = withoutCache.native.slides[0].elements[1].chart?.groups[0].series[0].categories
     #expect(data?.formula == "Sheet1!A1:A3" && data?.source == .stringReference && data?.points.isEmpty == true)
-    #expect(withoutCache.readDiagnostics.contains { $0.feature == "CHT-004" })
+    #expect(withoutCache.readWarnings.contains { $0.feature == "CHT-004" })
     let percent = Color.value(.init(base:.sRGB("000000"),transforms:[.init(name:"alpha",value:"50%")]))
     #expect(ColorResolver.resolve(percent).color?.alpha == 0.5)
 }

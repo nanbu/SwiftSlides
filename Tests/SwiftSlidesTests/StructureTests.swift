@@ -81,7 +81,7 @@ private func connection(_ root: MarkupNode, _ name: String) -> [String?] { let n
     // 接続先を動かすと、離れたことだけを知らせる。
     var q = p; q.slides[0].elements[1].frame?.y = 40
     var result = try q.write()
-    #expect(result.warnings.map(\.code) == [.connectorDetached] && result.warnings[0].elementID == ids[2] && result.warnings[0].feature == "GEO-005")
+    #expect(result.warnings.map(\.code) == [.connectorDetached] && result.warnings[0].location.elementID == ids[2] && result.warnings[0].feature == "GEO-005")
     // 元から離れている線は、ほかの編集のたびに知らせない。
     var r = try Presentation(data: result.data); r.slides[0].elements[0].name = "名前"
     #expect(try r.write().warnings.isEmpty)

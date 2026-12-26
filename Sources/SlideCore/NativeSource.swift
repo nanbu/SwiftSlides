@@ -55,7 +55,7 @@ extension Presentation {
 
 /// 元形式の値を一枚ずつ組み立てる読み取り元。共通モデルへの変換はここだけで行う。
 package protocol NativeSlideSource: PresentationSlideSource {
-    func nativeSlide(at index: Int) throws -> (slide: NativeDetails.Slide, warnings: [SlideWarning])
+    func nativeSlide(at index: Int) throws -> (slide: NativeDetails.Slide, warnings: [SlideDiagnostic])
     func contentType(of path: String) -> String?
 }
 extension NativeSlideSource {

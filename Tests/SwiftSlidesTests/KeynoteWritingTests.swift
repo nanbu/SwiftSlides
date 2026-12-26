@@ -27,7 +27,7 @@ private struct JSON: CustomStringConvertible {
         return items.flatMap { $0.all(name) }
     }
 }
-private struct Written { var main: JSON; var archive: PackageArchive; var warnings: [SlideWarning]
+private struct Written { var main: JSON; var archive: PackageArchive; var warnings: [SlideDiagnostic]
     /// 奥から手前の順の、スライドの要素。
     func objects(_ slide: Int = 0) -> [JSON] { main["slides.\(slide).contents"].items.map { $0["object"] } }
 }
@@ -44,7 +44,7 @@ private func picture() throws -> Image { try Image(data: fixture("fixture.png"))
 private func gif(frames: Int) -> Data {
     Data([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0x80, 0, 0, 0, 0, 0, 255, 255, 255] + (0..<frames).flatMap { _ in [0x21, 0xF9, 4, 0, 10, 0, 0, 0, 0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0] as [UInt8] } + [0x3B])
 }
-private func losses(_ warnings: [SlideWarning]) -> [SlideWarning] { warnings.filter { [.droppedContent, .substitutedContent].contains($0.code) } }
+private func losses(_ warnings: [SlideDiagnostic]) -> [SlideDiagnostic] { warnings.filter { [.droppedContent, .substitutedContent].contains($0.code) } }
 
 // MARK: パッケージ
 
@@ -289,7 +289,7 @@ private func losses(_ warnings: [SlideWarning]) -> [SlideWarning] { warnings.fil
 
 // MARK: グラフ
 
-private func chart(_ chart: Chart) throws -> (kind: String, value: JSON, warnings: [SlideWarning]) {
+private func chart(_ chart: Chart) throws -> (kind: String, value: JSON, warnings: [SlideDiagnostic]) {
     var slide = Slide(); slide.addChart(chart, frame: .init(x: 40, y: 50, width: 400, height: 300)); let result = try written(.init(slides: [slide])), object = result.objects()[0]["chart"]
     return (object.keys.first ?? "", object[object.keys.first ?? ""], result.warnings)
 }

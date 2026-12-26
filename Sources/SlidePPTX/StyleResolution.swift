@@ -181,7 +181,7 @@ extension PPTXReader {
             if let value { background=value;origins["background"]=origin }
         }
         let map=slide.colorMapOverride ?? (slide.usesMasterColorMapping == true ? master?.colorMap : layout?.colorMapOverride ?? master?.colorMap) ?? [:]
-        issues += reader.warnings.result.map { $0.diagnostic(stage:.read) }
+        issues += reader.warnings.result
         result.id=elementID
         var conversion=conversion
         return .init(element:try conversion.element(result),details:result,background:conversion.fill(background),colorMap:map,origins:origins,diagnostics:issues,theme:theme)

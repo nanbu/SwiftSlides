@@ -31,7 +31,7 @@ do {
     case "read-json":
         let p = try Presentation(contentsOf:URL(filePath:first))
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted,.sortedKeys]
-        let snapshot = ReadSnapshot(format:p.sourceFormat,size:p.size,metadata:p.metadata,slides:p.slides,masters:p.masters,diagnostics:p.readDiagnostics)
+        let snapshot = ReadSnapshot(format:p.sourceFormat,size:p.size,metadata:p.metadata,slides:p.slides,masters:p.masters,diagnostics:p.readWarnings)
         print(String(decoding:try encoder.encode(snapshot),as:UTF8.self))
     case "details-json":
         let p = try Presentation(contentsOf:URL(filePath:first))

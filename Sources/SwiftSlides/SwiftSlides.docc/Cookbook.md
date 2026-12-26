@@ -320,13 +320,13 @@ for evidence in font.evidence {
 }
 
 let result = try Presentation.read(contentsOf: URL(filePath: "input.pptx"))
-for diagnostic in result.diagnostics {
-    print(diagnostic.code.rawValue, diagnostic.stage, diagnostic.action,
-          diagnostic.feature?.rawValue as Any, diagnostic.location, diagnostic.count)
+for warning in result.warnings {
+    print(warning.code.rawValue, warning.stage, warning.action,
+          warning.feature?.rawValue as Any, warning.location, warning.count)
 }
 ```
 
-機能IDは機能台帳と共通です。未掲載の機能・操作・プロファイルはunverifiedとし、別の証拠を転用しません。fixtureの証拠は回帰テストの定義で、実アプリ互換性を証明するものではありません。診断はwarningsと同じ件数を保持し、判明した位置だけを返します。保存結果にも`diagnostics`があります。
+機能IDは機能台帳と共通です。未掲載の機能・操作・プロファイルはunverifiedとし、別の証拠を転用しません。fixtureの証拠は回帰テストの定義で、実アプリ互換性を証明するものではありません。警告は判明した位置だけを返します。種類は`warning.code == .droppedContent`のように比べます。保存結果にも`warnings`があります。
 
 ## 個別の形式だけリンクする
 
@@ -418,7 +418,7 @@ let first = try await reader.slide(id: reader.slideDescriptors[0].id)
 print(first.slide.plainText)
 
 for try await item in try reader.slides(selection: .all) {
-    print(item.slide.id, item.slide.plainText, item.diagnostics)
+    print(item.slide.id, item.slide.plainText, item.warnings)
 }
 ```
 
@@ -600,7 +600,7 @@ swift run swiftslides details-json source.pptx > details.json
 ```swift
 import SlideDecrypt // SwiftSlidesも再export。復号が不要ならimport SwiftSlides。
 let result = try await Presentation.read(contentsOf: input, password: password)
-print(result.presentation.slides.count, result.diagnostics)
+print(result.presentation.slides.count, result.warnings)
 let protection = Decryption.capabilities(for: .keynote)
 // 復号snapshotのPPTX保存は平文。再暗号化しない。
 ```
@@ -612,7 +612,7 @@ let inventory = try presentation.readKeynoteObjects()
 for object in inventory.objects {
     print(object.id, object.type, object.objectReferences, object.dataReferences)
 }
-print(inventory.dataReferences, inventory.diagnostics)
+print(inventory.dataReferences, inventory.warnings)
 ```
 
 PPTXの実効継承を限定解決する場合:

@@ -24,7 +24,7 @@ struct ODPDocument: Sendable {
     let pageIndex: ODPPageIndex
     let descriptors: [SlideDescriptor]
     let summary: PresentationSummary
-    let initialWarnings: [SlideWarning]
+    let initialWarnings: [SlideDiagnostic]
     /// 最初のページのマスターページの名前。
     let firstMaster: String?
     /// ページから名前で参照する、日付とフッターの文字。
@@ -97,7 +97,7 @@ struct ODPDocument: Sendable {
         }
         let parts = archive.paths.map { path -> PackagePart in let e = archive.entries[path]!; return .init(path:path,contentType:types[path].flatMap { $0.isEmpty ? Asset.contentType(forExtension:String(path.split(separator:".").last ?? "")) : $0 },compressedSize:e.compressedSize,expandedSize:e.expandedSize) }
         self.summary = .init(format:.odp,size:size,slideCount:pages.count,metadata:metadata,parts:parts)
-        var warnings: [SlideWarning] = [], declarations: [String: String] = [:]
+        var warnings: [SlideDiagnostic] = [], declarations: [String: String] = [:]
         for node in presentation.children where !(node.namespace == ODF.draw && node.name == "page") {
             if node.namespace == ODF.presentation, ["footer-decl","date-time-decl","header-decl"].contains(node.name) {
                 declarations["\(node.name.dropLast(5))|\(node.odf(ODF.presentation,"name") ?? "")"] = node.text
@@ -118,7 +118,7 @@ struct ODPDocument: Sendable {
         }
         initialWarnings = warnings; self.declarations = declarations
     }
-    func nativeSlide(at index: Int) throws -> (slide: NativeDetails.Slide, warnings: [SlideWarning]) {
+    func nativeSlide(at index: Int) throws -> (slide: NativeDetails.Slide, warnings: [SlideDiagnostic]) {
         guard pages.indices.contains(index) else { throw SlideError.invalidModel("reader index範囲外") }
         return try decode(index,options:options).0
     }
@@ -133,7 +133,7 @@ struct ODPDocument: Sendable {
         .init(archive:archive,styles:styles,options:options,slideID:slideID,contentTypes:Dictionary(uniqueKeysWithValues:summary.parts.compactMap { part in part.contentType.map { (part.path,$0) } }),
               pageIDs:Dictionary(descriptors.map { ($0.name,$0.id) },uniquingKeysWith:{ first,_ in first }),part:part,resolves:resolves)
     }
-    func decode(_ index: Int, options: ReadOptions, resolves: Bool = false) throws -> (result: (slide: NativeDetails.Slide, warnings: [SlideWarning]), parser: ODPPageParser) {
+    func decode(_ index: Int, options: ReadOptions, resolves: Bool = false) throws -> (result: (slide: NativeDetails.Slide, warnings: [SlideDiagnostic]), parser: ODPPageParser) {
         let node = try pageIndex.page(pages[index],limits:options.limits), parser = parser(slideID:descriptors[index].id,options:options,resolves:resolves)
         var result = try parser.read(node,descriptor:descriptors[index])
         let size = try styles.pageSize(master:node.odf(ODF.draw,"master-page-name"))

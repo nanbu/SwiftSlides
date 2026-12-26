@@ -10,9 +10,8 @@ public struct SlideDescriptor: Sendable, Equatable, Codable, Identifiable {
 /// 一枚の読取結果。部分文書の誤保存を避けるためPresentationにはしない。
 public struct SlideReadResult: Sendable {
     public let slide: Slide
-    public let warnings: [SlideWarning]
-    public var diagnostics: [SlideDiagnostic] { warnings.map { $0.diagnostic(stage:.read) } }
-    public init(slide: Slide, warnings: [SlideWarning] = []) { self.slide = slide; self.warnings = warnings }
+    public let warnings: [SlideDiagnostic]
+    public init(slide: Slide, warnings: [SlideDiagnostic] = []) { self.slide = slide; self.warnings = warnings }
 }
 /// codecが所有する不変の索引。操作ごとに解析状態を所有する。
 public protocol PresentationSlideSource: Sendable {

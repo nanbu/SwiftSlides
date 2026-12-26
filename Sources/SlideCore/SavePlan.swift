@@ -61,7 +61,7 @@ extension CodecSet {
         let diagnostics: [SlideDiagnostic]
         do {
             let encoded = try codec(destination).write(presentation, options: options)
-            result = encoded; diagnostics = encoded.diagnostics
+            result = encoded; diagnostics = encoded.warnings
         } catch SlideError.lossyWrite(let losses) {
             result = nil
             diagnostics = losses

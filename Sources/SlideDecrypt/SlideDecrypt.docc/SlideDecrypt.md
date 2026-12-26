@@ -12,7 +12,7 @@ import SlideDecrypt
 
 let result = try Presentation.read(encryptedBytes, password: password)
 print(result.presentation.slides)
-print(result.diagnostics)
+print(result.warnings)
 ```
 
 OOXML Agile/StandardのAES、ODF AES-CBC、現行Keynoteのiwpv2 v2/f1を対象とします。

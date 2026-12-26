@@ -9,11 +9,11 @@
 ### 警告の型
 
 - 警告は`SlideDiagnostic`だけで表す。`SlideWarning`と`diagnostic(stage:)`は無くす。
-- 読み書きの結果のプロパティ名は`warnings`とする。対象は`ReadResult` / `WriteResult` / `SlideReadResult` / `SourceXMLReadResult` / `KeynoteObjectInventory`。同じ内容の`diagnostics`と`Presentation.readDiagnostics`は無くす。
+- 読み書きの結果のプロパティ名は`warnings`とする。対象は`ReadResult` / `WriteResult` / `SlideReadResult` / `SourceXMLReadResult` / `KeynoteInventory`。同じ内容の`diagnostics`と`Presentation.readDiagnostics`は無くす。
 - `Presentation.readWarnings`は`[SlideDiagnostic]`になる。
 - `SavePlan`と、書式・文字・図の解決結果は`diagnostics`のままとする。保存を止める理由や未解決の項目を含み、読み書きの警告ではないため。
 - 種類は`DiagnosticCode`の`static`メンバーで照合する。値の文字列は変えない。
-- `PreservationSummary.warningCounts`のキーは`DiagnosticCode`になる。JSONでは、従来と同じ文字列をキーに持つオブジェクトで書く。
+- `PreservationSummary.warningCounts`のキーは`DiagnosticCode`になる。JSONの形は変えない。
 
 ### エラー
 
@@ -510,7 +510,7 @@ ODPはSlideODP、KeynoteはSlideKeynoteの読取専用codec。暗号文書は独
 
 詳細能力の正典は`docs/capabilities.json`。`python3 scripts/build-capabilities.py`でPPTX/ODPの宣言を生成し、`--check`で機能ID・重複・fixtureのSHA-256・対応テスト・操作/プロファイル別の証拠・生成結果を検査する。`CapabilityEvidence`は架空fixtureと回帰テストの定義・検証範囲を示す。テスト実行結果や実アプリ互換性の証明ではない。fixtureの加工条件はscopeに記す。掲載した限定範囲以外は未検証のままとする。
 
-`ReadResult.diagnostics`、`WriteResult.diagnostics`、`Presentation.readDiagnostics`は既存warningsの構造化投影。拡張可能な`DiagnosticCode`、read/write段階、severity、action、FeatureID（判明時のみ）、part/sourceElement/slideID/elementIDの位置、件数・説明を返す。sourceElementは従来のwarning.elementであり、XMLのlocal name等とモデルIDを同一視しない。未知の機能・位置を文言やlocal nameから推測しない。collectorは機能と位置が同じ診断だけ集約する。既存のwarnings、count、危険編集の拒否規則は維持する。構造化診断が空でも完全互換を意味しない。参照inventoryとSavePlanは下記の契約を持つ。
+`ReadResult.warnings`、`WriteResult.warnings`、`Presentation.readWarnings`は`SlideDiagnostic`の配列。拡張可能な`DiagnosticCode`、read/write段階、severity、action、FeatureID（判明時のみ）、part/sourceElement/slideID/elementIDの位置、件数・説明を返す。sourceElementはXMLのlocal name等とモデルIDを同一視しない。未知の機能・位置を文言やlocal nameから推測しない。collectorは機能と位置が同じ診断だけ集約する。危険編集の拒否規則は警告と独立である。警告が空でも完全互換を意味しない。参照inventoryとSavePlanは下記の契約を持つ。
 
 `Presentation.preservationSummary`はsourceFormat、原本有無・bytes、保持パーツ数、現在モデル内のopaque要素数、読取時警告の集計を返す。パーツを展開せず、グループ内opaqueも数える。未知パーツの完全列挙、依存inventory、署名検証、マクロ解釈、変換可能性は含まない。原本のない新規文書では原本bytes/partsは0。ReadResultからも同じ概要を取得できる。
 

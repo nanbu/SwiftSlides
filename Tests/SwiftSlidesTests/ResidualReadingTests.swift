@@ -97,7 +97,7 @@ import SwiftSlides
     #expect(read.root.children[0].namespaceBindings["x"] == "urn:inner")
     #expect(read.root.children[0].attributes["kind"] == "x:Inner" && read.root.namespaceBindings["xml"] == "http://www.w3.org/XML/1998/namespace")
     #expect(try JSONDecoder().decode(SourceXMLNode.self,from:JSONEncoder().encode(read.root)) == read.root)
-    #expect(!read.diagnostics.isEmpty)
+    #expect(!read.warnings.isEmpty)
     #expect(throws:SlideError.self) { try p.readSourceXML(at:"ppt/media/image1.png") }
     #expect(p.native.slides[0].elements[0].sourceProperties?.name == "sp")
 }

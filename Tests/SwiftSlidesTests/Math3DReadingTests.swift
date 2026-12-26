@@ -37,7 +37,7 @@ func ommlStructureAndInlineOrder(_ name: String) throws {
     #expect(p.native.slides[0].notes?.paragraphs[0].runs[1].equation?.root == equation.root)
     let layout = try p.nativeLayout(ofSlide: 0)
     #expect(layout.elements.first { $0.name == e.name }?.text?.paragraphs[0].runs[1].equation?.root == equation.root)
-    #expect(p.readDiagnostics.contains { $0.feature == "OBJ-005" && $0.message.contains("未解釈") })
+    #expect(p.readWarnings.contains { $0.feature == "OBJ-005" && $0.message.contains("未解釈") })
     #expect(try p.write().data == fixture(name))
     #expect(try JSONDecoder().decode(NativeDetails.Element.self, from: JSONEncoder().encode(e)) == e)
 }
@@ -53,7 +53,7 @@ func scene3DDirectValuesAndOmissions(_ name: String) throws {
     #expect(shape.depth == -1 && shape.extrusionHeight == 2 && shape.contourWidth == 0.5 && shape.material == "plastic")
     #expect(shape.topBevel == .init(width: 1, height: 2, preset: "circle") && shape.bottomBevel == .init(width: 0, height: 0))
     #expect(shape.extrusionColor == .rgb("123456") && shape.contourColor == .theme("accent2"))
-    #expect(p.readDiagnostics.contains { $0.feature == "GEO-012" })
+    #expect(p.readWarnings.contains { $0.feature == "GEO-012" })
     let data = try changedFixture(name) { parts in
         let path = "ppt/slides/slide1.xml", root = try MarkupNode.parse(parts[path]!, part: path, limits: .init())
         let camera = try #require(root.descendants("camera").first); camera.set("fov", nil); camera.set("zoom", nil); camera.remove(["rot"])

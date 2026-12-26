@@ -341,7 +341,7 @@ public struct Presentation: Sendable {
     public var macroProject: Asset?
     package var removesSignatures = false
     public package(set) var sourceFormat: PresentationFormat?
-    public package(set) var readWarnings: [SlideWarning]
+    public package(set) var readWarnings: [SlideDiagnostic]
     public package(set) var packageParts: [PackagePart]
     package var storage: Preservation?
     package var slideClones: [String: SlideClone] = [:]
@@ -391,8 +391,8 @@ public struct Presentation: Sendable {
     }
     /// 署名を取り除く。以後の編集保存ができるようになる。署名がなければ何もしない。
     public mutating func removeSignatures() { if signatureStatus != .unsigned { removesSignatures = true } }
-    package mutating func addReadWarning(_ value: SlideWarning) { readWarnings.append(value) }
-    package mutating func preserve(_ value: Preservation, format: PresentationFormat, warnings: [SlideWarning], parts: [PackagePart], details: NativeDetailSource) {
+    package mutating func addReadWarning(_ value: SlideDiagnostic) { readWarnings.append(value) }
+    package mutating func preserve(_ value: Preservation, format: PresentationFormat, warnings: [SlideDiagnostic], parts: [PackagePart], details: NativeDetailSource) {
         storage = value; sourceFormat = format; readWarnings = warnings; packageParts = parts; detailSource = details
     }
 }

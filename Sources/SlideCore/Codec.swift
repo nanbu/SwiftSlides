@@ -141,7 +141,7 @@ public struct WriteOptions: Sendable, Hashable, Codable {
         self.losses = losses; self.commentStyle = commentStyle; self.compress = compress
     }
     /// 認めていない損失を全件まとめてthrowする。
-    package func checkLosses(_ warnings: [SlideWarning]) throws {
+    package func checkLosses(_ warnings: [SlideDiagnostic]) throws {
         let losses = warnings.filter { $0.code == .droppedContent || $0.code == .substitutedContent }.filter { warning in
             switch self.losses {
             case .reject: true
@@ -149,66 +149,21 @@ public struct WriteOptions: Sendable, Hashable, Codable {
             case .allow(let features): warning.feature.map { !features.contains($0) } ?? true
             }
         }
-        if !losses.isEmpty { throw SlideError.lossyWrite(losses.map { var loss = $0.diagnostic(stage: .write); loss.severity = .error; return loss }) }
+        if !losses.isEmpty { throw SlideError.lossyWrite(losses.map { var loss = $0; loss.severity = .error; return loss }) }
     }
 }
 /// 機械的に判定できる警告。part/element単位に件数を集約する。
-public struct SlideWarning: Sendable, Hashable, Codable {
-    public enum Code: String, Sendable, Codable { case unsupportedContent, uninterpretedFormatting, unsupportedPart, notesOmitted, macrosPreserved, rewrittenContent, orphanedParts, droppedContent, substitutedContent, connectorDetached, posterSubstituted }
-    public var code: Code
-    public var part: String
-    public var element: String
-    public var message: String
-    public var count: Int
-    public var feature: FeatureID?
-    public var slideID: String?
-    public var elementID: String?
-    public init(code: Code, part: String, element: String, message: String, count: Int = 1,
-                feature: FeatureID? = nil, slideID: String? = nil, elementID: String? = nil) {
-        self.code = code; self.part = part; self.element = element; self.message = message; self.count = count
-        self.feature = feature; self.slideID = slideID; self.elementID = elementID
-    }
-}
-package final class WarningCollector {
-    private struct Key: Hashable {
-        let code: SlideWarning.Code
-        let part: String
-        let element: String
-        let feature: FeatureID?
-        let slideID: String?
-        let elementID: String?
-    }
-    private var warnings: [SlideWarning] = []
-    private var indices: [Key: Int] = [:]
-    package init() {}
-    package func add(_ code: SlideWarning.Code, part: String, element: String, message: String,
-                     feature: FeatureID? = nil, slideID: String? = nil, elementID: String? = nil) {
-        let key = Key(code: code, part: part, element: element, feature: feature, slideID: slideID, elementID: elementID)
-        if let i = indices[key] { warnings[i].count += 1 } else {
-            indices[key] = warnings.count
-            warnings.append(.init(code: code, part: part, element: element, message: message,
-                                  feature: feature, slideID: slideID, elementID: elementID))
-        }
-    }
-    package func add(_ warning: SlideWarning) {
-        add(warning.code, part: warning.part, element: warning.element, message: warning.message, feature: warning.feature, slideID: warning.slideID, elementID: warning.elementID)
-        if warning.count > 1, let index = indices[.init(code: warning.code, part: warning.part, element: warning.element, feature: warning.feature, slideID: warning.slideID, elementID: warning.elementID)] { warnings[index].count += warning.count - 1 }
-    }
-    package var result: [SlideWarning] { warnings }
-}
 public struct ReadResult: Sendable {
     public var presentation: Presentation
-    public var warnings: [SlideWarning] { presentation.readWarnings }
+    public var warnings: [SlideDiagnostic] { presentation.readWarnings }
     public var preservationSummary: PreservationSummary { presentation.preservationSummary }
-    public var diagnostics: [SlideDiagnostic] { presentation.readDiagnostics }
     public init(presentation: Presentation) { self.presentation = presentation }
 }
 /// 保存結果のbytesと編集に伴う警告。
 public struct WriteResult: Sendable {
     public let data: Data
-    public let warnings: [SlideWarning]
-    public var diagnostics: [SlideDiagnostic] { warnings.map { $0.diagnostic(stage: .write) } }
-    public init(data: Data, warnings: [SlideWarning] = []) { self.data = data; self.warnings = warnings }
+    public let warnings: [SlideDiagnostic]
+    public init(data: Data, warnings: [SlideDiagnostic] = []) { self.data = data; self.warnings = warnings }
 }
 /// 全スライドをモデル化せずに取得する情報。
 public struct PresentationSummary: Sendable, Codable {

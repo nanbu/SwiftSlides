@@ -411,7 +411,7 @@ private func marks(_ data: Data) throws -> [[String]] {
     let p = try Presentation(data: data), index = p.slides[0].elements.count - 1, element = p.slides[0].elements[index]
     guard case .opaque = element.content else { Issue.record("未解釈の要素になっていません"); return }
     #expect(element.name == "架空の部品" && element.frame == .init(x: 1, y: 2, width: 10, height: 20))
-    #expect(p.readDiagnostics.contains { $0.location.elementID == element.id || $0.location.sourceElement == "graphicFrame" })
+    #expect(p.readWarnings.contains { $0.location.elementID == element.id || $0.location.sourceElement == "graphicFrame" })
     var q = p; q.slides[0].elements[0].frame?.x += 5; q.slides[0].elements[index].name = "名前だけ変更"
     let nodes = try shapeNodes(slideRoot(q.write().data)), before = try shapeNodes(slideRoot(data))
     #expect(nodes[index].child("graphic")?.xml == before[index].child("graphic")?.xml && nodes[index].child("xfrm")?.xml == before[index].child("xfrm")?.xml)

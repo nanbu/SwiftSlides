@@ -39,7 +39,6 @@ print(result.warnings)
 - ``LossPolicy``
 - ``ReadResult``
 - ``WriteResult``
-- ``SlideWarning``
 - ``SlideError``
 - ``PackageLimits``
 - ``Metadata``

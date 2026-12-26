@@ -54,7 +54,7 @@ func transitionsTimingMediaAndComments(_ name: String) throws {
     #expect(slide.nativeFeatures?.contains { $0.part == "ppt/comments/advanced.xml" } == true)
     let reader = try SlideReader(data:fixture(name))
     #expect(try reader.slide(id:reader.slideDescriptors[0].id).slide == p.slides[0])
-    #expect(p.readDiagnostics.contains { $0.feature == "ANI-005" && $0.location.slideID == slide.id })
+    #expect(p.readWarnings.contains { $0.feature == "ANI-005" && $0.location.slideID == slide.id })
 }
 
 @Test(arguments: advancedFixtures)
@@ -200,7 +200,7 @@ func advancedProjectionPreservesUnrelatedEditsAndRefusesMutations(_ name: String
     #expect(slide.elements.first { $0.name == "Pattern" }?.nativeFeatures?.contains { $0.name == "pattFill" && $0.namespace == NS.p } == true)
     #expect(slide.timing?.targetElementIDs == ["30"])
     #expect(slide.nativeFeatures?.contains { $0.name == "timing" && $0.namespace == "urn:fictional:extension" } == true)
-    #expect(p.readDiagnostics.contains { $0.message.contains("直接stop") })
+    #expect(p.readWarnings.contains { $0.message.contains("直接stop") })
     #expect(try p.write().data == data)
 }
 
@@ -222,7 +222,7 @@ func advancedProjectionPreservesUnrelatedEditsAndRefusesMutations(_ name: String
     let video = try #require(slide.elements.first { $0.name == "Audio poster" }?.media?.first)
     #expect(video.kind == .video && video.reference.path == nil && video.reference.externalTarget == "https://example.com/fictional.mp4")
     #expect(slide.commentThreads?.first?.text.plainText == "Fictional modern comment")
-    #expect(p.readDiagnostics.contains { $0.message.contains("作者が未解決") })
+    #expect(p.readWarnings.contains { $0.message.contains("作者が未解決") })
     #expect(try p.write().data == data)
 }
 

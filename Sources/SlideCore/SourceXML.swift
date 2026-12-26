@@ -41,8 +41,7 @@ public struct SourceXMLNode: Sendable, Equatable, Codable {
 public struct SourceXMLReadResult: Sendable {
     public let part: String
     public let root: SourceXMLNode
-    public let warnings: [SlideWarning]
-    public var diagnostics: [SlideDiagnostic] { warnings.map { $0.diagnostic(stage: .read) } }
+    public let warnings: [SlideDiagnostic]
     package init(part: String, root: SourceXMLNode) {
         self.part = part; self.root = root
         warnings = [.init(code: .unsupportedContent, part: part, element: root.name, message: "原本のXML構造を返します。全属性の意味解釈・描画は保証しません")]

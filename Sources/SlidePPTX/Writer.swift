@@ -9,7 +9,7 @@ final class PPTXWriter {
     var unchanged: Set<String> = []
     var overrides: [String:String] = [:]
     var slidePaths: [String:String] = [:]
-    let warnings = WarningCollector()
+    let warnings = WarningCollector(stage: .write)
     var counter = 0
     var notesMasterPath: String?
     var inventory: PackageGraph?

@@ -4,7 +4,7 @@ import SlideCore
 /// ひとつの文書を書く間に使う資源・書式・警告。
 final class ODPWritingContext {
     let presentation: Presentation
-    var warnings = WarningCollector()
+    var warnings = WarningCollector(stage: .write)
     /// content.xmlの自動スタイルと、styles.xmlの共通の定義。
     var automatic = ODFStyles()
     let common = ODFStyles()

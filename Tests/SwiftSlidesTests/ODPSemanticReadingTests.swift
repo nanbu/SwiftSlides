@@ -97,7 +97,7 @@ private func semanticMutation(_ part: String = "content.xml", _ edit: (MarkupNod
     #expect(try semanticElement(p, "second-inline-math").equation?.lexicalText == "b4")
     #expect(try semanticElement(p, "formula-group").children[0].equation?.lexicalText == "b4")
     #expect(try semanticElement(p, "external-math").equation == nil)
-    #expect(p.readDiagnostics.contains { $0.feature == "OBJ-005" && $0.location.part == "Formula/content.xml" && $0.message.contains("未解釈") })
+    #expect(p.readWarnings.contains { $0.feature == "OBJ-005" && $0.location.part == "Formula/content.xml" && $0.message.contains("未解釈") })
     #expect(try JSONDecoder().decode(NativeDetails.Equation.self, from: JSONEncoder().encode(equation)) == equation)
 }
 

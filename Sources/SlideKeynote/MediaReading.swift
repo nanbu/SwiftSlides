@@ -3,8 +3,8 @@ import SlideCore
 
 extension KeynoteSource {
     /// 音声と動画の再生設定を、元のobjectとビルドから読む。要素のIDは、objectの番号。
-    func readPlayback(into slide: inout SlideCore.Slide, timing: NativeDetails.SlideTiming?) throws -> [SlideWarning] {
-        var warnings: [SlideWarning] = []
+    func readPlayback(into slide: inout SlideCore.Slide, timing: NativeDetails.SlideTiming?) throws -> [SlideDiagnostic] {
+        var warnings: [SlideDiagnostic] = []
         let chunks = timing?.root.children.filter { $0.name == "chunk" } ?? [], slideID = slide.id, starts = Set(slide.animations.filter(Self.startsMedia).map(\.id))
         func visit(_ elements: inout [SlideCore.Element]) throws {
             for index in elements.indices {

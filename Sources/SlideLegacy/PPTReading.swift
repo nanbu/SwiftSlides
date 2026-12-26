@@ -79,7 +79,7 @@ private struct LegacyPPTSource: NativeSlideSource {
         else { text = String(data: data, encoding: .windowsCP1252) }
         guard let text else { throw SlideError.corruptedPackage("PPT文字のencoding") }; return text.replacingOccurrences(of: "\r", with: "\n")
     }
-    func nativeSlide(at index: Int) throws -> (slide: Slide, warnings: [SlideWarning]) {
+    func nativeSlide(at index: Int) throws -> (slide: Slide, warnings: [SlideDiagnostic]) {
         guard slides.indices.contains(index) else { throw SlideError.invalidModel("PPT slide index") }
         let s = slides[index], b = [UInt8](stream); var inline: [String] = [], count = 0
         func visit(_ range: Range<Int>, depth: Int) throws {
@@ -100,7 +100,7 @@ private struct LegacyPPTSource: NativeSlideSource {
     }
     func asset(at path: String) throws -> Data { switch path { case "original.ppt": data; case "PowerPoint Document": stream; case "Current User": current; default: throw SlideError.missingPart(path) } }
     func read() throws -> ReadResult {
-        var slides: [SlideCore.Slide] = [], warnings: [SlideWarning] = [], textCount = 0
+        var slides: [SlideCore.Slide] = [], warnings: [SlideDiagnostic] = [], textCount = 0
         for i in self.slides.indices { let r = try slide(at: i); guard r.slide.plainText.utf8.count <= options.limits.maxExpandedBytes - textCount else { throw SlideError.limitExceeded("PPT全文字予算") }; textCount += r.slide.plainText.utf8.count; slides.append(r.slide); warnings += r.warnings }
         var p = Presentation(size: summary.size, slides: slides); p.masters = []
         let archive = try PackageArchive(ZIPWriter.write(["original.ppt": data], compress: false), limits: options.limits)

@@ -140,7 +140,7 @@ private func mediaDeck() throws -> Presentation {
 }
 @Test func missingPostersAreReplacedAndReported() throws {
     var slide = Slide(); let id = slide.addMedia(.init(video: movie), frame: frame); slide.addMedia(.init(audio: song), frame: frame)
-    let p = Presentation(slides: [slide]), result = try p.write(), diagnostics = result.warnings.map { $0.diagnostic(stage: .write) }
+    let p = Presentation(slides: [slide]), result = try p.write(), diagnostics = result.warnings
     #expect(diagnostics.map(\.code.rawValue) == ["posterSubstituted", "posterSubstituted"] && diagnostics[0].action == .substituted && diagnostics[0].location.elementID == id)
     let q = try Presentation(data: result.data)
     #expect(q.slides[0].elements.allSatisfy { $0.media?.poster != nil })

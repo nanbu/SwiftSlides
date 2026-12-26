@@ -4,7 +4,7 @@ import SlideCore
 /// ODPから別の形式へ書くときに、スタイルの継承とマスターページを値にする。
 enum ODPAppearance {
     static func collect(_ presentation: Presentation, _ document: ODPDocument) throws -> SourceAppearance {
-        var result = SourceAppearance(), layouts: [String: Layout] = [:], order: [String] = [], warnings: [SlideWarning] = []
+        var result = SourceAppearance(), layouts: [String: Layout] = [:], order: [String] = [], warnings: [SlideDiagnostic] = []
         let current = Dictionary(uniqueKeysWithValues: presentation.slides.map { ($0.id, $0) })
         for index in document.pages.indices {
             let descriptor = document.descriptors[index]
@@ -42,12 +42,18 @@ enum ODPAppearance {
             func collect(_ elements: [SlideCore.Element]) { for e in elements { if case .opaque = e.content {} else { known.insert(e.id); collect(e.children) } } }
             collect(model.elements)
             // 解釈できない要素は、変換する側が一つの損失として挙げる。
-            warnings += native.warnings.filter { $0.elementID.map(known.contains) ?? true }
+            warnings += native.warnings.filter { $0.location.elementID.map(known.contains) ?? true }
         }
         var master = SlideMaster.standard(theme: presentation.theme, size: presentation.size)
         master.layouts = order.map { layouts[$0]!.model }
         if !order.isEmpty { result.masters = [master] }
-        result.losses = (document.initialWarnings + warnings).filter { $0.code == .unsupportedContent || $0.element == "settings" && $0.feature != nil || $0.code == .unsupportedPart && ODPDocument.isContent($0.part) }
+        result.losses = (document.initialWarnings + warnings).filter { warning in
+            switch warning.code {
+            case .unsupportedContent: true
+            case .unsupportedPart where ODPDocument.isContent(warning.location.part): true
+            default: warning.location.sourceElement == "settings" && warning.feature != nil
+            }
+        }
         return result
     }
 
@@ -65,7 +71,7 @@ enum ODPAppearance {
             return placeholder
         }
     }
-    private static func masterElements(_ name: String, _ document: ODPDocument, _ warnings: inout [SlideWarning]) throws -> [(name: String?, element: SlideCore.Element)] {
+    private static func masterElements(_ name: String, _ document: ODPDocument, _ warnings: inout [SlideDiagnostic]) throws -> [(name: String?, element: SlideCore.Element)] {
         guard let node = document.styles.masterPage(name) else { return [] }
         let parser = document.parser(slideID: name, options: document.options, part: "styles.xml", resolves: true)
         parser.reserve(node)
@@ -73,10 +79,10 @@ enum ODPAppearance {
         let nodes = node.children.filter { $0.namespace == ODF.draw || $0.namespace == ODF.dr3d }
         var slide = try conversion.slide(.init(id: name, elements: nodes.map(parser.element)))
         parser.finish(&slide)
-        warnings += parser.warnings.result.map { var w = $0; w.slideID = nil; w.elementID = nil; return w }
+        warnings += parser.warnings.result.map { var w = $0; w.location.slideID = nil; w.location.elementID = nil; return w }
         return zip(nodes, slide.elements).map { ($0.odf(ODF.presentation, "class"), $1) }
     }
-    private static func layout(_ name: String, _ document: ODPDocument, _ warnings: inout [SlideWarning]) throws -> Layout {
+    private static func layout(_ name: String, _ document: ODPDocument, _ warnings: inout [SlideDiagnostic]) throws -> Layout {
         var elements: [SlideCore.Element] = [], frames: [SlideCore.Element] = [], bodies = 0
         for (kind, element) in try masterElements(name, document, &warnings) {
             guard let kind else { elements.append(element); continue }
@@ -102,7 +108,7 @@ enum ODPAppearance {
         let style = document.styles.inherited(node.odf(ODF.draw, "style-name"), family: "drawing-page", part: "content.xml")
         let shown = [("page-number", "display-page-number"), ("date-time", "display-date-time"), ("footer", "display-footer"), ("header", "display-header")].filter { style["presentation:\($0.1)"] == "true" }.map(\.0)
         guard !shown.isEmpty else { return [] }
-        var ignored: [SlideWarning] = []
+        var ignored: [SlideDiagnostic] = []
         return try masterElements(master, document, &ignored).compactMap { name, element in
             guard let name, shown.contains(name), !slide.elements.contains(where: { $0.placeholder?.kind == element.placeholder?.kind && element.placeholder != nil }), case .shape(var shape) = element.content, var text = shape.text else { return nil }
             if name != "page-number" {

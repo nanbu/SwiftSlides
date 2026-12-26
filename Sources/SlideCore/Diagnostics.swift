@@ -1,10 +1,33 @@
-/// 表示文言によらず判定できる診断コード。未知コードも保持する。
+/// 表示文言によらず判定できる診断コード。種類は今後も増える。未知コードも保持する。
 public struct DiagnosticCode: RawRepresentable, Sendable, Hashable, Codable, ExpressibleByStringLiteral {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
     public init(stringLiteral value: String) { rawValue = value }
     public init(from decoder: any Decoder) throws { rawValue = try decoder.singleValueContainer().decode(String.self) }
     public func encode(to encoder: any Encoder) throws { var value = encoder.singleValueContainer(); try value.encode(rawValue) }
+
+    /// 対応していない内容を、原本に保持した。
+    public static let unsupportedContent: Self = "unsupportedContent"
+    /// 書式の意味を読み切れなかった。
+    public static let uninterpretedFormatting: Self = "uninterpretedFormatting"
+    /// 対応していないパーツを、原本に保持した。
+    public static let unsupportedPart: Self = "unsupportedPart"
+    /// 指定により、ノートを読まなかった。
+    public static let notesOmitted: Self = "notesOmitted"
+    /// マクロを実行せず、原本に保持した。
+    public static let macrosPreserved: Self = "macrosPreserved"
+    /// 意味を変えずに書き直した。
+    public static let rewrittenContent: Self = "rewrittenContent"
+    /// 参照されなくなったパーツを、出力に残した。
+    public static let orphanedParts: Self = "orphanedParts"
+    /// 内容が出力に含まれない。
+    public static let droppedContent: Self = "droppedContent"
+    /// 内容を近い表現に置き換えた。
+    public static let substitutedContent: Self = "substitutedContent"
+    /// 接続線の接続先が決まらず、位置だけを保った。
+    public static let connectorDetached: Self = "connectorDetached"
+    /// 再生できない内容を、代わりの画像で表した。
+    public static let posterSubstituted: Self = "posterSubstituted"
 }
 
 public enum DiagnosticStage: String, Sendable, Codable { case read, write }
@@ -48,27 +71,41 @@ public struct SlideDiagnostic: Sendable, Hashable, Codable {
     }
 }
 
-extension SlideWarning {
-    /// 警告の文言やsourceElementから機能を推測せず、明示された位置を投影する。
-    public func diagnostic(stage: DiagnosticStage) -> SlideDiagnostic {
+extension SlideDiagnostic {
+    /// 警告の種類から処理内容を決める。文言やsourceElementからは推測しない。
+    package init(code: DiagnosticCode, part: String, element: String, message: String, count: Int = 1,
+                 feature: FeatureID? = nil, slideID: String? = nil, elementID: String? = nil, stage: DiagnosticStage = .read) {
         let action: DiagnosticAction
         switch code {
-        case .unsupportedContent, .macrosPreserved: action = .preserved
-        case .unsupportedPart: action = feature == "SEC-006" ? .unverified : .preserved
+        case .unsupportedPart where feature == "SEC-006": action = .unverified
         case .uninterpretedFormatting, .connectorDetached: action = .unresolved
         case .notesOmitted: action = .omitted
         case .rewrittenContent: action = .rewritten
         case .orphanedParts: action = .retainedUnreferenced
         case .droppedContent: action = .dropped
         case .substitutedContent, .posterSubstituted: action = .substituted
+        default: action = .preserved
         }
-        return .init(code: .init(rawValue: code.rawValue), feature: feature, stage: stage, action: action,
-                     location: .init(part: part, sourceElement: element, slideID: slideID, elementID: elementID),
-                     count: count, message: message)
+        self.init(code: code, feature: feature, stage: stage, action: action,
+                  location: .init(part: part, sourceElement: element, slideID: slideID, elementID: elementID), count: count, message: message)
     }
 }
 
-extension Presentation {
-    /// 読取時の警告。現在の編集内容に対する保存計画ではない。
-    public var readDiagnostics: [SlideDiagnostic] { readWarnings.map { $0.diagnostic(stage: .read) } }
+/// 同じ箇所の警告を、件数へまとめて集める。
+package final class WarningCollector {
+    private struct Key: Hashable { let code: DiagnosticCode, location: DiagnosticLocation, feature: FeatureID? }
+    private let stage: DiagnosticStage
+    private var indices: [Key: Int] = [:]
+    package private(set) var result: [SlideDiagnostic] = []
+    package init(stage: DiagnosticStage) { self.stage = stage }
+    package func add(_ code: DiagnosticCode, part: String, element: String, message: String,
+                     feature: FeatureID? = nil, slideID: String? = nil, elementID: String? = nil) {
+        add(.init(code: code, part: part, element: element, message: message, feature: feature, slideID: slideID, elementID: elementID))
+    }
+    package func add(_ warning: SlideDiagnostic) {
+        let key = Key(code: warning.code, location: warning.location, feature: warning.feature)
+        if let index = indices[key] { result[index].count += warning.count; return }
+        indices[key] = result.count
+        var warning = warning; warning.stage = stage; result.append(warning)
+    }
 }

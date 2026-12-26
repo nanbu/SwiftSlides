@@ -105,7 +105,7 @@ struct PPTXReader {
     let options: ReadOptions
     let extraParts: [String: Data]
     let extraTypes: [String: String]
-    let warnings = WarningCollector()
+    let warnings = WarningCollector(stage: .read)
     let tableBudget = TableReadBudget()
     init(_ data: Data, options: ReadOptions, package: OPCPackage? = nil, extraParts: [String: Data] = [:], extraTypes: [String: String] = [:], collectsDetails: Bool = false) throws { self.collectsDetails = collectsDetails; self.extraParts = extraParts; self.extraTypes = extraTypes; self.data = data; self.options = options; self.package = try package ?? OPCPackage(data, limits: options.limits) }
     func tree(_ part: String) throws -> MarkupNode { try MarkupNode.parse(extraParts[part] ?? package.archive.read(part), part: part, limits: options.limits) }
@@ -113,7 +113,7 @@ struct PPTXReader {
     func source(_ node: MarkupNode) throws -> SourceXMLNode { collectsDetails ? try .init(node) : .empty }
     func contentType(_ path: String) -> String? { extraTypes[path] ?? package.type(of: path) }
     var conversion: ModelConversion { .init(contentType: contentType) }
-    func warn(_ part: String, _ node: MarkupNode, _ code: SlideWarning.Code = .unsupportedContent, _ message: String = "未対応の要素を原本に保持します",
+    func warn(_ part: String, _ node: MarkupNode, _ code: DiagnosticCode = .unsupportedContent, _ message: String = "未対応の要素を原本に保持します",
               feature: FeatureID? = nil, slideID: String? = nil, elementID: String? = nil) {
         warnings.add(code, part: part, element: node.name, message: message, feature: feature, slideID: slideID, elementID: elementID)
     }

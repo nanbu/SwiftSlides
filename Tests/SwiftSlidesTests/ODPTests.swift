@@ -41,7 +41,7 @@ private let foNS = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
     #expect(first.elements[3].table?.rows[0].map { $0.text.plainText } == ["A","B"])
     #expect(first.notes?.plainText == "Fictional notes")
     #expect(p.preservationSummary.originalBytes == data.count)
-    #expect(!p.readDiagnostics.isEmpty)
+    #expect(!p.readWarnings.isEmpty)
     #expect(try p.write().data == data)
     #expect(try Presentation(data:p.write(as:.pptx).data).slides.count == 2)
     #expect(try p.planWrite().canSave)
@@ -84,7 +84,7 @@ private let foNS = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
     #expect(p.slides.count == 2)
     #expect(p.plainText.contains("売上成長"))
     #expect(p.native.slides[0].notes?.plainText.contains("架空データ") == true)
-    #expect(p.readWarnings.allSatisfy { !$0.part.isEmpty })
+    #expect(p.readWarnings.allSatisfy { !$0.location.part.isEmpty })
     // マスターの外観は共通モデルに入れない。失う内容ではないので、書式の警告になる。
     #expect(p.readWarnings.contains { $0.code == .uninterpretedFormatting } && !p.readWarnings.contains { $0.code == .unsupportedContent })
 }

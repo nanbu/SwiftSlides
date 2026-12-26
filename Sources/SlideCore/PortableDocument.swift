@@ -18,13 +18,13 @@ package struct SourceAppearance: Sendable {
     /// モデルには含めていない、スライドに表示される要素。
     package var additions: [String: [Element]] = [:]
     /// 読み取り時の警告のうち、別の形式へ書くと失う内容。
-    package var losses: [SlideWarning] = []
+    package var losses: [SlideDiagnostic] = []
     package init() {}
 }
 /// 元のパッケージに依存しない文書。資源はすべてbytesを持つ。
 package struct PortableDocument: Sendable {
     package var presentation: Presentation
-    package var warnings: [SlideWarning]
+    package var warnings: [SlideDiagnostic]
     /// スライド・レイアウト・マスターのIDから引く色の一覧。
     package var palettes: [String: Palette]
     package func palette(_ id: String) -> Palette { palettes[id] ?? .init(theme: presentation.theme) }
@@ -44,7 +44,7 @@ private struct PortableBuilder {
     let presentation: Presentation
     let format: PresentationFormat
     let source: SourceAppearance
-    let warnings = WarningCollector()
+    let warnings = WarningCollector(stage: .write)
     var assets: [String: Asset] = [:]
     var container = ""
     var slideID: String?
@@ -69,8 +69,8 @@ private struct PortableBuilder {
         if presentation.signatureStatus != .unsigned { lose("SEC-006", "電子署名は変換先に含まれません") }
         let retained = Set(presentation.slides.map(\.id))
         for slide in presentation.slides { if let path = presentation.storage?.slidePaths[slide.id] { slideIDs[path] = slide.id } }
-        for warning in source.losses where warning.slideID.map(retained.contains) ?? true {
-            warnings.add(.droppedContent, part: warning.part, element: warning.element, message: "元の文書の内容が変換先に含まれません: \(warning.message)", feature: warning.feature ?? "OBJ-011", slideID: warning.slideID, elementID: warning.elementID)
+        for warning in source.losses where warning.location.slideID.map(retained.contains) ?? true {
+            warnings.add(.droppedContent, part: warning.location.part, element: warning.location.sourceElement, message: "元の文書の内容が変換先に含まれません: \(warning.message)", feature: warning.feature ?? "OBJ-011", slideID: warning.location.slideID, elementID: warning.location.elementID)
         }
         var masters = source.masters ?? presentation.masters
         for m in masters.indices {

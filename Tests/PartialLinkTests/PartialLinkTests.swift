@@ -26,8 +26,8 @@ import SlideODP
     let feature = capabilities.capability(for: "TXT-003", operation: .read, profile: .ooxmlTransitional)
     #expect(feature.status == .partial)
     #expect(!feature.evidence.isEmpty)
-    let diagnostic = SlideWarning(code: .rewrittenContent, part: "slide.xml", element: "txBody", message: "再構成",
-                                  feature: "TXT-002", slideID: "256", elementID: "2").diagnostic(stage: .write)
+    let diagnostic = SlideDiagnostic(code: .rewrittenContent, feature: "TXT-002", stage: .write, action: .rewritten,
+                                     location: .init(part: "slide.xml", sourceElement: "txBody", slideID: "256", elementID: "2"), message: "再構成")
     #expect(diagnostic.feature == "TXT-002")
     #expect(diagnostic.location.elementID == "2")
     #expect(diagnostic.action == .rewritten)

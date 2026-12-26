@@ -38,11 +38,10 @@ public struct KeynoteObject: Sendable, Equatable, Codable {
 public struct KeynoteInventory: Sendable {
     public let objects: [KeynoteObject]
     public let dataReferences: [KeynoteDataReference]
-    public let warnings: [SlideWarning]
-    public var diagnostics: [SlideDiagnostic] { warnings.map { $0.diagnostic(stage:.read) } }
+    public let warnings: [SlideDiagnostic]
     /// merge/diffがあるidentityは複数messageを順序どおり返す。
     public func objects(id:UInt64) -> [KeynoteObject] { objects.filter { $0.id == id } }
-    package init(objects:[KeynoteObject],dataReferences:[KeynoteDataReference] = [],warnings:[SlideWarning]) { self.objects=objects;self.dataReferences=dataReferences;self.warnings=warnings }
+    package init(objects:[KeynoteObject],dataReferences:[KeynoteDataReference] = [],warnings:[SlideDiagnostic]) { self.objects=objects;self.dataReferences=dataReferences;self.warnings=warnings }
 }
 public struct KeynoteDataReference: Sendable, Equatable, Codable {
     public let id:UInt64
