@@ -315,9 +315,6 @@ let capabilities = try CodecSet.all.capabilities(for: .pptx)
 let font = capabilities.capability(for: "TXT-003", operation: .read,
     profile: .ooxmlTransitional)
 print(font.status, font.notes)
-for evidence in font.evidence {
-    print(evidence.fixture, evidence.fixtureSHA256, evidence.test, evidence.scope)
-}
 
 let result = try Presentation.read(contentsOf: URL(filePath: "input.pptx"))
 for warning in result.warnings {
@@ -326,7 +323,7 @@ for warning in result.warnings {
 }
 ```
 
-機能IDは機能台帳と共通です。未掲載の機能・操作・プロファイルはunverifiedとし、別の証拠を転用しません。fixtureの証拠は回帰テストの定義で、実アプリ互換性を証明するものではありません。警告は判明した位置だけを返します。種類は`warning.code == .droppedContent`のように比べます。保存結果にも`warnings`があります。
+機能IDは機能台帳と共通です。未掲載の機能・操作・プロファイルはunverifiedとし、別の宣言から推測しません。警告は判明した位置だけを返します。種類は`warning.code == .droppedContent`のように比べます。保存結果にも`warnings`があります。
 
 ## 個別の形式だけリンクする
 

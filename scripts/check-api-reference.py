@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify rendered public symbols and guide pages, with isolated negative controls."""
+"""Verify rendered public symbols, comments on the stable API, and guide pages, with isolated negative controls."""
 import argparse
 import json
 from pathlib import Path
@@ -18,6 +18,29 @@ def audit(symbols, rendered, blobs):
     return errors
 
 
+WITNESSES = {'init(from:)', 'encode(to:)', 'init(rawValue:)', 'rawValue', 'init(stringLiteral:)', 'hash(into:)', '==(_:_:)', 'description', 'errorDescription'}
+
+
+def undocumented(symbols, detail):
+    """Stable declarations without a comment. Cases, protocol witnesses, and
+    initializers whose labels all repeat documented properties are exempt."""
+    properties = {}
+    for s in symbols:
+        if s['kind']['identifier'] == 'swift.property':
+            properties.setdefault(tuple(s['pathComponents'][:-1]), set()).add(s['pathComponents'][-1])
+    missing = []
+    for s in symbols:
+        path, kind = s['pathComponents'], s['kind']['identifier']
+        if '::SYNTHESIZED::' in s['identifier']['precise'] or s.get('docComment') or kind == 'swift.enum.case': continue
+        if path[-1] in WITNESSES or path[0] in detail['types']: continue
+        if len(path) > 1 and path[0] + '.' + path[1].split('(')[0] in detail['members']: continue
+        if kind == 'swift.init':
+            labels = re.findall(r'([^:()]+):', path[-1])
+            if all(label in properties.get(tuple(path[:-1]), set()) for label in labels): continue
+        missing.append('.'.join(path))
+    return sorted(missing)
+
+
 def self_test():
     if audit({'symbol'}, {'symbol'}, [('page.json', b'public')]): raise RuntimeError('valid reference refused')
     controls = [
@@ -28,7 +51,14 @@ def self_test():
     ]
     for symbols, rendered, blobs, expected in controls:
         if not any(expected in e for e in audit(symbols, rendered, blobs)): raise RuntimeError('negative control missed: ' + expected)
-    print('API-reference negative controls: 4 passed')
+    def symbol(name, kind='swift.property', **more): return dict(pathComponents=name.split('.'), kind={'identifier': kind}, identifier={'precise': name}, **more)
+    comment = {'docComment': {'lines': []}}
+    allowed = [symbol('A', 'swift.struct', **comment), symbol('A.x', **comment), symbol('A.init(x:)', 'swift.init'), symbol('A.encode(to:)', 'swift.method'), symbol('E.a', 'swift.enum.case'), symbol('D.y'), symbol('A.raw(at:)', 'swift.method')]
+    detail = {'types': ['D'], 'members': ['A.raw']}
+    if undocumented(allowed, detail): raise RuntimeError('documented API refused')
+    for extra in [symbol('A.z'), symbol('A.init(other:)', 'swift.init'), symbol('B', 'swift.struct'), symbol('A.run()', 'swift.method')]:
+        if undocumented(allowed + [extra], detail) != ['.'.join(extra['pathComponents'])]: raise RuntimeError('undocumented control missed: ' + extra['pathComponents'][-1])
+    print('API-reference negative controls: 8 passed')
 
 
 def main():
@@ -61,6 +91,13 @@ def main():
     for guide in ('reading', 'cookbook'):
         if not (output / 'data/documentation/swiftslides' / (guide + '.json')).is_file(): errors.append('missing guide: ' + guide)
     if not (output / 'crypto/data/documentation/slidedecrypt.json').is_file(): errors.append('missing optional crypto module')
+    detail = json.loads((root / 'docs/detail-api.json').read_text())
+    everything = [s for graph in graphs for s in json.loads(graph.read_text())['symbols']]
+    names = {s['pathComponents'][0] for s in everything}
+    errors += ['detail API not found: ' + name for name in detail['types'] if name not in names]
+    paths = {s['pathComponents'][0] + '.' + s['pathComponents'][1].split('(')[0] for s in everything if len(s['pathComponents']) > 1}
+    errors += ['detail API not found: ' + name for name in detail['members'] if name not in paths]
+    errors += ['undocumented stable API: ' + name for name in undocumented(everything, detail)]
     if errors: print('\n'.join(errors), file=sys.stderr); return 1
     print('API reference: %d public symbols rendered; guides and privacy passed' % len(symbols))
     return 0

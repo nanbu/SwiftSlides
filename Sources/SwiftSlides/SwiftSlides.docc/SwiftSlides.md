@@ -204,7 +204,6 @@ print(result.warnings)
 - ``FeatureID``
 - ``CapabilityProfile``
 - ``FeatureCapability``
-- ``CapabilityEvidence``
 
 ### 診断
 

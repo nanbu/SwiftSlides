@@ -65,31 +65,22 @@ def validate(data, features, tests, fixtures):
 def render(data, formats=("pptm", "pptx"), module="PPTX", provider=None):
     data = copy.deepcopy(data)
     data["capabilities"] = [item for item in data["capabilities"] if item["format"] in formats and item.get("provider") == provider]
-    used = {ref for item in data["capabilities"] for ref in item["evidence"]}
-    data["evidence"] = [item for item in data["evidence"] if item["id"] in used]
     def literal(value):
         return json.dumps(value, ensure_ascii=False)
 
     lines = [
         "// docs/capabilities.jsonから生成。直接編集せずscripts/build-capabilities.pyを使う。",
         "import SlideCore", "", "enum " + module + "FeatureCapabilities {",
-        "    private static let evidence: [CapabilityEvidence] = [",
     ]
-    indices = {}
-    for index, item in enumerate(data["evidence"]):
-        indices[item["id"]] = index
-        fields = ", ".join(k + ": " + literal(item[k]) for k in ["id", "fixture", "fixtureSHA256", "test", "scope"])
-        lines.append("        .init(" + fields + "),")
-    lines += ["    ]", "", "    static func features(for format: PresentationFormat) -> [FeatureCapability] {", "        switch format {"]
+    lines += ["    static func features(for format: PresentationFormat) -> [FeatureCapability] {", "        switch format {"]
     for format in sorted(formats):
         lines += ["        case ." + format + ":", "            return ["]
         for item in data["capabilities"]:
             if item["format"] != format:
                 continue
-            refs = ", ".join("evidence[" + str(indices[e]) + "]" for e in item["evidence"])
             lines.append("                .init(feature: " + literal(item["feature"]) + ", profile: ." + item["profile"] +
                          ", operation: ." + item["operation"] + ", status: ." + item["status"] +
-                         ", evidence: [" + refs + "], notes: " + literal(item["notes"]) + "),")
+                         ", notes: " + literal(item["notes"]) + "),")
         lines += ["            ]"]
     lines += ["        default: return []", "        }", "    }", "}", ""]
     return "\n".join(lines)

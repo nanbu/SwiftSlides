@@ -69,32 +69,17 @@ public struct CapabilityProfile: RawRepresentable, Sendable, Hashable, Codable, 
     public static let ooxmlStandard: Self = "ooxmlStandard"
 }
 
-/// 回帰検査の定義への参照。実行結果や実アプリ互換性の保証ではない。
-public struct CapabilityEvidence: Sendable, Equatable, Codable {
-    public let id: String
-    /// Tests/SwiftSlidesTests/Fixtures内の架空fixture名。
-    public let fixture: String
-    public let fixtureSHA256: String
-    public let test: String
-    /// 加工条件と、検査が証明する限定範囲。
-    public let scope: String
-    public init(id: String, fixture: String, fixtureSHA256: String, test: String, scope: String) {
-        self.id = id; self.fixture = fixture; self.fixtureSHA256 = fixtureSHA256; self.test = test; self.scope = scope
-    }
-}
-
-/// 一つの機能・プロファイル・操作に限った能力宣言。
+/// 一つの機能・プロファイル・操作に限った能力宣言。根拠にした検査は`docs/capabilities.json`にある。
 public struct FeatureCapability: Sendable, Equatable, Codable {
     public let feature: FeatureID
     public let profile: CapabilityProfile
     public let operation: CapabilityOperation
     public let status: CapabilityStatus
-    public let evidence: [CapabilityEvidence]
     public let notes: String
     public init(feature: FeatureID, profile: CapabilityProfile, operation: CapabilityOperation, status: CapabilityStatus,
-                evidence: [CapabilityEvidence] = [], notes: String = "") {
+                notes: String = "") {
         self.feature = feature; self.profile = profile; self.operation = operation; self.status = status
-        self.evidence = evidence; self.notes = notes
+        self.notes = notes
     }
 }
 

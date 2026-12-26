@@ -28,7 +28,7 @@ Swift 6.4 / Swift 6言語モード。同期codec契約に加え、read / inspect
 
 `CodecSet.capabilities(for:)`の未宣言能力はunverified、未登録形式はnoCodecです。`preservationSummary`は原本bytes・パーツ数・現在のopaque要素数・読取時警告を展開なしで返します。詳細依存や変換可否の証明ではありません。
 
-`capabilities.capability(for:operation:profile:)`は機能ID・操作・プロファイルが一致する宣言とfixtureの証拠を返します。StrictとTransitionalは別々に照会し、未掲載はunverifiedです。証拠は回帰テストの定義への参照で、実アプリ互換性の保証ではありません。
+`capabilities.capability(for:operation:profile:)`は機能ID・操作・プロファイルが一致する宣言を返します。StrictとTransitionalは別々に照会し、未掲載はunverifiedです。宣言の根拠にした検査は、リポジトリの`docs/capabilities.json`にあります。
 
 `ReadResult.warnings`と`WriteResult.warnings`は`SlideDiagnostic`の配列です。安定コード、read/write段階、処理内容、判明した機能IDと位置、件数を返します。位置のsourceElementはXML名等であり、モデルelementIDとは別です。
 

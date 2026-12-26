@@ -45,7 +45,7 @@
 
 - 範囲は[安定性](api-stability.md)に定める。詳細APIは、1.0の後もminor版で変わり得る。
 - `CapabilityEvidence`と`FeatureCapability.evidence`は公開しない。根拠は`capabilities.json`に残す。旧JSONの`evidence`キーは読み飛ばす。
-- 安定APIの公開宣言には、説明コメントを付ける。コンパイラーが出す公開宣言の一覧を使い、欠けを`scripts/build-docs.sh`で検査する。
+- 安定APIの公開宣言には、説明コメントを付ける。例外は、enumのcase、protocolへの準拠で決まる宣言、引数がすべて同じ名前のプロパティに対応するinitializerだけとする。コンパイラーが出す公開宣言の一覧を使い、欠けを`scripts/build-docs.sh`で検査する。
 
 ## 0.10.0の契約: 日常の編集と標準プロトコル
 
@@ -508,7 +508,7 @@ ODPはSlideODP、KeynoteはSlideKeynoteの読取専用codec。暗号文書は独
 
 `CodecCapabilities.features`は`FeatureID`（機能台帳のID）、`CapabilityProfile`、操作ごとの`FeatureCapability`を返す。`capability(for:operation:profile:)`で照会できる。プロファイルは拡張可能な文字列型で、PPTXの`ooxmlTransitional`/`ooxmlStrict`、ODPの`odf12`/`odf13`/`odf14`を区別する。形式はCodecCapabilitiesのformatに従う。未掲載の機能・操作・プロファイル、および重複した宣言はunverifiedとし、形式全体の能力や別プロファイルの結果から補完しない。保存のプロファイル指定や文書単位の保存可否判定はまだ提供しない。
 
-詳細能力の正典は`docs/capabilities.json`。`python3 scripts/build-capabilities.py`でPPTX/ODPの宣言を生成し、`--check`で機能ID・重複・fixtureのSHA-256・対応テスト・操作/プロファイル別の証拠・生成結果を検査する。`CapabilityEvidence`は架空fixtureと回帰テストの定義・検証範囲を示す。テスト実行結果や実アプリ互換性の証明ではない。fixtureの加工条件はscopeに記す。掲載した限定範囲以外は未検証のままとする。
+詳細能力の正典は`docs/capabilities.json`。`python3 scripts/build-capabilities.py`でPPTX/ODPの宣言を生成し、`--check`で機能ID・重複・fixtureのSHA-256・対応テスト・操作/プロファイル別の証拠・生成結果を検査する。証拠は架空fixtureと回帰テストの定義・検証範囲を示し、公開APIからは返さない。テスト実行結果や実アプリ互換性の証明ではない。fixtureの加工条件はscopeに記す。掲載した限定範囲以外は未検証のままとする。
 
 `ReadResult.warnings`、`WriteResult.warnings`、`Presentation.readWarnings`は`SlideDiagnostic`の配列。拡張可能な`DiagnosticCode`、read/write段階、severity、action、FeatureID（判明時のみ）、part/sourceElement/slideID/elementIDの位置、件数・説明を返す。sourceElementはXMLのlocal name等とモデルIDを同一視しない。未知の機能・位置を文言やlocal nameから推測しない。collectorは機能と位置が同じ診断だけ集約する。危険編集の拒否規則は警告と独立である。警告が空でも完全互換を意味しない。参照inventoryとSavePlanは下記の契約を持つ。
 

@@ -7,15 +7,12 @@ import SwiftSlides
     let pptx = try CodecSet.all.capabilities(for: .pptx)
     let font = pptx.capability(for: "TXT-003", operation: .read, profile: .ooxmlTransitional)
     #expect(font.status == .partial)
-    #expect(font.evidence.map(\.test) == ["independentProducerOracle"])
-    #expect(font.evidence.first?.fixture == "python-pptx.pptx")
-    #expect(font.evidence.first?.fixtureSHA256.count == 64)
     // 詳細宣言のない機能は、形式全体のpartialや別profileから補完しない。
     #expect(pptx.capability(for: "TXT-003", operation: .read, profile: .ooxmlStrict).status == .unverified)
     #expect(pptx.capability(for: "TXT-003", operation: .create, profile: .ooxmlTransitional).status == .partial)
     #expect(pptx.capability(for: "TXT-003", operation: .edit, profile: .ooxmlTransitional).status == .unverified)
     #expect(pptx.capability(for: "TXT-003", operation: .read, profile: "futureProfile").status == .unverified)
-    #expect(pptx.capability(for: "FUTURE-001", operation: .read, profile: .ooxmlTransitional).evidence.isEmpty)
+    #expect(pptx.capability(for: "FUTURE-001", operation: .read, profile: .ooxmlTransitional).notes.isEmpty)
     let pptm = try CodecSet.all.capabilities(for: .pptm)
     #expect(pptm.capability(for: "TXT-003", operation: .read, profile: .ooxmlTransitional).status == .unverified)
     #expect(pptm.capability(for: "SEC-005", operation: .edit, profile: .ooxmlTransitional).status == .partial)
@@ -28,6 +25,8 @@ import SwiftSlides
     let oldCapabilities = Data(#"{"format":"pptx","operations":[],"notes":"legacy"}"#.utf8)
     let capabilities = try JSONDecoder().decode(CodecCapabilities.self, from: oldCapabilities)
     #expect(capabilities.features.isEmpty)
+    let oldFeature = Data(#"{"feature":"TXT-001","profile":"odf13","operation":"read","status":"partial","evidence":[{"id":"E01"}],"notes":"n"}"#.utf8)
+    #expect(try JSONDecoder().decode(FeatureCapability.self, from: oldFeature) == .init(feature: "TXT-001", profile: .odf13, operation: .read, status: .partial, notes: "n"))
     #expect(capabilities[.read] == .unverified)
     let future = SlideDiagnostic(code: "future.code", feature: "FUTURE-001", stage: .read, action: .unverified,
                                  location: .init(part: "future.xml", sourceElement: "future"), message: "未検証")
@@ -40,7 +39,7 @@ import SwiftSlides
     let capabilities = CodecCapabilities(format: .pptx, operations: [.read: .supported], features: [row, row])
     let result = capabilities.capability(for: "TXT-001", operation: .read, profile: .ooxmlTransitional)
     #expect(result.status == .unverified)
-    #expect(result.evidence.isEmpty)
+    #expect(result.notes.isEmpty)
 }
 
 @Test func diagnosticAggregationKeepsDistinctSubjects() {

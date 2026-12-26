@@ -25,7 +25,7 @@ import SlideODP
     let capabilities = try codecs.capabilities(for: .pptx)
     let feature = capabilities.capability(for: "TXT-003", operation: .read, profile: .ooxmlTransitional)
     #expect(feature.status == .partial)
-    #expect(!feature.evidence.isEmpty)
+    #expect(!feature.notes.isEmpty)
     let diagnostic = SlideDiagnostic(code: .rewrittenContent, feature: "TXT-002", stage: .write, action: .rewritten,
                                      location: .init(part: "slide.xml", sourceElement: "txBody", slideID: "256", elementID: "2"), message: "再構成")
     #expect(diagnostic.feature == "TXT-002")
