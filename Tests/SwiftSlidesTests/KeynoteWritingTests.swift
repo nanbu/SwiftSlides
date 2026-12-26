@@ -69,20 +69,20 @@ private func losses(_ warnings: [SlideDiagnostic]) -> [SlideDiagnostic] { warnin
     #expect(main["type_identifier"].text == "com.apple.apps.content-language.presentation" && main["theme.name"].text == "White" && main["theme.locale"].text == "en_US")
 
     #expect(PresentationFormat(fileExtension: "KEYX") == .keyx && PresentationFormat.keyx.fileExtension == "keyx")
-    #expect(throws: SlideError.unsupportedContainer("Keynote Interchange Format（.keyx）は書き出し専用です。読み取りには対応していません")) { try Presentation(data: result.data) }
+    #expect(throws: SlideError.unsupportedContainer(detail: "Keynote Interchange Format（.keyx）は書き出し専用です。読み取りには対応していません")) { try Presentation(data: result.data) }
     #expect(throws: SlideError.self) { try CodecSet.all.inspect(result.data) }
     let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString); try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let url = directory.appending(path: "Fictional.keyx")
     _ = try source.write(to: url, as: .keyx, options: options); #expect(try Data(contentsOf: url) == result.data)
-    #expect(throws: SlideError.unsupportedContainer("Keynote Interchange Format（.keyx）は書き出し専用です。読み取りには対応していません")) { try Presentation(contentsOf: url) }
+    #expect(throws: SlideError.unsupportedContainer(detail: "Keynote Interchange Format（.keyx）は書き出し専用です。読み取りには対応していません")) { try Presentation(contentsOf: url) }
     #expect(throws: SlideError.self) { try source.write(to: directory.appending(path: "Fictional.key"), as: .keyx, options: options) }
     #expect(throws: SlideError.self) { try source.write(as: .keynote, options: options) }
 
     // 似た名前のファイルを持つだけのZIPは、この形式として扱わない。
     for text in [#"{"slides":1}"#, #"{"type_identifier":"com.example","slides":[]}"#, "[]", "x"] {
         let other = try ZIPWriter.write(["main.json": Data(text.utf8)], compress: true, leading: "main.json")
-        #expect(throws: SlideError.unknownFormat, "\(text)") { try Presentation(data: other) }
+        #expect(throws: SlideError.unrecognizedFormat, "\(text)") { try Presentation(data: other) }
     }
 }
 

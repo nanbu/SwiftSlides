@@ -104,7 +104,7 @@ final class ODPPageParser {
         var id: String
         if let original = Self.identifier(node) { id = original }
         else { id = "odf-element-\(nextID)"; while reservedIDs.contains(id) || ids.contains(id) { id += "-generated" } }
-        guard ids.insert(id).inserted else { throw SlideError.corruptedPackage("重複ODP element ID: \(id)") }
+        guard ids.insert(id).inserted else { throw SlideError.corruptedContainer(detail: "重複ODP element ID: \(id)") }
         trace?.elements[id] = node
         var e = Element(id: id, name: node.odf(ODF.draw, "name") ?? "", kind: .opaque, geometry: nil)
         e.transform2D = try node.odf(ODF.draw, "transform").map { try ODPTransformReader.read($0, angleUnit: options.odfTransformAngleUnit, maxOperations: options.limits.maxXMLNodes) }
@@ -197,7 +197,7 @@ final class ODPPageParser {
     private func place(_ node: MarkupNode, id: String, into e: inout Element) throws {
         guard let width = node.odf(ODF.svg, "width"), let height = node.odf(ODF.svg, "height"), !width.hasSuffix("%"), !height.hasSuffix("%") else { warn(node, "図形位置/寸法は未解決です", code: .uninterpretedFormatting, id: id); return }
         let origin = Point(x: try points(node.odf(ODF.svg, "x")) ?? 0, y: try points(node.odf(ODF.svg, "y")) ?? 0), w = try ODF.length(width), h = try ODF.length(height)
-        guard w >= 0, h >= 0 else { throw SlideError.corruptedPackage("負のODP図形寸法") }
+        guard w >= 0, h >= 0 else { throw SlideError.corruptedContainer(detail: "負のODP図形寸法") }
         guard let m = e.transform2D?.matrix else { e.frame = .init(x: origin.x, y: origin.y, width: w, height: h); return }
         let sx = hypot(m.a, m.b), sy = hypot(m.c, m.d)
         guard sx > 1e-9, sy > 1e-9, abs(m.a * m.c + m.b * m.d) < 1e-3 * sx * sy else { warn(node, "傾きを含む変形は、位置と角度に分けられません", id: id, feature: "GEO-012"); return }
@@ -269,10 +269,10 @@ final class ODPPageParser {
     private func image(_ node: MarkupNode, _ images: [MarkupNode], _ own: ODPProperties, into e: inout Element) throws -> Bool {
         var paths: [String] = []
         for image in images {
-            guard let href = image.odf(ODF.xlink, "href") else { if image.child("binary-data", ns: ODF.office) != nil { return false }; throw SlideError.corruptedPackage("画像参照がありません") }
+            guard let href = image.odf(ODF.xlink, "href") else { if image.child("binary-data", ns: ODF.office) != nil { return false }; throw SlideError.corruptedContainer(detail: "画像参照がありません") }
             if href.contains(":"), !href.hasPrefix("./") { return false }
-            guard let path = (href.hasPrefix("./") ? String(href.dropFirst(2)) : href).removingPercentEncoding else { throw SlideError.corruptedPackage("画像URI escape不正") }
-            guard !path.hasPrefix("/"), !path.split(separator: "/").contains(".."), archive.entries[path] != nil else { throw SlideError.missingPart(path) }
+            guard let path = (href.hasPrefix("./") ? String(href.dropFirst(2)) : href).removingPercentEncoding else { throw SlideError.corruptedContainer(detail: "画像URI escape不正") }
+            guard !path.hasPrefix("/"), !path.split(separator: "/").contains(".."), archive.entries[path] != nil else { throw SlideError.missingPart(path: path) }
             paths.append(path)
         }
         guard let first = paths.first else { return false }
@@ -282,7 +282,7 @@ final class ODPPageParser {
         if path != first { image.vectorPath = first }
         if let clip = own["fo:clip"], clip.hasPrefix("rect("), let size = try Self.physicalSize(archive.read(path)) {
             let v = try clip.dropFirst(5).dropLast().split(whereSeparator: { $0 == "," || $0.isWhitespace }).map { $0 == "auto" ? 0 : try ODF.length(String($0)) }
-            guard v.count == 4 else { throw SlideError.corruptedPackage("ODP画像の切り抜き") }
+            guard v.count == 4 else { throw SlideError.corruptedContainer(detail: "ODP画像の切り抜き") }
             func ratio(_ value: Double, _ whole: Double) -> Double { (value / whole * 10_000).rounded() / 10_000 }
             if v.contains(where: { $0 != 0 }) { image.crop = .init(top: ratio(v[0], size.height), left: ratio(v[3], size.width), bottom: ratio(v[2], size.height), right: ratio(v[1], size.width)) }
         }
@@ -330,7 +330,7 @@ final class ODPPageParser {
         return result
     }
     func paragraphs(_ node: MarkupNode, depth: Int, list: ODFNode?, isOutline: Bool, outline: ODFNode? = nil, base: (Int) -> ODPProperties = { _ in .init() }) throws -> [Paragraph] {
-        guard depth <= 64 else { throw SlideError.limitExceeded("ODP箇条書きの深さ") }
+        guard depth <= 64 else { throw SlideError.limitExceeded(detail: "ODP箇条書きの深さ") }
         let first = trace?.order.count ?? 0
         defer { if depth == 0, let trace { trace.paragraphs[ObjectIdentifier(node)] = Array(trace.order[first...]) } }
         var result: [Paragraph] = []
@@ -383,7 +383,7 @@ final class ODPPageParser {
         var canJoin = false, endsWithSpace = true
         func append(_ value: String, _ item: MarkupNode.Content, style: TextStyle, link: Link?, field: NativeDetails.TextField? = nil) throws {
             let count = value.utf8.count, budget = min(options.limits.maxPartBytes, options.limits.maxExpandedBytes)
-            guard count <= budget - textBytes else { throw SlideError.limitExceeded("ODP表示文字の展開予算") }
+            guard count <= budget - textBytes else { throw SlideError.limitExceeded(detail: "ODP表示文字の展開予算") }
             textBytes += count
             if field == nil, canJoin, !runs.isEmpty { runs[runs.count - 1].text += value; sources[sources.count - 1].content.append(item) }
             else { runs.append(.init(value, style: style, link: link, field: field)); sources.append(.init(chain: chain, content: [item])) }
@@ -409,8 +409,8 @@ final class ODPPageParser {
                     switch child.name {
                     case "s":
                         let count: Int
-                        if let raw = child.odf(ODF.text, "c") { guard let n = Int(raw), n > 0, n <= options.limits.maxPartBytes else { throw SlideError.limitExceeded("ODP text:s") }; count = n } else { count = 1 }
-                        guard count <= options.limits.maxPartBytes - runs.reduce(0, { $0 + $1.text.utf8.count }) else { throw SlideError.limitExceeded("ODP展開文字数") }
+                        if let raw = child.odf(ODF.text, "c") { guard let n = Int(raw), n > 0, n <= options.limits.maxPartBytes else { throw SlideError.limitExceeded(detail: "ODP text:s") }; count = n } else { count = 1 }
+                        guard count <= options.limits.maxPartBytes - runs.reduce(0, { $0 + $1.text.utf8.count }) else { throw SlideError.limitExceeded(detail: "ODP展開文字数") }
                         try append(String(repeating: " ", count: count), item, style: style, link: link); endsWithSpace = false
                     case "tab": try append("\t", item, style: style, link: link); endsWithSpace = false
                     case "line-break": try append("\n", item, style: style, link: link); endsWithSpace = false
@@ -418,7 +418,7 @@ final class ODPPageParser {
                         canJoin = false; chain.append(child); defer { chain.removeLast() }
                         try visit(child, style: style.overlaying(textStyle(styles.own(child.odf(ODF.text, "style-name"), family: "text", part: part), node: child)), link: link); canJoin = false
                     case "a":
-                        guard let href = child.odf(ODF.xlink, "href") else { throw SlideError.corruptedPackage("ODPリンク参照がありません") }
+                        guard let href = child.odf(ODF.xlink, "href") else { throw SlideError.corruptedContainer(detail: "ODPリンク参照がありません") }
                         canJoin = false; chain.append(child); defer { chain.removeLast() }
                         try visit(child, style: style, link: self.link(href, node: child)); canJoin = false
                     case "page-number", "date", "time":
@@ -471,22 +471,22 @@ final class ODPPageParser {
 
     // MARK: 表
     func repeated(_ node: MarkupNode, _ name: String) throws -> Int {
-        guard options.limits.maxTableCells > 0 else { throw SlideError.limitExceeded("ODP table予算") }
+        guard options.limits.maxTableCells > 0 else { throw SlideError.limitExceeded(detail: "ODP table予算") }
         guard let raw = node.odf(ODF.table,name) else { return 1 }
-        guard let n = Int(raw), n > 0, n <= options.limits.maxTableCells else { throw SlideError.limitExceeded("ODP table反復") }; return n
+        guard let n = Int(raw), n > 0, n <= options.limits.maxTableCells else { throw SlideError.limitExceeded(detail: "ODP table反復") }; return n
     }
     func table(_ node: MarkupNode) throws -> Table {
         var rows: [[TableCell]] = [], heights: [Double] = [], widths: [Double] = []
         func dimension(_ node: MarkupNode, family: String, name: String) throws -> Double {
             let resolved = try styles.resolve(name:node.odf(ODF.table,"style-name"),family:family)
-            if let raw = resolved.properties[ODF.key(ODF.style,name)] { let value = try ODF.length(raw); guard value >= 0 else { throw SlideError.corruptedPackage("負のODP表寸法") }; return value }
+            if let raw = resolved.properties[ODF.key(ODF.style,name)] { let value = try ODF.length(raw); guard value >= 0 else { throw SlideError.corruptedContainer(detail: "負のODP表寸法") }; return value }
             warn(node,"表の\(name)は未解決で0として投影します",code:.uninterpretedFormatting); return 0
         }
         let columnNodes = node.children.flatMap { child -> [MarkupNode] in child.matches("table:table-column") ? [child] : ["table-columns","table-header-columns","table-column-group"].contains(child.name) && child.namespace == ODF.table ? child.descendants("table-column",ns:ODF.table) : [] }
         var columnStyles: [String?] = []
         for column in columnNodes {
             let n = try repeated(column,"number-columns-repeated"), width = try dimension(column,family:"table-column",name:"column-width")
-            guard n <= options.limits.maxTableCells - widths.count else { throw SlideError.limitExceeded("ODP table列数") }
+            guard n <= options.limits.maxTableCells - widths.count else { throw SlideError.limitExceeded(detail: "ODP table列数") }
             if let trace { trace.tables[ObjectIdentifier(node), default: .init()].columns += Array(repeating: column, count: n) }
             widths += Array(repeating:width,count:n); columnStyles += Array(repeating:column.odf(ODF.table,"default-cell-style-name"),count:n)
         }
@@ -499,12 +499,12 @@ final class ODPPageParser {
             var cells: [TableCell] = [], sources: [ODPTrace.Cell] = []
             for cell in row.children where cell.namespace == ODF.table && ["table-cell","covered-table-cell"].contains(cell.name) {
                 let repeatCount = try repeated(cell,"number-columns-repeated")
-                guard repeatCount <= options.limits.maxTableCells - cells.count else { throw SlideError.limitExceeded("ODP tableセル数") }
+                guard repeatCount <= options.limits.maxTableCells - cells.count else { throw SlideError.limitExceeded(detail: "ODP tableセル数") }
                 var value = TableCell(); value.isMergeContinuation = cell.name == "covered-table-cell"
                 let style = cell.odf(ODF.table,"style-name") ?? row.odf(ODF.table,"default-cell-style-name") ?? (columnStyles.indices.contains(cells.count) ? columnStyles[cells.count] : nil)
                 try format(&value, cell, style)
                 for (key,isRow) in [("number-rows-spanned",true),("number-columns-spanned",false)] {
-                    if let raw = cell.odf(ODF.table,key) { guard let n = Int(raw), n > 0, n <= options.limits.maxTableCells else { throw SlideError.corruptedPackage("ODP table span") }; if isRow { value.rowSpan = n } else { value.columnSpan = n } }
+                    if let raw = cell.odf(ODF.table,key) { guard let n = Int(raw), n > 0, n <= options.limits.maxTableCells else { throw SlideError.corruptedContainer(detail: "ODP table span") }; if isRow { value.rowSpan = n } else { value.columnSpan = n } }
                 }
                 value.formula = cell.odf(ODF.table,"formula")
                 if let type = cell.odf(ODF.office,"value-type") {
@@ -515,23 +515,23 @@ final class ODPPageParser {
                 }
                 if value.formula != nil { warn(cell,"式とキャッシュを読みます。式は再計算しません",code:.uninterpretedFormatting,feature:"TBL-010") }
                 let projectedBytes=value.text.plainText.utf8.count,remainingText=min(options.limits.maxPartBytes,options.limits.maxExpandedBytes)-textBytes
-                guard projectedBytes == 0 || repeatCount-1 <= remainingText/projectedBytes else { throw SlideError.limitExceeded("ODP反復セル文字の展開予算") }
+                guard projectedBytes == 0 || repeatCount-1 <= remainingText/projectedBytes else { throw SlideError.limitExceeded(detail: "ODP反復セル文字の展開予算") }
                 textBytes += projectedBytes*(repeatCount-1)
                 cells += Array(repeating:value,count:repeatCount); if trace != nil { sources += Array(repeating:.init(node:cell,style:style),count:repeatCount) }
             }
             let n = try repeated(row,"number-rows-repeated")
-            guard !cells.isEmpty, n <= (options.limits.maxTableCells - tableCells) / cells.count else { throw SlideError.limitExceeded("ODP table反復展開予算") }
+            guard !cells.isEmpty, n <= (options.limits.maxTableCells - tableCells) / cells.count else { throw SlideError.limitExceeded(detail: "ODP table反復展開予算") }
             tableCells += n * cells.count
             let h = try dimension(row,family:"table-row",name:"row-height")
             let projectedBytes=cells.reduce(0) { $0+$1.text.plainText.utf8.count },remainingText=min(options.limits.maxPartBytes,options.limits.maxExpandedBytes)-textBytes
-            guard projectedBytes == 0 || n-1 <= remainingText/projectedBytes else { throw SlideError.limitExceeded("ODP反復行文字の展開予算") }
+            guard projectedBytes == 0 || n-1 <= remainingText/projectedBytes else { throw SlideError.limitExceeded(detail: "ODP反復行文字の展開予算") }
             textBytes += projectedBytes*(n-1)
             if let trace { trace.tables[ObjectIdentifier(node), default: .init()].rows += Array(repeating: .init(node: row, cells: sources), count: n) }
             rows += Array(repeating:cells,count:n); heights += Array(repeating:h,count:n)
         }
-        guard let first = rows.first, rows.allSatisfy({ $0.count == first.count }) else { throw SlideError.corruptedPackage("空または非矩形ODP table") }
+        guard let first = rows.first, rows.allSatisfy({ $0.count == first.count }) else { throw SlideError.corruptedContainer(detail: "空または非矩形ODP table") }
         if widths.isEmpty { widths = Array(repeating:0,count:first.count); warn(node,"列幅を解決できない表を0幅として投影します",code:.uninterpretedFormatting) }
-        guard widths.count == first.count else { throw SlideError.corruptedPackage("ODP table列宣言とセル数が不一致") }
+        guard widths.count == first.count else { throw SlideError.corruptedContainer(detail: "ODP table列宣言とセル数が不一致") }
         var result = Table(columnWidths:widths,rowHeights:heights,rows:rows,styleID:node.odf(ODF.table,"style-name"))
         for (name,key) in [("first-row","firstRow"),("last-row","lastRow"),("first-column","firstCol"),("last-column","lastCol"),("banding-rows","bandRow"),("banding-columns","bandCol")] where flag(node.odf(ODF.table,"use-\(name)-styles")) == true { result.styleFlags.insert(key) }
         return result

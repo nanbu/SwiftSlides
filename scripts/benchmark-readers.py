@@ -19,7 +19,7 @@ func run(_ mode:String,_ input:URL,_ output:URL,_ count:Int) throws {
  switch mode {
  case "readAll":let p=try Presentation(contentsOf:input);precondition(p.slides.count==count);bytes=p.plainText.utf8.count
  case "readOne","readFileOne":
-  let reader = try mode == "readFileOne" ? SlideReader(fileBackedURL:input,codecs:.all,cacheBudget:.init(totalBytes:8<<20)) : SlideReader(contentsOf:input,codecs:.all);indexMS=ms(start)
+  let reader = try mode == "readFileOne" ? SlideReader(contentsOf: input,codecs:.all, access: .fileBacked(cacheBudget: .init(totalBytes:8<<20))) : SlideReader(contentsOf:input,codecs:.all);indexMS=ms(start)
   let one=clock.now;let result=try reader.slide(id:reader.slideDescriptors[count/2].id);oneMS=ms(one);precondition(result.slide.elements.count==10);bytes=result.slide.plainText.utf8.count
  case "foundationAtomic","fileTarget":
   let data=try Data(contentsOf:input)

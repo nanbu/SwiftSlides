@@ -74,12 +74,12 @@ public struct Chart: Sendable, Hashable, Codable {
     /// 外部参照を切り、読み取ったキャッシュを埋込データにする。
     public mutating func embedData() throws {
         guard isLinkedToExternalWorkbook else { return }
-        guard series.contains(where: { switch $0.data { case .values(let values): values.contains { $0 != nil }; case .points(let points): !points.isEmpty } }) else { throw SlideError.invalidModel("チャート: 埋め込む値がありません") }
+        guard series.contains(where: { switch $0.data { case .values(let values): values.contains { $0 != nil }; case .points(let points): !points.isEmpty } }) else { throw SlideError.invalidModel(detail: "チャート: 埋め込む値がありません") }
         isLinkedToExternalWorkbook = false
     }
     /// 系列と分類の件数、種類ごとのデータの形、範囲、有限値を検査する。
     public func validate() throws {
-        func fail(_ message: String) -> SlideError { .invalidModel("チャート: \(message)") }
+        func fail(_ message: String) -> SlideError { .invalidModel(detail: "チャート: \(message)") }
         func finite(_ values: [Double?]) -> Bool { values.allSatisfy { $0?.isFinite ?? true } }
         let count: Int
         switch categories {

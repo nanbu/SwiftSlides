@@ -12,7 +12,7 @@ extension PPTXReader {
             if ommlNamespaces.contains(node.namespace), ["oMath", "oMathPara"].contains(node.name) { return node }
             if node.namespace == mathDrawingNamespace, node.name == "m" {
                 let roots = node.children.filter { ommlNamespaces.contains($0.namespace) && ["oMath", "oMathPara"].contains($0.name) }
-                guard roots.count == 1 else { throw SlideError.corruptedPackage("DrawingML数式のルートが不在または重複: \(part)") }
+                guard roots.count == 1 else { throw SlideError.corruptedContainer(detail: "DrawingML数式のルートが不在または重複: \(part)") }
                 return roots[0]
             }
             return nil
@@ -27,7 +27,7 @@ extension PPTXReader {
             // 複数の対応分岐を同時に投影しない。対応外の内容を推測しない。
             guard let choice else { return nil }
             let candidates = try choice.children.compactMap(mathRoot)
-            guard candidates.count <= 1 else { throw SlideError.corruptedPackage("数式Choiceのルートが重複: \(part)") }
+            guard candidates.count <= 1 else { throw SlideError.corruptedContainer(detail: "数式Choiceのルートが重複: \(part)") }
             return candidates.first
         }
         return try mathRoot(source)
@@ -59,7 +59,7 @@ extension PPTXReader {
             if isMath, let arguments = required[node.name] {
                 for argument in arguments {
                     guard node.children.filter({ ommlNamespaces.contains($0.namespace) && $0.name == argument }).count == 1 else {
-                        throw SlideError.corruptedPackage("数式\(node.name)の\(argument)が不在または重複: \(part)")
+                        throw SlideError.corruptedContainer(detail: "数式\(node.name)の\(argument)が不在または重複: \(part)")
                     }
                 }
             }

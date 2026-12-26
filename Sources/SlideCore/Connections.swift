@@ -43,10 +43,10 @@ extension Element {
         switch end {
         case .point: return nil
         case .site(let index, _):
-            guard index >= 0, index < (connectionGeometry?.connectionSites?.count ?? Int(Int32.max)) else { throw SlideError.invalidModel("接続点の番号が範囲外です") }
+            guard index >= 0, index < (connectionGeometry?.connectionSites?.count ?? Int(Int32.max)) else { throw SlideError.invalidModel(detail: "接続点の番号が範囲外です") }
             return index
         case .edge(let edge, _):
-            guard let index = connectionGeometry?.connectionSite(edge) else { throw SlideError.invalidModel("この図形の接続点の並びは分かりません。.siteで番号を指定してください") }
+            guard let index = connectionGeometry?.connectionSite(edge) else { throw SlideError.invalidModel(detail: "この図形の接続点の並びは分かりません。.siteで番号を指定してください") }
             return index
         }
     }
@@ -80,13 +80,13 @@ package struct ConnectionMap {
     package func anchor(_ end: Connector.End, toward other: Connector.End) throws -> Anchor {
         switch end {
         case .point(let point):
-            guard point.x.isFinite, point.y.isFinite else { throw SlideError.invalidModel("接続線の位置が不正です") }
+            guard point.x.isFinite, point.y.isFinite else { throw SlideError.invalidModel(detail: "接続線の位置が不正です") }
             return .init(point: point, isVertical: nil)
         case .edge(_, let id), .site(_, let id):
             guard let entry = entries[id] else { throw SlideError.elementNotFound(id: id) }
-            if case .connector = entry.element.content { throw SlideError.invalidModel("接続線には接続できません") }
+            if case .connector = entry.element.content { throw SlideError.invalidModel(detail: "接続線には接続できません") }
             let index = try entry.element.siteIndex(end)!
-            guard let middle = Self.point(.init(x: 0.5, y: 0.5), on: entry) else { throw SlideError.invalidModel("接続先の要素の位置が指定されていません") }
+            guard let middle = Self.point(.init(x: 0.5, y: 0.5), on: entry) else { throw SlideError.invalidModel(detail: "接続先の要素の位置が指定されていません") }
             let geometry = entry.element.connectionGeometry
             let edges: [(Connector.Edge, Point)] = [(.top, .init(x: 0.5, y: 0)), (.left, .init(x: 0, y: 0.5)), (.bottom, .init(x: 0.5, y: 1)), (.right, .init(x: 1, y: 0.5))]
             let unit: Point, edge: Connector.Edge?
@@ -97,7 +97,7 @@ package struct ConnectionMap {
                 let nearest = edges.min { distance($0.1) < distance($1.1) }!
                 unit = nearest.1; edge = nearest.0
             }
-            guard let point = Self.point(unit, on: entry) else { throw SlideError.invalidModel("接続先の要素の位置が指定されていません") }
+            guard let point = Self.point(unit, on: entry) else { throw SlideError.invalidModel(detail: "接続先の要素の位置が指定されていません") }
             guard let edge, let outer = edges.first(where: { $0.0 == edge })?.1, let border = Self.point(outer, on: entry) else { return .init(point: point, isVertical: nil) }
             return .init(point: point, isVertical: abs(border.y - middle.y) > abs(border.x - middle.x))
         }

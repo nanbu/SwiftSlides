@@ -17,8 +17,8 @@ private struct DiagramLayout {
 
     init(_ diagram: ShapeDiagram, frame: Rect) throws {
         self.diagram = diagram; self.frame = frame; gap = diagram.spacing
-        guard [frame.x, frame.y, frame.width, frame.height, gap].allSatisfy(\.isFinite), gap >= 0 else { throw SlideError.invalidModel("図解の枠と間隔は有限の値で指定します") }
-        guard !diagram.nodes.isEmpty else { throw SlideError.invalidModel("図解には項目が必要です") }
+        guard [frame.x, frame.y, frame.width, frame.height, gap].allSatisfy(\.isFinite), gap >= 0 else { throw SlideError.invalidModel(detail: "図解の枠と間隔は有限の値で指定します") }
+        guard !diagram.nodes.isEmpty else { throw SlideError.invalidModel(detail: "図解には項目が必要です") }
         var count = 0; try Self.check(diagram.nodes, depth: 0, count: &count)
         let nodes = diagram.nodes
         switch diagram.kind {
@@ -31,18 +31,18 @@ private struct DiagramLayout {
             for (index, node) in nodes.enumerated() { try place(node, Rect(x: frame.x, y: frame.y + Double(index) * (height + gap), width: frame.width, height: height)) }
         case .cycle: try cycle(nodes)
         case .hierarchy: try hierarchy(nodes)
-        default: throw SlideError.invalidModel("図解の種類が不正です: \(diagram.kind.rawValue)")
+        default: throw SlideError.invalidModel(detail: "図解の種類が不正です: \(diagram.kind.rawValue)")
         }
     }
     private static func check(_ nodes: [ShapeDiagram.Node], depth: Int, count: inout Int) throws {
         count += nodes.count
-        guard depth < 32, count <= 1000 else { throw SlideError.limitExceeded("図解の項目の数または深さ") }
+        guard depth < 32, count <= 1000 else { throw SlideError.limitExceeded(detail: "図解の項目の数または深さ") }
         for node in nodes { try check(node.children, depth: depth + 1, count: &count) }
     }
 
     /// 項目の図形。階層図のほかは、子の項目を同じ図形の箇条書きにする。
     @discardableResult private mutating func place(_ node: ShapeDiagram.Node, _ box: Rect) throws -> String {
-        guard box.width >= 1, box.height >= 1 else { throw SlideError.invalidModel("図解の枠が、項目の数と間隔に対して小さすぎます") }
+        guard box.width >= 1, box.height >= 1 else { throw SlideError.invalidModel(detail: "図解の枠が、項目の数と間隔に対して小さすぎます") }
         var style = diagram.textStyle
         // 塗りがテーマのアクセント色なら、読める色を既定にする。
         if style.color == nil, case .solid(.theme(let color)) = diagram.fill, color.rawValue.hasPrefix("accent") { style.color = .theme(.background1) }
@@ -94,7 +94,7 @@ private struct DiagramLayout {
                 best = (distance, from.0, to.0)
             } }
             // 図形は縦か横のどちらかで離れているので、向かい合う辺が必ずある。
-            guard let best else { throw SlideError.invalidModel("図解の枠が、項目の数と間隔に対して小さすぎます") }
+            guard let best else { throw SlideError.invalidModel(detail: "図解の枠が、項目の数と間隔に対して小さすぎます") }
             try slide.addConnector(from: .edge(best.from, of: ids[index]), to: .edge(best.to, of: ids[next]), stroke: stroke, geometry: .straightConnector)
         }
     }

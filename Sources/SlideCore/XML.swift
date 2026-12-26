@@ -53,7 +53,7 @@ package final class MarkupNode {
         let a = strict ? NS.strictA : NS.a, p = strict ? NS.strictP : NS.p, r = strict ? NS.strictR : NS.r
         let wrapped = "<wrapper xmlns:a=\"\(a)\" xmlns:p=\"\(p)\" xmlns:r=\"\(r)\">\(xml)</wrapper>"
         let root = try parse(Data(wrapped.utf8), part: "generated", limits: .init())
-        guard root.children.count == 1, let node = root.children.first else { throw SlideError.invalidModel("生成XMLには一つのルートが必要です") }; return node
+        guard root.children.count == 1, let node = root.children.first else { throw SlideError.invalidModel(detail: "生成XMLには一つのルートが必要です") }; return node
     }
     package var xml: String { serialized(parentNamespaces: [:]) }
     /// 既に宣言のある場所へ入れるXML。
@@ -90,17 +90,17 @@ package final class MarkupNode {
     }
     package static func parse(_ data: Data, part: String, limits: PackageLimits, pruning: Set<String> = []) throws -> MarkupNode {
         try OperationCancellation.check()
-        guard limits.maxXMLDepth > 0, limits.maxXMLNodes > 0 else { throw SlideError.limitExceeded("XML limits") }
+        guard limits.maxXMLDepth > 0, limits.maxXMLNodes > 0 else { throw SlideError.limitExceeded(detail: "XML limits") }
         // XML accepts UTF-8/16/32. Reject declarations before handing bytes to the platform parser.
         for encoding in [String.Encoding.utf8, .utf16LittleEndian, .utf16BigEndian, .utf32LittleEndian, .utf32BigEndian] {
-            for keyword in ["<!DOCTYPE", "<!ENTITY"] { if let pattern = keyword.data(using: encoding), data.range(of: pattern) != nil { throw SlideError.invalidXML(part: part, detail: "DTD / ENTITYは禁止です") } }
+            for keyword in ["<!DOCTYPE", "<!ENTITY"] { if let pattern = keyword.data(using: encoding), data.range(of: pattern) != nil { throw SlideError.malformedPart(path: part, detail: "DTD / ENTITYは禁止です") } }
         }
         let d = XMLDelegate(part: part, limits: limits, pruning: pruning), parser = XMLParser(data: data)
         parser.shouldProcessNamespaces = true; parser.shouldReportNamespacePrefixes = true; parser.shouldResolveExternalEntities = false; parser.delegate = d
         let ok = parser.parse()
         try OperationCancellation.check()
         if let error = d.failure { throw error }
-        guard ok, parser.parserError == nil, d.completed, d.stack.isEmpty, let root = d.root else { throw SlideError.invalidXML(part: part, detail: parser.parserError?.localizedDescription ?? "不完全なXML") }; return root
+        guard ok, parser.parserError == nil, d.completed, d.stack.isEmpty, let root = d.root else { throw SlideError.malformedPart(path: part, detail: parser.parserError?.localizedDescription ?? "不完全なXML") }; return root
     }
 }
 private final class XMLDelegate: NSObject, XMLParserDelegate {
@@ -121,24 +121,24 @@ private final class XMLDelegate: NSObject, XMLParserDelegate {
         return true
     }
     func parserDidEndDocument(_ parser: XMLParser) { completed = true }
-    func parser(_ parser: XMLParser, parseErrorOccurred error: any Error) { if failure == nil { failure = SlideError.invalidXML(part: part, detail: error.localizedDescription) } }
+    func parser(_ parser: XMLParser, parseErrorOccurred error: any Error) { if failure == nil { failure = SlideError.malformedPart(path: part, detail: error.localizedDescription) } }
     func parser(_ parser: XMLParser, didStartMappingPrefix prefix: String, toURI uri: String) { prefixes[prefix, default: []].append(uri) }
     func parser(_ parser: XMLParser, didEndMappingPrefix prefix: String) { _ = prefixes[prefix]?.popLast() }
     func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName qName: String?, attributes dict: [String: String]) {
         guard keepParsing(parser) else { return }
         nodes += 1
-        guard nodes <= limits.maxXMLNodes, stack.count + discardedDepth < limits.maxXMLDepth else { failure = SlideError.limitExceeded("XML深さ/要素数: \(part)"); parser.abortParsing(); return }
+        guard nodes <= limits.maxXMLNodes, stack.count + discardedDepth < limits.maxXMLDepth else { failure = SlideError.limitExceeded(detail: "XML深さ/要素数: \(part)"); parser.abortParsing(); return }
         var attrs: [String: String] = [:], names: [String: String] = [:]
         for (k,v) in dict {
             let pieces = k.split(separator: ":", maxSplits: 1).map(String.init)
             let key: String
-            if pieces.count == 2 { guard let uri = prefixes[pieces[0]]?.last else { failure = SlideError.invalidXML(part: part, detail: "未宣言の接頭辞"); parser.abortParsing(); return }; key = "\(uri)|\(pieces[1])" } else { key = k }
+            if pieces.count == 2 { guard let uri = prefixes[pieces[0]]?.last else { failure = SlideError.malformedPart(path: part, detail: "未宣言の接頭辞"); parser.abortParsing(); return }; key = "\(uri)|\(pieces[1])" } else { key = k }
             attrs[key] = v; names[key] = k
         }
         if pruningRoot { discardedDepth += 1; return }
         let node = MarkupNode(name: name, namespace: namespaceURI ?? "", qualifiedName: qName ?? name, attributes: attrs, attributeNames: names, namespaces: prefixes.compactMapValues(\.last))
         node.sourceElementIndex = nodes
-        if let parent = stack.last { parent.content.append(.node(node)) } else { guard root == nil else { failure = SlideError.invalidXML(part: part, detail: "複数ルート"); parser.abortParsing(); return }; root = node }
+        if let parent = stack.last { parent.content.append(.node(node)) } else { guard root == nil else { failure = SlideError.malformedPart(path: part, detail: "複数ルート"); parser.abortParsing(); return }; root = node }
         stack.append(node)
         pruningRoot = pruning.contains("\(namespaceURI ?? "")|\(name)")
     }
@@ -148,7 +148,7 @@ private final class XMLDelegate: NSObject, XMLParserDelegate {
         guard keepParsing(parser) else { return }
         if discardedDepth > 0 { discardedDepth -= 1; return }
         pruningRoot = false
-        guard failure == nil, let node = stack.popLast(), node.name == name, node.namespace == (namespaceURI ?? "") else { if failure == nil { failure = SlideError.invalidXML(part: part, detail: "不正なXML境界") }; parser.abortParsing(); return }
+        guard failure == nil, let node = stack.popLast(), node.name == name, node.namespace == (namespaceURI ?? "") else { if failure == nil { failure = SlideError.malformedPart(path: part, detail: "不正なXML境界") }; parser.abortParsing(); return }
     }
-    func parser(_ parser: XMLParser, foundProcessingInstructionWithTarget target: String, data: String?) { failure = SlideError.invalidXML(part: part, detail: "processing instructionは未対応です"); parser.abortParsing() }
+    func parser(_ parser: XMLParser, foundProcessingInstructionWithTarget target: String, data: String?) { failure = SlideError.malformedPart(path: part, detail: "processing instructionは未対応です"); parser.abortParsing() }
 }

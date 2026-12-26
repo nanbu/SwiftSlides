@@ -39,10 +39,10 @@ final class PPTXWriter {
         repeat { counter += 1 } while parts["\(directory)/swiftslides\(counter).\(suffix)"] != nil
         return "\(directory)/swiftslides\(counter).\(suffix)"
     }
-    func parse(_ path: String) throws -> MarkupNode { guard var data = parts[path] else { throw SlideError.missingPart(path) }; if unchanged.contains(path), let storage = presentation.storage { data = try storage.archive.read(path) }; return try MarkupNode.parse(data, part: path, limits: presentation.storage?.limits ?? .init()) }
+    func parse(_ path: String) throws -> MarkupNode { guard var data = parts[path] else { throw SlideError.missingPart(path: path) }; if unchanged.contains(path), let storage = presentation.storage { data = try storage.archive.read(path) }; return try MarkupNode.parse(data, part: path, limits: presentation.storage?.limits ?? .init()) }
     /// パーツの現在のbytes。変えていないパーツは原本から読む。
     func bytes(_ path: String) throws -> Data {
-        guard let data = parts[path] else { throw SlideError.missingPart(path) }
+        guard let data = parts[path] else { throw SlideError.missingPart(path: path) }
         return try unchanged.contains(path) ? presentation.storage?.archive.read(path) ?? data : data
     }
     /// 編集前の関連が、それぞれのパーツを指す回数。
@@ -62,7 +62,7 @@ final class PPTXWriter {
     func write() throws -> WriteResult {
         try OperationCancellation.check()
         try ModelValidation.presentation(presentation)
-        guard format == .pptm || presentation.macroProject == nil else { throw SlideError.unsafeEdit("マクロが残っているためPPTXに保存できません。macroProjectをnilにするか、PPTMで保存してください") }
+        guard format == .pptm || presentation.macroProject == nil else { throw SlideError.unsafeEdit(detail: "マクロが残っているためPPTXに保存できません。macroProjectをnilにするか、PPTMで保存してください") }
         if let storage = presentation.storage {
             guard presentation.sourceFormat == .pptx || presentation.sourceFormat == .pptm else {
                 let source = try presentation.portable(for: format), writer = PPTXWriter(source.presentation, format: format, options: options)
@@ -70,7 +70,7 @@ final class PPTXWriter {
                 return try writer.write()
             }
             if presentation.sourceFormat == format, !presentation.removesSignatures, presentation.macroProject == storage.originalMacroProject, presentation.size == storage.originalSize, presentation.slides == storage.originalSlides, presentation.metadata == storage.originalMetadata, presentation.masters == storage.originalMasters, presentation.firstSlideNumber == storage.originalFirstSlideNumber { return .init(data:storage.data) }
-            guard presentation.signatureStatus == .unsigned else { throw SlideError.unsafeEdit("署名付き文書は編集保存できません。removeSignatures()で署名を取り除いてください") }
+            guard presentation.signatureStatus == .unsigned else { throw SlideError.unsafeEdit(detail: "署名付き文書は編集保存できません。removeSignatures()で署名を取り除いてください") }
             for path in storage.archive.paths where !path.hasSuffix("/") { parts[path] = Data(); unchanged.insert(path) }
             slidePaths = storage.slidePaths
             try installClones(); try planMasters()
@@ -88,7 +88,7 @@ final class PPTXWriter {
     func installClones() throws {
         for (id, clone) in presentation.slideClones.sorted(by: { $0.key < $1.key }) {
             for (path, data) in clone.parts {
-                if let existing = parts[path], !unchanged.contains(path), existing != data { throw SlideError.unsafeEdit("取り込みpartのパスが衝突しました") }
+                if let existing = parts[path], !unchanged.contains(path), existing != data { throw SlideError.unsafeEdit(detail: "取り込みpartのパスが衝突しました") }
                 parts[path] = data; unchanged.remove(path)
             }
             overrides.merge(clone.contentTypes, uniquingKeysWith: { first, _ in first })
@@ -136,7 +136,7 @@ final class PPTXWriter {
             func collect(_ node: MarkupNode) { used.formUnion(node.attributes.values); node.children.forEach(collect) }
             if let type = types[source], slideLike.contains(where: type.hasSuffix) { collect(try parse(source)) }
             else { used = Set(stale.compactMap { $0.attr("Id") }) }
-            guard stale.allSatisfy({ $0.attr("Id").map(used.contains) == false }) else { throw SlideError.unsafeEdit("削除スライドを他のパーツが参照しています: \(source)") }
+            guard stale.allSatisfy({ $0.attr("Id").map(used.contains) == false }) else { throw SlideError.unsafeEdit(detail: "削除スライドを他のパーツが参照しています: \(source)") }
             rels.content.removeAll { if case .node(let node) = $0 { stale.contains { $0 === node } } else { false } }
             try saveRelationships(source, rels)
         }
@@ -181,7 +181,7 @@ final class PPTXWriter {
             let root = try parse(path)
             for node in root.descendants("sldLayoutId") {
                 while used.contains(next), next < UInt32.max { next += 1 }
-                guard !used.contains(next) else { throw SlideError.limitExceeded("slide layout ID") }
+                guard !used.contains(next) else { throw SlideError.limitExceeded(detail: "slide layout ID") }
                 node.set("id", String(next)); used.insert(next)
             }
             put(path, root.xml)
@@ -214,7 +214,7 @@ final class PPTXWriter {
         case .external(let url): return try addRelationship(rels,type:"hyperlink",target:url,external:true,strict:strict)
         case .slide(let target):
             let path = slidePaths[target] ?? target
-            guard parts[path] != nil || slidePaths.values.contains(path) else { throw SlideError.invalidModel("リンク先スライドがありません") }
+            guard parts[path] != nil || slidePaths.values.contains(path) else { throw SlideError.invalidModel(detail: "リンク先スライドがありません") }
             // 同じ場所のスライドは名前だけで指す。LibreOfficeは絶対パスを外部のURLとして読む。
             let folder = source.split(separator: "/").dropLast().joined(separator: "/") + "/"
             return try addRelationship(rels,type:"slide",target:path.hasPrefix(folder) && !path.dropFirst(folder.count).contains("/") ? String(path.dropFirst(folder.count)) : "/"+path,strict:strict)
@@ -222,8 +222,8 @@ final class PPTXWriter {
     }
     func assetID(_ asset: Asset, rels: MarkupNode, strict: Bool) throws -> String {
         let types = ["image/svg+xml":"svg","image/png":"png","image/jpeg":"jpg","image/gif":"gif","image/tiff":"tiff","image/bmp":"bmp","image/x-emf":"emf","image/x-wmf":"wmf"]
-        if asset.partPath == nil, case .external = asset.location { throw SlideError.unsafeEdit("外部画像への参照の保存は未対応です") }
-        guard let ext = asset.partPath == nil ? types[asset.contentType] : "" else { throw SlideError.invalidModel("新規画像のContent-Typeが未対応です") }
+        if asset.partPath == nil, case .external = asset.location { throw SlideError.unsafeEdit(detail: "外部画像への参照の保存は未対応です") }
+        guard let ext = asset.partPath == nil ? types[asset.contentType] : "" else { throw SlideError.invalidModel(detail: "新規画像のContent-Typeが未対応です") }
         return try addRelationship(rels,type:"image",target:"/"+assetPart(asset,extension:ext),strict:strict)
     }
     /// 資源のパーツ。同じbytesの新しい資源は、一つにまとめる。
@@ -232,8 +232,8 @@ final class PPTXWriter {
             if let existing = media[data]?.first(where: { $0.type == asset.contentType }) { return existing.path }
             let path = unique("ppt/media",ext); parts[path] = data; overrides[path] = asset.contentType; media[data,default:[]].append((asset.contentType,path)); return path
         }
-        guard let source = asset.partPath else { throw SlideError.unsafeEdit("外部の資源への参照の保存は未対応です") }
-        guard parts[source] != nil else { throw SlideError.invalidModel("資源の元パーツがこの文書にありません") }
+        guard let source = asset.partPath else { throw SlideError.unsafeEdit(detail: "外部の資源への参照の保存は未対応です") }
+        guard parts[source] != nil else { throw SlideError.invalidModel(detail: "資源の元パーツがこの文書にありません") }
         return source
     }
     func slideXML(_ slide: Slide, path: String, strict: Bool = false) throws {
@@ -258,7 +258,7 @@ final class PPTXWriter {
         }
     }
     func background(_ fill: Fill, xml: PPTXXML) throws -> MarkupNode {
-        guard fill != .group else { throw SlideError.invalidModel("背景にグループの塗りは使えません") }
+        guard fill != .group else { throw SlideError.invalidModel(detail: "背景にグループの塗りは使えません") }
         return try xml.p("bg",[:],[xml.p("bgPr",[:],[xml.fill(fill),xml.a("effectLst")])])
     }
     func ensureNotesMaster(strict: Bool) throws -> String {
@@ -271,7 +271,7 @@ final class PPTXWriter {
         if let imported = overrides.keys.sorted().first(where: { overrides[$0] == "application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml" }) {
             notesMasterPath = imported; return imported
         }
-        guard !strict else { throw SlideError.unsafeEdit("ノートのマスターがないStrict文書へのノート追加は未対応です") }
+        guard !strict else { throw SlideError.unsafeEdit(detail: "ノートのマスターがないStrict文書へのノート追加は未対応です") }
         let path = unique("ppt/notesMasters","xml")
         notesMasterPath = path
         let placeholders = notesPlaceholder(id:2,type:"sldImg",index:2,frame:.init(x:55,y:55,width:430,height:270)) + notesPlaceholder(id:3,type:"body",index:3,frame:.init(x:55,y:345,width:430,height:315)) + notesPlaceholder(id:4,type:"sldNum",index:5,frame:.init(x:430,y:685,width:55,height:25))
@@ -292,7 +292,7 @@ final class PPTXWriter {
         let masterNode = try parse(master)
         let placeholders = masterNode.child("cSld")?.child("spTree")?.named("sp").compactMap { $0.child("nvSpPr")?.child("nvPr")?.child("ph") } ?? []
         let bodies = placeholders.filter { $0.attr("type") == "body" }
-        guard bodies.count == 1 else { throw SlideError.unsafeEdit("ノートmasterの本文placeholderが一意ではありません") }
+        guard bodies.count == 1 else { throw SlideError.unsafeEdit(detail: "ノートmasterの本文placeholderが一意ではありません") }
         var shape = "", id = 2
         for type in ["sldImg", "body", "sldNum"] {
             if let ph = placeholders.first(where: { $0.attr("type") == type }) {
@@ -347,7 +347,7 @@ final class PPTXWriter {
         }
         removeRelationships(main, rels, to: old)
         guard let project = presentation.macroProject else { return }
-        guard project.contentType == Self.macroType, let data = try project.suppliedData(), data.starts(with: [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) else { throw SlideError.invalidModel("マクロにはvbaProject.binのbytesとContent-Typeが必要です") }
+        guard project.contentType == Self.macroType, let data = try project.suppliedData(), data.starts(with: [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) else { throw SlideError.invalidModel(detail: "マクロにはvbaProject.binのbytesとContent-Typeが必要です") }
         let path = ((main as NSString).deletingLastPathComponent as NSString).appendingPathComponent("vbaProject.bin")
         parts[path] = data; unchanged.remove(path); removedParts.remove(path); overrides[path] = Self.macroType
         try addRelationship(rels, type: Self.macroRelationship, target: "/" + path)
@@ -393,7 +393,7 @@ final class PPTXWriter {
         if !removedPaths.isEmpty {
             let inventory = try graph(storage)
             if let scope = PPTXInventory.ambiguousScopes(inventory, part: nil, owners: removedPaths).first(where: { $0.slideID.map { !removed.contains($0) } ?? true }) {
-                throw SlideError.unsafeEdit("スライド削除に影響する未知参照を判断できません: \(scope.part) \(scope.path)")
+                throw SlideError.unsafeEdit(detail: "スライド削除に影響する未知参照を判断できません: \(scope.part) \(scope.path)")
             }
             // どこからも参照されないパーツと、削除スライドだけが使うパーツは、一緒に使われなくなる。
             let reached = Set(inventory.references.filter { $0.kind == .relationship }.compactMap(\.targetPart))
@@ -498,7 +498,7 @@ final class PPTXWriter {
     func patchSlide(_ slide: Slide, original: Slide, path: String, storage: Preservation?, clone: SlideClone? = nil) throws {
         let root = try parse(path), editor = try PartEditor(self,path:path,root:root,slideID:slide.id), strict = editor.strict
         if slide.layoutID != original.layoutID {
-            guard let relation = editor.rels.children.first(where: { $0.attr("Type")?.hasSuffix("/slideLayout") == true }) else { throw SlideError.unsafeEdit("スライドのレイアウトの参照がありません") }
+            guard let relation = editor.rels.children.first(where: { $0.attr("Type")?.hasSuffix("/slideLayout") == true }) else { throw SlideError.unsafeEdit(detail: "スライドのレイアウトの参照がありません") }
             relation.set("Target",OPCPackage.uri(for:"/" + (try layoutPath(of:slide))))
         }
         if slide.isHidden != original.isHidden { root.set("show",slide.isHidden ? "0" : nil) }
@@ -510,11 +510,11 @@ final class PPTXWriter {
         try TimingEditor(editor,old:original,new:slide,slideSize:presentation.size).update(root)
         if slide.elements != original.elements { warnDetached(slide,original:original,path:path) }
         if slide.notes != original.notes {
-            if clone?.notesOmitted ?? storage?.notesOmitted ?? false { throw SlideError.unsafeEdit("ノート省略で読んだ文書のノートを編集できません") }
+            if clone?.notesOmitted ?? storage?.notesOmitted ?? false { throw SlideError.unsafeEdit(detail: "ノート省略で読んだ文書のノートを編集できません") }
             if let notePath = clone?.notesPath ?? storage?.notesPaths[slide.id] {
                 let notesRoot = try parse(notePath), notes = try PartEditor(self,path:notePath,root:notesRoot,slideID:slide.id)
                 let bodyShapes = notesRoot.child("cSld")?.child("spTree")?.named("sp").filter { let type = $0.child("nvSpPr")?.child("nvPr")?.child("ph")?.attr("type"); return type == nil || type == "body" } ?? []
-                guard bodyShapes.count == 1, let shape = bodyShapes.first else { throw SlideError.unsafeEdit("複数のノート領域は編集できません") }
+                guard bodyShapes.count == 1, let shape = bodyShapes.first else { throw SlideError.unsafeEdit(detail: "複数のノート領域は編集できません") }
                 if let body = shape.child("txBody") { try notes.text().patch(body,from:original.notes ?? .init(),to:slide.notes ?? .init()) }
                 else { shape.insert(try notes.text().make(slide.notes ?? .init(),p:true),order:["nvSpPr","spPr","style","txBody","extLst"]) }
                 put(notePath,notesRoot.xml); try saveRelationships(notePath,notes.rels)

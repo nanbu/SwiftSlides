@@ -14,7 +14,7 @@ private struct ContextCodec: PresentationCodec {
     func read(_ data: Data, options: ReadOptions) throws -> ReadResult {
         .init(presentation: Presentation(metadata: .init(title: TaskContext.marker, subject: String(Thread.isMainThread))))
     }
-    func inspect(_ data: Data, options: InspectOptions) throws -> PresentationSummary { throw SlideError.invalidModel("test codec") }
+    func inspect(_ data: Data, options: InspectOptions) throws -> PresentationSummary { throw SlideError.invalidModel(detail: "test codec") }
     func write(_ presentation: Presentation, options: WriteOptions) throws -> WriteResult {
         if cancelDuringWrite { withUnsafeCurrentTask { $0?.cancel() } }
         return .init(data: Data("new contents".utf8))
@@ -268,7 +268,7 @@ private func inCancelledTask<T: Sendable>(_ body: @escaping @Sendable () async t
         ("write plan", { _ = try await deck.write(using: plan) }), ("write plan URL", { _ = try await deck.write(to: output, using: plan) }),
         ("convert", { _ = try await Presentation.convert(url, to: output, as: .pptx) }), ("asset", { _ = try await deck.asset(at: part) }),
         ("sourceXML", { _ = try await deck.readSourceXML(at: "ppt/presentation.xml") }), ("reader", { _ = try await CodecSet.all.slideReader(data) }),
-        ("reader URL", { _ = try await CodecSet.all.slideReader(contentsOf: url) }), ("file reader", { _ = try await CodecSet.all.fileSlideReader(contentsOf: url) }),
+        ("reader URL", { _ = try await CodecSet.all.slideReader(contentsOf: url) }), ("file reader", { _ = try await CodecSet.all.slideReader(contentsOf: url, access: .fileBacked()) }),
         ("reader slide", { _ = try await reader.slide(id: id) }), ("reader slides", { _ = try await reader.readSlides() }),
         ("reader asset", { _ = try await reader.asset(at: part) }), ("file target", { try await FileTarget(output).write(data) }),
     ]

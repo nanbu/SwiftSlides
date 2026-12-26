@@ -11,15 +11,15 @@ extension KeynoteSource {
         if let editable = try child(source, 8) {
             var paths: [GeometryPath] = []
             let size = try child(editable,2), width = try size.flatMap { try number($0,1) }, height = try size.flatMap { try number($0,2) }
-            guard width.map({ $0 >= 0 }) ?? true, height.map({ $0 >= 0 }) ?? true else { throw SlideError.corruptedPackage("Keynote editable pathの負の寸法") }
+            guard width.map({ $0 >= 0 }) ?? true, height.map({ $0 >= 0 }) ?? true else { throw SlideError.corruptedContainer(detail: "Keynote editable pathの負の寸法") }
             for subpath in editable where subpath.number == 1 {
                 try OperationCancellation.check()
                 let fields = try subpath.message(maxFields:options.limits.maxXMLNodes)
                 let closed = try Wire.scalar(fields,2)
-                guard closed <= 1 else { throw SlideError.corruptedPackage("Keynote editable pathのclosed値") }
+                guard closed <= 1 else { throw SlideError.corruptedContainer(detail: "Keynote editable pathのclosed値") }
                 let nodes = try fields.filter { $0.number == 1 }.map { field -> (GeometryPoint,GeometryPoint,GeometryPoint) in
                     let fields = try field.message(maxFields:options.limits.maxXMLNodes)
-                    func point(_ n: UInt32) throws -> GeometryPoint { guard let p = try child(fields,n), let x = try number(p,1), let y = try number(p,2) else { throw SlideError.corruptedPackage("Keynote editable pathの点欠落") }; return .init(x:String(x),y:String(y)) }
+                    func point(_ n: UInt32) throws -> GeometryPoint { guard let p = try child(fields,n), let x = try number(p,1), let y = try number(p,2) else { throw SlideError.corruptedContainer(detail: "Keynote editable pathの点欠落") }; return .init(x:String(x),y:String(y)) }
                     return try (point(1),point(2),point(3))
                 }
                 guard let first = nodes.first else { continue }
@@ -37,7 +37,7 @@ extension KeynoteSource {
         var width: Double?, height: Double?
         if let size = try child(bezier, 2) {
             width = try number(size, 1); height = try number(size, 2)
-            guard width.map({ $0 >= 0 }) ?? true, height.map({ $0 >= 0 }) ?? true else { throw SlideError.corruptedPackage("Keynoteパスの負の寸法") }
+            guard width.map({ $0 >= 0 }) ?? true, height.map({ $0 >= 0 }) ?? true else { throw SlideError.corruptedContainer(detail: "Keynoteパスの負の寸法") }
         }
         var commands: [PathCommand] = []
         for field in path where field.number == 1 {
@@ -46,10 +46,10 @@ extension KeynoteSource {
             guard (1...5).contains(kind) else { return nil }
             let points = try command.filter { $0.number == 2 }.map { value -> GeometryPoint in
                 let fields = try value.message(maxFields: options.limits.maxXMLNodes)
-                guard let x = try number(fields, 1), let y = try number(fields, 2) else { throw SlideError.corruptedPackage("Keynoteパスの座標欠落") }
+                guard let x = try number(fields, 1), let y = try number(fields, 2) else { throw SlideError.corruptedContainer(detail: "Keynoteパスの座標欠落") }
                 return .init(x: String(x), y: String(y))
             }
-            guard points.count == [1: 1, 2: 1, 3: 2, 4: 3, 5: 0][kind] else { throw SlideError.corruptedPackage("Keynoteパス命令の点数不正") }
+            guard points.count == [1: 1, 2: 1, 3: 2, 4: 3, 5: 0][kind] else { throw SlideError.corruptedContainer(detail: "Keynoteパス命令の点数不正") }
             switch kind {
             case 1: commands.append(.move(points[0]))
             case 2: commands.append(.line(points[0]))

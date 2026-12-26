@@ -66,7 +66,7 @@ extension CodecSet {
     public func inspectPreservation(_ presentation: Presentation) throws -> PackageGraph {
         guard let format = presentation.sourceFormat else { return .init() }
         guard let implementation = try codec(format) as? any PreservationInspectingCodec else {
-            throw SlideError.unsafeEdit("このコーデックは参照inventoryを提供しません")
+            throw SlideError.unsafeEdit(detail: "このコーデックは参照inventoryを提供しません")
         }
         return try implementation.inspectPreservation(presentation)
     }

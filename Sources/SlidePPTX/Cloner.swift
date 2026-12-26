@@ -11,20 +11,20 @@ enum PPTXCloner {
         try OperationCancellation.check()
         try source.validateIdentities()
         let insertion = index ?? destination.slides.count
-        guard (0...destination.slides.count).contains(insertion) else { throw SlideError.invalidModel("取り込みの挿入位置が不正です") }
+        guard (0...destination.slides.count).contains(insertion) else { throw SlideError.invalidModel(detail: "取り込みの挿入位置が不正です") }
         guard let sourceIndex = source.slides.firstIndex(where: { $0.id == id }) else { throw SlideError.slideNotFound(id: id) }
-        guard source.size == destination.size else { throw SlideError.unsafeEdit("異なるスライド寸法の取り込みは未対応です") }
+        guard source.size == destination.size else { throw SlideError.unsafeEdit(detail: "異なるスライド寸法の取り込みは未対応です") }
         guard duplicate || (source.sourceFormat ?? .pptx) == .pptx && format == .pptx else {
-            throw SlideError.unsafeEdit("別文書の取り込みはPPTX同士に限ります")
+            throw SlideError.unsafeEdit(detail: "別文書の取り込みはPPTX同士に限ります")
         }
         guard destination.signatureStatus == .unsigned, source.signatureStatus == .unsigned else {
-            throw SlideError.unsafeEdit("署名付き文書のスライド取り込みは未対応です。removeSignatures()で署名を取り除いてください")
+            throw SlideError.unsafeEdit(detail: "署名付き文書のスライド取り込みは未対応です。removeSignatures()で署名を取り除いてください")
         }
         // 複製の検査では、まだ保存していないマクロの変更を扱わない。
         func withoutMacroEdits(_ value: Presentation) -> Presentation { var result = value; result.macroProject = value.storage?.originalMacroProject; return result }
         for (from, to) in options.slideLinks {
             guard source.slides.contains(where: { $0.id == from }), destination.slides.contains(where: { $0.id == to }), from != id else {
-                throw SlideError.invalidModel("スライドリンク対応表の対象が不正です")
+                throw SlideError.invalidModel(detail: "スライドリンク対応表の対象が不正です")
             }
         }
         let sourceFormat = source.sourceFormat ?? .pptx
@@ -32,7 +32,7 @@ enum PPTXCloner {
         let snapshot = try PPTXCodec(macroEnabled: sourceFormat == .pptm).read(encoded.data,
             options: .init(limits: source.storage?.limits ?? .init(), includesNotes: source.storage?.notesOmitted != true)).presentation
         guard let storage = snapshot.storage, let sourcePart = storage.slidePaths[snapshot.slides[sourceIndex].id] else {
-            throw SlideError.unsafeEdit("取り込み原本のスライドがありません")
+            throw SlideError.unsafeEdit(detail: "取り込み原本のスライドがありません")
         }
         let package = try OPCPackage(encoded.data, limits: storage.limits)
         let root = try MarkupNode.parse(package.archive.read(sourcePart), part: sourcePart, limits: storage.limits)
@@ -40,7 +40,7 @@ enum PPTXCloner {
         if let target = destination.storage {
             destinationStrict = try MarkupNode.parse(target.archive.read(target.mainPart), part: target.mainPart, limits: target.limits).namespace == NS.strictP
         } else { destinationStrict = false }
-        guard (root.namespace == NS.strictP) == destinationStrict else { throw SlideError.unsafeEdit("OOXMLプロファイルが異なる取り込みは未対応です") }
+        guard (root.namespace == NS.strictP) == destinationStrict else { throw SlideError.unsafeEdit(detail: "OOXMLプロファイルが異なる取り込みは未対応です") }
 
         let graph = try PPTXInventory.build(storage), newID = UUID().uuidString
         let fingerprint = try Fingerprint.hash(encoded.data)
@@ -83,26 +83,26 @@ enum PPTXCloner {
                 }
                 if let existing = origins[origin] { mapping[part] = existing; return }
             }
-            if type == "notesMaster", !notesMasters.isEmpty { throw SlideError.unsafeEdit("別のノートmasterが存在し、書式の整合を確認できません") }
+            if type == "notesMaster", !notesMasters.isEmpty { throw SlideError.unsafeEdit(detail: "別のノートmasterが存在し、書式の整合を確認できません") }
             if let scope = graph.unresolvedScopes.first(where: { $0.part == part }) {
-                throw SlideError.unsafeEdit("未知参照を含むパーツは取り込めません: \(scope.part) \(scope.path)")
+                throw SlideError.unsafeEdit(detail: "未知参照を含むパーツは取り込めません: \(scope.part) \(scope.path)")
             }
             if let unknown = graph.references.first(where: { $0.sourcePart == part && $0.knowledge == .unknown }) {
-                throw SlideError.unsafeEdit("未知の参照は取り込めません: \(unknown.location.path)")
+                throw SlideError.unsafeEdit(detail: "未知の参照は取り込めません: \(unknown.location.path)")
             }
             mapping[part] = allocate(part); copied.insert(part)
             if shareRelationships.contains(type) { origins[origin] = mapping[part]! }
             if type == "notesMaster" { notesMasters.insert(mapping[part]!) }
             for rel in try package.relationships(from: part).values.sorted(by: { $0.id < $1.id }) {
-                guard cloneRelationships.contains(rel.type) else { throw SlideError.unsafeEdit("取り込み未対応のrelationship: \(rel.type)") }
+                guard cloneRelationships.contains(rel.type) else { throw SlideError.unsafeEdit(detail: "取り込み未対応のrelationship: \(rel.type)") }
                 if rel.isExternal {
-                    guard rel.type == "hyperlink" else { throw SlideError.unsafeEdit("外部資源の取り込みは未対応です") }
+                    guard rel.type == "hyperlink" else { throw SlideError.unsafeEdit(detail: "外部資源の取り込みは未対応です") }
                     continue
                 }
                 guard let target = rel.path else { continue }
                 if rel.type == "slide" {
                     guard let originalID = sourceSlides[target], let targetID = slideTargets[originalID] else {
-                        throw SlideError.unsafeEdit("別スライドへのリンクには明示的な対応表が必要です")
+                        throw SlideError.unsafeEdit(detail: "別スライドへのリンクには明示的な対応表が必要です")
                     }
                     links.append(.init(part: mapping[part]!, relationshipID: rel.id, slideID: targetID, fragment: fragment(rel.target)))
                 } else { try visit(target, via: rel.type) }
@@ -112,7 +112,7 @@ enum PPTXCloner {
         // Custom table styles are presentation-wide and cannot be copied as a slide-local dependency.
         if !duplicate && !sameOriginal, let styles = try package.relationships(from: package.mainPart).values.first(where: { $0.type == "tableStyles" })?.path {
             let tree = try MarkupNode.parse(package.archive.read(styles), part: styles, limits: storage.limits)
-            if !tree.children.isEmpty { throw SlideError.unsafeEdit("独自table styleの取り込みは未対応です") }
+            if !tree.children.isEmpty { throw SlideError.unsafeEdit(detail: "独自table styleの取り込みは未対応です") }
         }
         var data: [String: Data] = [:], types: [String: String] = [:]
         for part in copied.sorted() {
@@ -131,7 +131,7 @@ enum PPTXCloner {
                 if changed { partData = Data(tree.xml.utf8) }
             }
             data[target] = partData
-            guard let contentType = package.type(of: part) else { throw SlideError.corruptedPackage("取り込みpartのContent-Typeがありません: \(part)") }
+            guard let contentType = package.type(of: part) else { throw SlideError.corruptedContainer(detail: "取り込みpartのContent-Typeがありません: \(part)") }
             types[target] = contentType
             let relPart = OPCPackage.relationshipPart(for: part)
             if package.archive.entries[relPart] != nil {
@@ -141,7 +141,7 @@ enum PPTXCloner {
                     guard let relID = node.attr("Id"), let rel = rels[relID], !rel.isExternal else { continue }
                     if rel.type == "slide" { node.set("Target", OPCPackage.uri(for: "/" + mapping[sourcePart]!) + fragment(rel.target)) }
                     else if let path = rel.path, let mapped = mapping[path] { node.set("Target", OPCPackage.uri(for: "/" + mapped) + fragment(rel.target)) }
-                    else { throw SlideError.unsafeEdit("取り込み参照の対応がありません") }
+                    else { throw SlideError.unsafeEdit(detail: "取り込み参照の対応がありません") }
                 }
                 data[OPCPackage.relationshipPart(for: target)] = Data(relRoot.xml.utf8)
             }
@@ -162,7 +162,7 @@ enum PPTXCloner {
         var slide = try reader.modelSlide(id: newID, path: mapping[sourcePart]!, conversion: &conversion)
         func rebase(_ link: Link?) throws -> Link? {
             guard case .slide(let part) = link else { return link }
-            guard let originalID = sourceSlides[part], let target = slideTargets[originalID] else { throw SlideError.unsafeEdit("モデルのリンク対応がありません") }
+            guard let originalID = sourceSlides[part], let target = slideTargets[originalID] else { throw SlideError.unsafeEdit(detail: "モデルのリンク対応がありません") }
             return .slide(target)
         }
         func rebase(_ body: inout TextBody) throws {

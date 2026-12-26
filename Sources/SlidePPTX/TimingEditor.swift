@@ -45,10 +45,10 @@ struct TimingEditor {
         let timing: MarkupNode
         if let existing = root.child("timing") { timing = existing }
         else {
-            guard !root.children.contains(where: { $0.namespace == markupCompatibilityNamespace && !$0.descendants("timing").isEmpty }) else { throw SlideError.unsafeEdit("互換用の分岐を持つ時間構造は編集できません") }
+            guard !root.children.contains(where: { $0.namespace == markupCompatibilityNamespace && !$0.descendants("timing").isEmpty }) else { throw SlideError.unsafeEdit(detail: "互換用の分岐を持つ時間構造は編集できません") }
             timing = xml.p("timing", [:], [xml.p("tnLst", [:], [xml.p("par", [:], [xml.p("cTn", ["dur": "indefinite", "restart": "never", "nodeType": "tmRoot"], [xml.p("childTnLst")])])])])
         }
-        guard let tree = TimingTree(timing) else { throw SlideError.unsafeEdit("この文書の時間構造は編集できません") }
+        guard let tree = TimingTree(timing) else { throw SlideError.unsafeEdit(detail: "この文書の時間構造は編集できません") }
         let media = Self.media(new.elements), previous = Dictionary(old.map { Self.media($0.elements) }?.map { ($0.id, $0.media) } ?? [], uniquingKeysWith: { first, _ in first })
         let calls = tree.calls(for: Set(previous.keys)), originals = try original(in: tree)
         /// 効果を書き換える前の並びと始め方。
@@ -72,12 +72,12 @@ struct TimingEditor {
         }
         for item in new.animations {
             try OperationCancellation.check()
-            guard used.insert(item.id).inserted else { throw SlideError.invalidModel("アニメーションのIDが重複しています") }
-            guard let element = elements[item.targetID] else { throw SlideError.invalidModel("アニメーションの対象の要素がスライドにありません") }
+            guard used.insert(item.id).inserted else { throw SlideError.invalidModel(detail: "アニメーションのIDが重複しています") }
+            guard let element = elements[item.targetID] else { throw SlideError.invalidModel(detail: "アニメーションの対象の要素がスライドにありません") }
             if item.isMediaStart, case .media(let value) = element.content {
                 // 始め方は再生設定が決める。一覧は位置だけを示す。
                 guard value.playback.start == .afterPrevious else { continue }
-                guard item.start == .afterPrevious, waiting.contains(item.targetID) else { throw SlideError.invalidModel("音声・動画の開始は、一つの「直前の動作の後」として置きます") }
+                guard item.start == .afterPrevious, waiting.contains(item.targetID) else { throw SlideError.invalidModel(detail: "音声・動画の開始は、一つの「直前の動作の後」として置きます") }
                 try addMedia(item.targetID, delay: item.delay.milliseconds("アニメーションの遅れ")); continue
             }
             let begins: String
@@ -100,10 +100,10 @@ struct TimingEditor {
         var children: [MarkupNode] = []
         func sequence(_ entries: [Entry], trigger: String?) throws {
             guard !entries.isEmpty else { return }
-            guard trigger == nil || entries[0].start == "clickEffect" else { throw SlideError.invalidModel("クリックで始める順番の先頭が不正です") }
+            guard trigger == nil || entries[0].start == "clickEffect" else { throw SlideError.invalidModel(detail: "クリックで始める順番の先頭が不正です") }
             let toggle = trigger.flatMap { calls.toggles[$0]?.node }
             let node = tree.sequences.first { $0.trigger == trigger && $0.node !== toggle }?.node ?? emptySequence(trigger)
-            guard let clock = node.child("cTn") else { throw SlideError.unsafeEdit("時間構造の原本構造がありません") }
+            guard let clock = node.child("cTn") else { throw SlideError.unsafeEdit(detail: "時間構造の原本構造がありません") }
             let list = clock.child("childTnLst") ?? { let made = xml.p("childTnLst"); clock.content.append(.node(made)); return made }()
             list.content = grouped(entries).enumerated().map { index, click in
                 let isAutomatic = click.entries[0].start != "clickEffect"
@@ -137,7 +137,7 @@ struct TimingEditor {
         // 書いた時間構造が、残っていない図形を指さないことを確かめる。
         let shapes = Set(root.child("cSld")?.descendants("cNvPr").compactMap { $0.attr("id") } ?? [])
         for name in ["spTgt", "bldP", "bldDgm", "bldOleChart", "bldGraphic"] {
-            for node in timing.descendants(name) { guard node.attr("spid").map(shapes.contains) == true else { throw SlideError.unsafeEdit("時間構造が、スライドにない図形を参照しています") } }
+            for node in timing.descendants(name) { guard node.attr("spid").map(shapes.contains) == true else { throw SlideError.unsafeEdit(detail: "時間構造が、スライドにない図形を参照しています") } }
         }
         if root.child("timing") == nil {
             let index = root.content.firstIndex { if case .node(let node) = $0 { node.isP && node.name == "extLst" } else { false } }
@@ -145,8 +145,8 @@ struct TimingEditor {
         }
     }
     private func shape(_ id: String) throws -> String {
-        guard elements[id] != nil else { throw SlideError.invalidModel("アニメーションが指す要素がスライドにありません") }
-        guard let shape = editor.shapeID(of: id) else { throw SlideError.unsafeEdit("アニメーションの対象に図形の番号がありません") }
+        guard elements[id] != nil else { throw SlideError.invalidModel(detail: "アニメーションが指す要素がスライドにありません") }
+        guard let shape = editor.shapeID(of: id) else { throw SlideError.unsafeEdit(detail: "アニメーションの対象に図形の番号がありません") }
         return shape
     }
 
@@ -164,18 +164,18 @@ struct TimingEditor {
                 guard index + count <= effects.count else { break }
                 result[item.id] = (item, Array(effects[index..<(index + count)])); break
             }
-            guard result[item.id] != nil else { throw SlideError.unsafeEdit("アニメーションの一覧と原本の対応が不明です") }
+            guard result[item.id] != nil else { throw SlideError.unsafeEdit(detail: "アニメーションの一覧と原本の対応が不明です") }
         }
         return result
     }
     private func entries(for item: SlideAnimation, on element: Element, begins: String, originals: [String: (item: SlideAnimation, nodes: [MarkupNode])]) throws -> [Entry] {
         let original = originals[item.id]
         if item.isUnmodeled {
-            guard let original, original.item.hasSameContent(as: item) else { throw SlideError.unsafeEdit("未解釈のアニメーションは、順番の移動と削除だけができます") }
+            guard let original, original.item.hasSameContent(as: item) else { throw SlideError.unsafeEdit(detail: "未解釈のアニメーションは、順番の移動と削除だけができます") }
             if case .paragraphs = item.target { _ = try item.steps(on: element) }
             return [.init(node: original.nodes[0], start: begins, length: Self.length(of: original.nodes[0]))]
         }
-        guard !nested.contains(element.id) else { throw SlideError.invalidModel("グループの中の要素は動かせません。グループを対象にしてください") }
+        guard !nested.contains(element.id) else { throw SlideError.invalidModel(detail: "グループの中の要素は動かせません。グループを対象にしてください") }
         let steps = try item.steps(on: element), shape = try shape(element.id), length = try length(of: item, on: element)
         let before = try original.flatMap { original in try Self.index(old!.elements)[original.item.targetID].map { try original.item.steps(on: $0) } }
         let isSame = original.map { $0.item.hasSameContent(as: item) } ?? false && before.map { $0.elementsEqual(steps) { $0 == $1 } } ?? false

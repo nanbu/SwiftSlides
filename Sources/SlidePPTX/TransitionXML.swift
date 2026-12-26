@@ -26,7 +26,7 @@ enum TransitionXML {
     private static func speed(_ duration: Duration?) -> String? { duration.map { $0 <= .milliseconds(500) ? "fast" : $0 <= .seconds(1) ? "med" : "slow" } }
 
     private static func make(_ new: SlideTransition, sound: MarkupNode?, xml: PPTXXML) throws -> MarkupNode {
-        guard new.effect.isAuthorable else { throw SlideError.unsafeEdit("この画面切り替えは新しく作れません: \(new.effect.name)") }
+        guard new.effect.isAuthorable else { throw SlideError.unsafeEdit(detail: "この画面切り替えは新しく作れません: \(new.effect.name)") }
         let isMorph = new.effect.name == "morph", duration = try time(new.duration, "画面切り替えの長さ")
         func transition(_ effect: MarkupNode, isCurrent: Bool) throws -> MarkupNode {
             let node = xml.p("transition", ["spd": speed(new.duration), "advClick": new.advancesOnClick ? nil : "0", "advTm": try time(new.advancesAfter, "自動で進むまでの時間")], [effect] + (sound.map { [$0.copy()] } ?? []))
@@ -55,7 +55,7 @@ enum TransitionXML {
     static func patch(_ root: MarkupNode, from old: SlideTransition?, to new: SlideTransition?, xml: PPTXXML, sound: (Asset) throws -> String, lose: (String) -> Void) throws {
         guard old != new else { return }
         let container = container(in: root)
-        guard (old == nil) == (container == nil) else { throw SlideError.unsafeEdit("画面切り替えと原本の対応が不明です") }
+        guard (old == nil) == (container == nil) else { throw SlideError.unsafeEdit(detail: "画面切り替えと原本の対応が不明です") }
         let index = container.flatMap { container in root.content.firstIndex { if case .node(let node) = $0 { node === container } else { false } } }
         guard let new else { if let index { root.content.remove(at: index) }; return }
         func soundNode() throws -> MarkupNode? {
@@ -106,7 +106,7 @@ enum TransitionXML {
 extension PPTXWriter {
     func patchTransition(_ root: MarkupNode, from old: SlideTransition?, to new: SlideTransition?, editor: PartEditor) throws {
         try TransitionXML.patch(root, from: old, to: new, xml: editor.xml(), sound: { asset in
-            guard ["audio/wav", "audio/x-wav"].contains(asset.contentType) else { throw SlideError.invalidModel("画面切り替えの音はWAVです") }
+            guard ["audio/wav", "audio/x-wav"].contains(asset.contentType) else { throw SlideError.invalidModel(detail: "画面切り替えの音はWAVです") }
             return try addRelationship(editor.rels, type: "audio", target: "/" + mediaPart(asset, kind: .audio), strict: editor.strict)
         }, lose: { editor.lose("transition", $0, feature: "ANI-001", elementID: nil) })
     }

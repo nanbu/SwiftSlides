@@ -30,7 +30,7 @@ extension PPTXXML {
         case .group: return a("grpFill")
         case .gradient(let value): let node = a("gradFill"); try patchGradient(node, from: nil, to: value); return node
         case .pattern(let value):
-            guard Self.patterns.contains(value.preset.rawValue) else { throw SlideError.invalidModel("未知の模様です") }
+            guard Self.patterns.contains(value.preset.rawValue) else { throw SlideError.invalidModel(detail: "未知の模様です") }
             return try a("pattFill", ["prst": value.preset.rawValue], [a("fgClr", [:], [color(value.foreground)]), a("bgClr", [:], [color(value.background)])])
         case .image(let value): let node = a("blipFill"); try patchImageFill(node, from: nil, to: value); return node
         }
@@ -45,7 +45,7 @@ extension PPTXXML {
         node.remove(Self.fills); if let new { node.insert(new, order: order) }
     }
     private func patchGradient(_ node: MarkupNode, from old: GradientFill?, to new: GradientFill) throws {
-        guard new.stops.count >= 2 else { throw SlideError.invalidModel("グラデーションには2つ以上の色が必要です") }
+        guard new.stops.count >= 2 else { throw SlideError.invalidModel(detail: "グラデーションには2つ以上の色が必要です") }
         if old?.stops != new.stops {
             node.put(a("gsLst", [:], try new.stops.map { try a("gs", ["pos": Self.percent($0.position, 0...1, "グラデーションの位置")], [color($0.color)]) }), named: "gsLst", order: Self.gradientOrder)
         }
@@ -62,7 +62,7 @@ extension PPTXXML {
         if old?.rotatesWithShape != new.rotatesWithShape { node.set("rotWithShape", new.rotatesWithShape.map(Self.flag)) }
     }
     private func patchImageFill(_ node: MarkupNode, from old: ImageFill?, to new: ImageFill) throws {
-        guard new.image.mask == .rectangle else { throw SlideError.invalidModel("画像の塗りには切り抜く形を指定できません") }
+        guard new.image.mask == .rectangle else { throw SlideError.invalidModel(detail: "画像の塗りには切り抜く形を指定できません") }
         try patchPicture(node, from: old?.image, to: new.image)
         if old?.mode != new.mode {
             switch new.mode {
@@ -88,7 +88,7 @@ extension PPTXXML {
         if node.child("blip") == nil { node.content.insert(.node(blip), at: 0) }
         if old?.asset != new.asset || old?.vector != new.vector { try replaceImage(blip, with: new) }
         if (old?.crop ?? .zero) != new.crop {
-            guard new.crop.left + new.crop.right < 1, new.crop.top + new.crop.bottom < 1 else { throw SlideError.invalidModel("画像の見える範囲が残りません") }
+            guard new.crop.left + new.crop.right < 1, new.crop.top + new.crop.bottom < 1 else { throw SlideError.invalidModel(detail: "画像の見える範囲が残りません") }
             let made = try rect("srcRect", new.crop, -100...1, "画像の切り抜き")
             node.put(made.isBlank ? nil : made, named: "srcRect", order: Self.pictureOrder)
         }
@@ -96,7 +96,7 @@ extension PPTXXML {
         if before.opacity != after.opacity { blip.put(try after.opacity.map { try a("alphaModFix", ["amt": Self.percent($0, 0...1, "画像の不透明度")]) }, named: "alphaModFix", order: Self.blipOrder) }
         if before.isGrayscale != after.isGrayscale { blip.put(after.isGrayscale ? a("grayscl") : nil, named: "grayscl", order: Self.blipOrder) }
         if before.duotone != after.duotone {
-            guard after.duotone.map({ $0.count == 2 }) ?? true else { throw SlideError.invalidModel("2色の補正には2つの色が必要です") }
+            guard after.duotone.map({ $0.count == 2 }) ?? true else { throw SlideError.invalidModel(detail: "2色の補正には2つの色が必要です") }
             blip.put(try after.duotone.map { a("duotone", [:], try $0.map(color)) }, named: "duotone", order: Self.blipOrder)
         }
         if before.brightness != after.brightness || before.contrast != after.contrast {
@@ -106,7 +106,7 @@ extension PPTXXML {
         }
     }
     private func replaceImage(_ blip: MarkupNode, with image: Image) throws {
-        guard let assetID else { throw SlideError.unsafeEdit("この場所には画像を保存できません") }
+        guard let assetID else { throw SlideError.unsafeEdit(detail: "この場所には画像を保存できません") }
         // 元の画像から作った加工情報とSVGは、新しい画像には使えない。
         if let list = blip.child("extLst") {
             func hasReference(_ node: MarkupNode) -> Bool { node.attributes.keys.contains { $0.hasPrefix(NS.r + "|") || $0.hasPrefix(NS.strictR + "|") } || node.children.contains(where: hasReference) }
@@ -134,7 +134,7 @@ extension PPTXXML {
         guard old != new else { return }
         var old = old
         if new?.hasUnmodeledEffects == true {
-            guard old?.hasUnmodeledEffects == true, parent.child("effectDag") == nil else { throw SlideError.unsafeEdit("型で表せない効果は、別の要素へ写したり組み合わせを変えたりできません") }
+            guard old?.hasUnmodeledEffects == true, parent.child("effectDag") == nil else { throw SlideError.unsafeEdit(detail: "型で表せない効果は、別の要素へ写したり組み合わせを変えたりできません") }
         } else if old?.hasUnmodeledEffects == true || new == nil {
             // 型にある効果は呼出側が値を見て置き換えている。見えない効果だけを損失に数える。
             var lost = parent.child("effectDag").map { [$0.name] } ?? []
@@ -179,19 +179,19 @@ extension PPTXXML {
         a("custGeom", [:], [a("avLst"), a("gdLst"), a("ahLst"), a("cxnLst"), a("rect", ["l": "0", "t": "0", "r": "r", "b": "b"]), try pathList(path)])
     }
     func pathList(_ path: ShapePath) throws -> MarkupNode {
-        guard !path.hasUnmodeledContent else { throw SlideError.unsafeEdit("型で表せない内容を持つ自由曲線は、別の図形へ写したり変更したりできません") }
-        guard case .move = path.commands.first else { throw SlideError.invalidModel("自由曲線は移動から始めます") }
+        guard !path.hasUnmodeledContent else { throw SlideError.unsafeEdit(detail: "型で表せない内容を持つ自由曲線は、別の図形へ写したり変更したりできません") }
+        guard case .move = path.commands.first else { throw SlideError.invalidModel(detail: "自由曲線は移動から始めます") }
         var lengths = [path.size.width, path.size.height]
         for command in path.commands {
             switch command {
             case .move(let p), .line(let p): lengths += [p.x, p.y]
             case .quadratic(let p, let c): lengths += [p.x, p.y, c.x, c.y]
             case .cubic(let p, let c, let d): lengths += [p.x, p.y, c.x, c.y, d.x, d.y]
-            case .arc(let w, let h, _, _): lengths += [w, h]; guard w >= 0, h >= 0 else { throw SlideError.invalidModel("円弧の半径が負です") }
+            case .arc(let w, let h, _, _): lengths += [w, h]; guard w >= 0, h >= 0 else { throw SlideError.invalidModel(detail: "円弧の半径が負です") }
             case .close: break
             }
         }
-        guard path.size.width >= 0, path.size.height >= 0, path.size.width + path.size.height > 0 else { throw SlideError.invalidModel("自由曲線の基準の大きさが不正です") }
+        guard path.size.width >= 0, path.size.height >= 0, path.size.width + path.size.height > 0 else { throw SlideError.invalidModel(detail: "自由曲線の基準の大きさが不正です") }
         // 座標は整数でしか書けない。小数があるときは、形を保ったまま全体を拡大する。
         let scale = lengths.allSatisfy { $0 == $0.rounded() } ? 1.0 : 12_700
         func n(_ value: Double) throws -> String { try Self.scaled(value, scale, -1e9...1e9, "自由曲線の座標") }

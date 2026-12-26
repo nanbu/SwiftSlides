@@ -96,7 +96,7 @@ extension ODPWritingContext {
         return element.isFlippedHorizontally != element.isFlippedVertically
     }
     func placement(_ element: Element) throws -> [String: String] {
-        guard let f = element.frame else { throw SlideError.invalidModel("要素の位置がありません: \(element.id)") }
+        guard let f = element.frame else { throw SlideError.invalidModel(detail: "要素の位置がありません: \(element.id)") }
         var result = ["svg:width": try ODFValue.points(f.width), "svg:height": try ODFValue.points(f.height)]
         guard element.rotation.truncatingRemainder(dividingBy: 360) != 0 else { result["svg:x"] = try ODFValue.points(f.x); result["svg:y"] = try ODFValue.points(f.y); return result }
         // 左上を原点に回してから移す。角度は反時計回りのラジアン。
@@ -157,7 +157,7 @@ extension ODPWritingContext {
         case .group:
             if element.effects != nil { lose("PNT-009", "グループ全体の効果は残りません", element: element.id) }
             return try ODFNode("draw:g", identity(element).mapValues { $0 }, description(element) + listeners(element) + element.absoluteChildren.map { try node($0, inheritance: inheritance, base: base) })
-        case .diagram, .opaque: throw SlideError.unsafeEdit("ODPに書けない要素です: \(element.id)")
+        case .diagram, .opaque: throw SlideError.unsafeEdit(detail: "ODPに書けない要素です: \(element.id)")
         }
     }
     func link(_ href: String) -> [String: String?] { ["xlink:href": href, "xlink:type": "simple", "xlink:show": "embed", "xlink:actuate": "onLoad"] }
@@ -202,7 +202,7 @@ extension ODPWritingContext {
     func media(_ media: Media, of element: Element) throws -> [ODFNode] {
         let p = media.playback
         var parameters: [(String, String)] = [("Loop", p.loops ? "true" : "false"), ("Mute", p.isMuted ? "true" : "false")]
-        guard p.volume >= 0, p.volume.isFinite else { throw SlideError.invalidModel("音量が不正です: \(element.id)") }
+        guard p.volume >= 0, p.volume.isFinite else { throw SlideError.invalidModel(detail: "音量が不正です: \(element.id)") }
         parameters.append(("VolumeDB", "\(p.volume == 0 ? -40 : max(-40, min(0, Int((20 * log10(p.volume)).rounded()))))"))
         var plain = Media.Playback(loops: p.loops, volume: p.volume); plain.isMuted = p.isMuted
         if p != plain { lose("MED-003", "媒体の開始方法・切り出し・フェード・ブックマーク等は残りません", element: element.id) }
@@ -289,7 +289,7 @@ extension ODPWritingContext {
         var contours: [ShapeOutline.Contour], size: Size, type: String, modifiers: String?, text: Rect?, glue: [Point]?, scale = 100.0
         switch value.kind {
         case .path(let path):
-            guard !path.hasUnmodeledContent, path.size.width > 0, path.size.height > 0 else { throw SlideError.invalidModel("図形のパスが不正です: \(element.id)") }
+            guard !path.hasUnmodeledContent, path.size.width > 0, path.size.height > 0 else { throw SlideError.invalidModel(detail: "図形のパスが不正です: \(element.id)") }
             contours = [.init()]; contours[0].commands = path.curvedCommands; size = path.size; type = "non-primitive"
             if size.width == size.width.rounded(), size.height == size.height.rounded() { scale = 1 }
         case .preset(let name, let adjustments):
@@ -315,7 +315,7 @@ extension ODPWritingContext {
                 case .quadratic(let p, let c): path.append("Q \(try point(c)) \(try point(p))")
                 case .cubic(let p, let a, let b): path.append("C \(try point(a)) \(try point(b)) \(try point(p))")
                 case .close: path.append("Z")
-                case .arc: throw SlideError.invalidModel("図形のパスが不正です: \(element.id)")
+                case .arc: throw SlideError.invalidModel(detail: "図形のパスが不正です: \(element.id)")
                 }
             }
             if !contour.isFilled { path.append("F") }; if !contour.isStroked { path.append("S") }
@@ -329,7 +329,7 @@ extension ODPWritingContext {
         return node
     }
     func connector(_ connector: Connector, of element: Element, base: ODPBase) throws -> ODFNode {
-        guard let f = element.frame else { throw SlideError.invalidModel("接続線の位置がありません: \(element.id)") }
+        guard let f = element.frame else { throw SlideError.invalidModel(detail: "接続線の位置がありません: \(element.id)") }
         let start = element.placed(.init(x: 0, y: 0), in: f), end = element.placed(.init(x: 1, y: 1), in: f)
         var attributes = identity(element)
         attributes["svg:x1"] = try ODFValue.points(start.x); attributes["svg:y1"] = try ODFValue.points(start.y); attributes["svg:x2"] = try ODFValue.points(end.x); attributes["svg:y2"] = try ODFValue.points(end.y)
@@ -338,7 +338,7 @@ extension ODPWritingContext {
         for (key, value) in [("start", connector.start), ("end", connector.end)] {
             let target: String
             switch value { case .point: continue; case .edge(_, let id), .site(_, let id): target = id }
-            guard let name = shapeIDs[target] else { throw SlideError.invalidModel("接続先の要素がありません: \(target)") }
+            guard let name = shapeIDs[target] else { throw SlideError.invalidModel(detail: "接続先の要素がありません: \(target)") }
             isConnected = true; attributes["draw:\(key)-shape"] = name
             guard let other = connectionTargets[target], let index = try other.siteIndex(value) else { continue }
             // 0〜3は上・右・下・左の決まった点。図形が自分で持つ点は4から始まる。
@@ -358,7 +358,7 @@ extension ODPWritingContext {
     func border(_ stroke: Stroke, element: String) throws -> String {
         if stroke.fill == .none || stroke.width == 0 { return "none" }
         let line = try self.stroke(stroke, element: element)
-        return "\(line["svg:stroke-width"] ?? "0.75pt") \(stroke.dash == .solid ? "solid" : [.dot, .sysDot].contains(stroke.dash) ? "dotted" : "dashed") \(line["svg:stroke-color"] ?? "#000000")"
+        return "\(line["svg:stroke-width"] ?? "0.75pt") \(stroke.dash == .solid ? "solid" : [.dot, .systemDot].contains(stroke.dash) ? "dotted" : "dashed") \(line["svg:stroke-color"] ?? "#000000")"
     }
     func cellStyle(parent: String?, fill: Fill?, insets: Insets?, vertical: VerticalAlignment?, borders: CellBorders, direction: TextBody.Direction?, paragraph: ODFNode?, text: [String: String], element: String) throws -> ODFNode {
         var graphic = try self.fill(fill, element: element), box = TextBody(); box.insets = insets; box.verticalAlignment = vertical; box.direction = direction

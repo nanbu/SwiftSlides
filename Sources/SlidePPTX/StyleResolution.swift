@@ -3,7 +3,7 @@ import SlideCore
 
 extension Presentation {
     /// placeholderの位置・塗り・段落/文字既定の継承を、出典つきで読む。編集後の値も使う。
-    public func resolveElement(slideID: String, elementID: String) throws -> ElementStyleResolution {
+    public func resolveElement(id elementID: String, onSlide slideID: String) throws -> ElementStyleResolution {
         try OperationCancellation.check()
         let matches = slides.indices.filter { slides[$0].id == slideID }
         guard matches.count == 1 else { throw SlideError.slideNotFound(id: slideID) }
@@ -25,8 +25,8 @@ extension Presentation {
         let reader = try PPTXReader(data, options: .init(limits: storage?.limits ?? .init()), collectsDetails: true)
         return try reader.resolve(slideID: slideID, path: reader.header().2[matches[0]].1, location: locations[0], elementID: elementID)
     }
-    @concurrent public func resolveElement(slideID: String, elementID: String) async throws -> ElementStyleResolution { try OperationCancellation.observing { try resolveElementSync(slideID: slideID, elementID: elementID) } }
-    private func resolveElementSync(slideID: String, elementID: String) throws -> ElementStyleResolution { try resolveElement(slideID: slideID, elementID: elementID) }
+    @concurrent public func resolveElement(id elementID: String, onSlide slideID: String) async throws -> ElementStyleResolution { try OperationCancellation.observing { try resolveElementSync(id: elementID, onSlide: slideID) } }
+    private func resolveElementSync(id elementID: String, onSlide slideID: String) throws -> ElementStyleResolution { try resolveElement(id: elementID, onSlide: slideID) }
 }
 
 extension PPTXReader {

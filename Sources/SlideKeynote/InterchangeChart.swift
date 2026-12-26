@@ -31,7 +31,7 @@ struct KIFChartWriter {
         case .bubble: name = "bubble"
         case .radar: name = "radar"
         case .stock: name = "line"; lose("CHT-002", "株価のグラフを、折れ線にします")
-        default: throw SlideError.invalidModel("この種類のグラフは書けません: \(chart.kind.rawValue)")
+        default: throw SlideError.invalidModel(detail: "この種類のグラフは書けません: \(chart.kind.rawValue)")
         }
         if isTwoAxis || isMixed {
             name = isTwoAxis ? "two_axis" : "mixed"
@@ -84,7 +84,7 @@ struct KIFChartWriter {
     /// Keynoteのグラフの枠は、目盛の内側だけを指す。題名・凡例・軸の文字は枠の外に描かれるので、元の枠に全体が収まるように内側へ縮める。
     /// 凡例の位置は、縮めた枠の中心から左上までの距離で書く。
     private func layout(_ chart: Chart, name: String) throws -> (geometry: KIFValue, legend: KIFValue?) {
-        guard let frame = element.frame else { throw SlideError.invalidModel("要素の位置がありません: \(element.id)") }
+        guard let frame = element.frame else { throw SlideError.invalidModel(detail: "要素の位置がありません: \(element.id)") }
         let isRound = [.pie, .doughnut].contains(chart.kind), isPoints = [.scatter, .bubble].contains(chart.kind), base = chart.textStyle?.font.size ?? 10, gap = 6.0
         var top = 0.0, bottom = 0.0, left = 0.0, right = 0.0
         if !isRound {
@@ -279,7 +279,7 @@ struct KIFChartWriter {
                 }
                 value["symbol_type"] = symbol
                 if marker.symbol != .none {
-                    guard marker.size > 0, marker.size.isFinite else { throw SlideError.invalidModel("記号の大きさは正です") }
+                    guard marker.size > 0, marker.size.isFinite else { throw SlideError.invalidModel(detail: "記号の大きさは正です") }
                     let paint = marker.fill ?? (isJoined ? line?.fill : nil) ?? item.fill ?? accent
                     value["symbol_size"] = .number(marker.size); value["symbol_fill"] = try context.fill(paint, size: .init(width: marker.size, height: marker.size), element: id)
                     // 線だけの記号は、輪郭の色で描かれる。

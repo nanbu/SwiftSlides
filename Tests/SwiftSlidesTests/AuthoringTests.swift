@@ -88,7 +88,7 @@ private func richPresentation() throws -> Presentation {
     text.autofit = .shrinkText(scale: 0.85); text.direction = .verticalEastAsian; text.columnCount = 2; text.columnSpacing = 12
     var shape = Element(name: "図形 & <名前>", content: .shape(.init(.roundedRectangle(cornerRadius: 0.2), text: text)), frame: .init(x: 20, y: 30.5, width: 300, height: 120))
     shape.fill = .solid(.theme(.accent1).darkened(by: 0.25).opacity(0.5)); shape.rotation = 30; shape.isFlippedHorizontally = true; shape.isHidden = true; shape.alternativeText = "代替 \"文\""
-    shape.stroke = .init(color: .rgb("ABCDEF"), width: 2.25, dash: .sysDashDot); shape.stroke?.cap = .round; shape.stroke?.join = .miter(limit: 8)
+    shape.stroke = .init(color: .rgb("ABCDEF"), width: 2.25, dash: .systemDashDot); shape.stroke?.cap = .round; shape.stroke?.join = .miter(limit: 8)
     var bare = Element(content: .shape(.init(.ellipse)), frame: .init(x: 1, y: 2, width: 3, height: 4)); bare.fill = Fill.none; bare.stroke = Stroke.none
     var cell = TableCell("角", style: .init(bold: true), fill: .solid(.theme(.accent3)), borders: .init(top: .init(color: .black, width: 3), left: Stroke.none, diagonalDown: .init(color: .blue, width: 1, dash: .dash)), insets: .init(5))
     cell.verticalAlignment = .bottom; cell.textDirection = .rotated270
@@ -477,7 +477,7 @@ private func marks(_ data: Data) throws -> [[String]] {
     func refuses(_ name: String, _ element: Element, _ change: (inout Element) throws -> Void) throws {
         var p = try saved(deck(element)); try change(&p.slides[0].elements[0]); #expect(throws: SlideError.self, "\(name)") { try p.write(options: .init(losses: .report)) }
     }
-    var changed = try saved(deck(picture)); changed.slides[0].elements[0].content = table.content; #expect(throws: SlideError.unsafeEdit("要素の種類の変更は未対応です")) { try changed.write() }
+    var changed = try saved(deck(picture)); changed.slides[0].elements[0].content = table.content; #expect(throws: SlideError.unsafeEdit(detail: "要素の種類の変更は未対応です")) { try changed.write() }
     try refuses("切り抜く形", picture) { e in guard case .image(var image) = e.content else { return }; image.mask = .inherited; e.content = .image(image) }
     var model = Slide(); model.addModel3D(.init(.init(data: try box([-1, -1, -1], [1, 1, 1]), contentType: "model/gltf-binary"), poster: try Image(data: fixture("fixture.png"))), frame: frame)
     try refuses("3Dモデルの回転", model.elements[0]) { $0.rotation = 5 }; try refuses("3Dモデルの反転", model.elements[0]) { $0.isFlippedVertically = true }

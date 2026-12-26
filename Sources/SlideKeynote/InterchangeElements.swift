@@ -60,7 +60,7 @@ extension KIFContext {
             let children = element.absoluteChildren, values = try children.compactMap { try object($0, siblings: children, inheritance: inheritance) }
             guard !values.isEmpty else { return nil }
             return .one("group", common(element).adding(["children": .array(values), "title": Self.noLabel, "caption": Self.noLabel]))
-        case .diagram, .opaque: throw SlideError.unsafeEdit("Keynoteに書けない要素です: \(id)")
+        case .diagram, .opaque: throw SlideError.unsafeEdit(detail: "Keynoteに書けない要素です: \(id)")
         }
     }
     func common(_ element: Element, hasLabels: Bool = false) -> KIFValue {
@@ -74,7 +74,7 @@ extension KIFContext {
     private func contours(_ geometry: ShapeGeometry, size: Size, element: String) throws -> [ShapeOutline.Contour] {
         switch geometry.kind {
         case .path(let path):
-            guard !path.hasUnmodeledContent, path.size.width >= 0, path.size.height >= 0, path.size.width + path.size.height > 0 else { throw SlideError.invalidModel("図形のパスが不正です: \(element)") }
+            guard !path.hasUnmodeledContent, path.size.width >= 0, path.size.height >= 0, path.size.width + path.size.height > 0 else { throw SlideError.invalidModel(detail: "図形のパスが不正です: \(element)") }
             let sx = path.size.width > 0 ? size.width / path.size.width : 1, sy = path.size.height > 0 ? size.height / path.size.height : 1
             func at(_ p: Point) -> Point { .init(x: p.x * sx, y: p.y * sy) }
             var contour = ShapeOutline.Contour()
@@ -85,7 +85,7 @@ extension KIFContext {
                 case .quadratic(let p, let c): .quadratic(at(p), control: at(c))
                 case .cubic(let p, let a, let b): .cubic(at(p), control1: at(a), control2: at(b))
                 case .close: .close
-                case .arc: throw SlideError.invalidModel("図形のパスが不正です: \(element)")
+                case .arc: throw SlideError.invalidModel(detail: "図形のパスが不正です: \(element)")
                 }
             }
             return [contour]
@@ -118,7 +118,7 @@ extension KIFContext {
         return (path.value, try geometry(center: center, size: b.size, rotation: element.rotation, flipH: element.isFlippedHorizontally, flipV: element.isFlippedVertically), b.size, path.isSingleOpen)
     }
     private func shape(_ shape: Shape, of element: Element) throws -> KIFValue? {
-        guard let f = element.frame else { throw SlideError.invalidModel("要素の位置がありません: \(element.id)") }
+        guard let f = element.frame else { throw SlideError.invalidModel(detail: "要素の位置がありません: \(element.id)") }
         var body = shape.text; if body?.paragraphs.isEmpty == true { body?.paragraphs = [.init()] }
         if case .resizeShape? = body?.autofit { note("文字に合わせて図形を広げる指定は残りません", feature: "TXT-018", element: element.id) }
         func words(width: Double) throws -> [String: KIFValue?] {
@@ -140,7 +140,7 @@ extension KIFContext {
             return .one("connectionLine", try line(element, tail: end(Self.place(a, element, f), element.stroke?.startArrow), head: end(Self.place(b, element, f), element.stroke?.endArrow), type: "straight"))
         }
         let layers = Self.layers(contours)
-        guard !layers.isEmpty else { throw SlideError.invalidModel("図形の輪郭がありません: \(element.id)") }
+        guard !layers.isEmpty else { throw SlideError.invalidModel(detail: "図形の輪郭がありません: \(element.id)") }
         func part(_ layer: ShapeOutline.Contour, _ base: KIFValue, isFirst: Bool) throws -> KIFValue {
             let outline = try Self.outline(layer.commands, element, f)
             var value = try base.adding(["geometry": outline.geometry, "path": outline.path]).adding(paint(outline.size, filled: layer.isFilled, stroked: layer.isStroked)).adding(effects(isFirst ? element.effects : nil, element: element.id))
@@ -175,7 +175,7 @@ extension KIFContext {
         }
     }
     private func connector(_ connector: Connector, of element: Element, siblings: [Element], inheritance: SlideInheritance?) throws -> KIFValue? {
-        guard let f = element.frame else { throw SlideError.invalidModel("接続線の位置がありません: \(element.id)") }
+        guard let f = element.frame else { throw SlideError.invalidModel(detail: "接続線の位置がありません: \(element.id)") }
         func at(_ x: Double, _ y: Double) -> Point { element.placed(.init(x: x, y: y), in: f) }
         func end(_ value: Connector.End, _ point: Point, _ arrow: Arrowhead?) throws -> KIFValue {
             let target: String
@@ -201,7 +201,7 @@ extension KIFContext {
     // MARK: 画像とメディア
 
     private func image(_ image: Image, of element: Element) throws -> KIFValue? {
-        guard let f = element.frame else { throw SlideError.invalidModel("要素の位置がありません: \(element.id)") }
+        guard let f = element.frame else { throw SlideError.invalidModel(detail: "要素の位置がありません: \(element.id)") }
         guard let usable = try usable(image), let resource = try resource(image.asset) else { lose("IMG-006", "この形式の画像と、文書の外にある画像は残りません", element: element.id); return nil }
         if image.vector != nil { lose("IMG-006", "SVGの画像を、代わりの画像にします", element: element.id, substituted: true) }
         if element.fill ?? Fill.none != Fill.none { lose("PNT-003", "画像の背景の塗りは残りません", element: element.id) }
@@ -217,19 +217,19 @@ extension KIFContext {
         guard isCropped else { return .one("image", value.adding(["geometry": try geometry(element)])) }
         // 画像全体の位置と、見える範囲を分けて書く。
         let w = 1 - c.left - c.right, h = 1 - c.top - c.bottom
-        guard w > 0, h > 0, w.isFinite, h.isFinite else { throw SlideError.invalidModel("画像の切り抜きが不正です: \(element.id)") }
+        guard w > 0, h > 0, w.isFinite, h.isFinite else { throw SlideError.invalidModel(detail: "画像の切り抜きが不正です: \(element.id)") }
         let center = element.placed(.init(x: (0.5 - c.left) / w, y: (0.5 - c.top) / h), in: f)
         value = value.adding(["geometry": try Self.geometry(center: center, size: .init(width: f.width / w, height: f.height / h), rotation: element.rotation, flipH: element.isFlippedHorizontally, flipV: element.isFlippedVertically)])
         if mask.preset == "rect" { return .one("image", value.adding(["mask": .object(["geometry": try geometry(element)])])) }
         let commands = try contours(mask, size: f.size, element: element.id).filter(\.isFilled).flatMap(\.commands)
-        guard !commands.isEmpty else { throw SlideError.invalidModel("画像を切り抜く図形の輪郭がありません: \(element.id)") }
+        guard !commands.isEmpty else { throw SlideError.invalidModel(detail: "画像を切り抜く図形の輪郭がありません: \(element.id)") }
         let outline = try Self.outline(commands, element, f)
         return .one("image", value.adding(["mask": .object(["geometry": outline.geometry, "path": outline.path])]))
     }
     private func media(_ media: Media, of element: Element) throws -> KIFValue? {
         guard let resource = try resource(media.asset) else { lose("MED-001", "文書の外にある音声と動画は残りません", element: element.id); return nil }
         let p = media.playback
-        guard p.volume >= 0, p.volume.isFinite, p.trimStart >= .zero, p.trimEnd >= .zero else { throw SlideError.invalidModel("再生の設定が不正です: \(element.id)") }
+        guard p.volume >= 0, p.volume.isFinite, p.trimStart >= .zero, p.trimEnd >= .zero else { throw SlideError.invalidModel(detail: "再生の設定が不正です: \(element.id)") }
         if p.trimEnd != .zero || p.fadeIn != .zero || p.fadeOut != .zero || p.hidesWhenStopped || p.playsFullScreen { lose("MED-003", "末尾の切り出し・フェード・全画面・停止中に隠す指定は残りません", element: element.id) }
         // 始め方を書く場所はなく、Keynoteはスライドを開くと再生を始める。
         switch p.start {
@@ -283,7 +283,7 @@ struct KIFPath {
             case .quadratic(let p, let c): try curve(.init(x: current.x + 2 / 3 * (c.x - current.x), y: current.y + 2 / 3 * (c.y - current.y)), .init(x: p.x + 2 / 3 * (c.x - p.x), y: p.y + 2 / 3 * (c.y - p.y)), p)
             case .cubic(let p, let a, let b): try curve(a, b, p)
             case .close: parts.append("Z"); current = start; isClosed = true
-            case .arc: throw SlideError.invalidModel("円弧を曲線に直していません")
+            case .arc: throw SlideError.invalidModel(detail: "円弧を曲線に直していません")
             }
         }
         text = parts.joined(separator: " ")

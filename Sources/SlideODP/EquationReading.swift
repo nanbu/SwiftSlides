@@ -16,7 +16,7 @@ extension ODPPageParser {
     func objectEquation(_ object: MarkupNode) throws -> Equation? {
         let inline = object.children.filter { ($0.namespace == mathMLNamespace && $0.name == "math") ||
             ($0.namespace == ODF.office && $0.name == "document") }
-        guard inline.count <= 1 else { throw SlideError.corruptedPackage("ODP objectのinline内容が重複") }
+        guard inline.count <= 1 else { throw SlideError.corruptedContainer(detail: "ODP objectのinline内容が重複") }
         let source: MarkupNode, part: String
         if let root = inline.first { source = root; part = "content.xml" }
         else if let href = object.odf(ODF.xlink, "href") {
@@ -51,35 +51,35 @@ extension ODPPageParser {
             // annotation内のXMLは別dialectや不完全な式も許す。表示式として検証しない。
             if !annotation && kind != .annotation {
                 if let count = arities[node.name], node.namespace == mathMLNamespace, node.children.count != count {
-                    throw SlideError.corruptedPackage("MathML \(node.name)の引数数が不正: \(part)")
+                    throw SlideError.corruptedContainer(detail: "MathML \(node.name)の引数数が不正: \(part)")
                 }
-                if [.application, .binding].contains(kind), node.children.isEmpty { throw SlideError.corruptedPackage("Content MathMLの演算子不在") }
+                if [.application, .binding].contains(kind), node.children.isEmpty { throw SlideError.corruptedContainer(detail: "Content MathMLの演算子不在") }
                 if kind == .binding {
-                    guard node.children.count >= 2, node.children.dropFirst().dropLast().allSatisfy({ $0.name == "bvar" && $0.namespace == mathMLNamespace }) else { throw SlideError.corruptedPackage("Content MathML bindの構造") }
+                    guard node.children.count >= 2, node.children.dropFirst().dropLast().allSatisfy({ $0.name == "bvar" && $0.namespace == mathMLNamespace }) else { throw SlideError.corruptedContainer(detail: "Content MathML bindの構造") }
                 }
-                if kind == .boundVariable, node.children.isEmpty { throw SlideError.corruptedPackage("Content MathMLの束縛変数不在") }
-                if kind == .piece, node.children.count != 2 { throw SlideError.corruptedPackage("Content MathML pieceの引数数") }
-                if kind == .otherwise, node.children.count != 1 { throw SlideError.corruptedPackage("Content MathML otherwiseの引数数") }
-                if kind == .interval, node.children.count != 2 { throw SlideError.corruptedPackage("Content MathML intervalの引数数") }
-                if kind == .piecewise, node.children.filter({ $0.name == "otherwise" }).count > 1 { throw SlideError.corruptedPackage("Content MathML otherwise重複") }
+                if kind == .boundVariable, node.children.isEmpty { throw SlideError.corruptedContainer(detail: "Content MathMLの束縛変数不在") }
+                if kind == .piece, node.children.count != 2 { throw SlideError.corruptedContainer(detail: "Content MathML pieceの引数数") }
+                if kind == .otherwise, node.children.count != 1 { throw SlideError.corruptedContainer(detail: "Content MathML otherwiseの引数数") }
+                if kind == .interval, node.children.count != 2 { throw SlideError.corruptedContainer(detail: "Content MathML intervalの引数数") }
+                if kind == .piecewise, node.children.filter({ $0.name == "otherwise" }).count > 1 { throw SlideError.corruptedContainer(detail: "Content MathML otherwise重複") }
                 if kind == .semantics {
                     guard let first = node.children.first, !(first.namespace == mathMLNamespace && ["annotation", "annotation-xml"].contains(first.name)) else {
-                        throw SlideError.corruptedPackage("MathML semanticsの主式がありません")
+                        throw SlideError.corruptedContainer(detail: "MathML semanticsの主式がありません")
                     }
                     guard node.children.dropFirst().allSatisfy({ $0.namespace == mathMLNamespace && ["annotation", "annotation-xml"].contains($0.name) }) else {
-                        throw SlideError.corruptedPackage("MathML semanticsの注釈構造が不正")
+                        throw SlideError.corruptedContainer(detail: "MathML semanticsの注釈構造が不正")
                     }
                 }
                 if kind == .multiscripts {
                     let children = node.children
                     guard let first = children.first, !(first.namespace == mathMLNamespace && ["mprescripts", "none"].contains(first.name)) else {
-                        throw SlideError.corruptedPackage("MathML multiscriptsのbaseがありません")
+                        throw SlideError.corruptedContainer(detail: "MathML multiscriptsのbaseがありません")
                     }
                     let rest = Array(children.dropFirst()), markers = rest.indices.filter { rest[$0].namespace == mathMLNamespace && rest[$0].name == "mprescripts" }
-                    guard markers.count <= 1 else { throw SlideError.corruptedPackage("MathML prescriptsが重複") }
+                    guard markers.count <= 1 else { throw SlideError.corruptedContainer(detail: "MathML prescriptsが重複") }
                     let boundary = markers.first ?? rest.count
                     guard boundary.isMultiple(of: 2), (markers.isEmpty ? 0 : rest.count - boundary - 1).isMultiple(of: 2) else {
-                        throw SlideError.corruptedPackage("MathML multiscriptsの引数対が不正")
+                        throw SlideError.corruptedContainer(detail: "MathML multiscriptsの引数対が不正")
                     }
                 }
                 if kind == .native { warnings.add(.unsupportedContent, part: part, element: node.name, message: "未解釈MathML内容を原本に保持します", feature: "OBJ-005", slideID: slideID) }
@@ -96,7 +96,7 @@ extension ODPPageParser {
         }
         let equation = try Equation(dialect: .mathML, root: project(root), source: SourceXMLNode(source), part: part)
         let budget = min(options.limits.maxPartBytes, options.limits.maxExpandedBytes), bytes = equation.lexicalText.utf8.count
-        guard bytes <= budget - textBytes else { throw SlideError.limitExceeded("ODP数式表示文字の展開予算") }
+        guard bytes <= budget - textBytes else { throw SlideError.limitExceeded(detail: "ODP数式表示文字の展開予算") }
         textBytes += bytes
         warnings.add(.uninterpretedFormatting, part: part, element: root.name, message: "MathMLの構造とtokenを読みます。計算・描画は行いません", feature: "OBJ-005", slideID: slideID)
         return equation

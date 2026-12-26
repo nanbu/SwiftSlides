@@ -101,13 +101,13 @@ public struct Table: Sendable, Hashable, Codable {
 
     private func check(_ range: TableRange) throws {
         guard !range.rows.isEmpty, !range.columns.isEmpty, range.rows.lowerBound >= 0, range.rows.upperBound <= rows.count,
-              range.columns.lowerBound >= 0, rows[range.rows].allSatisfy({ range.columns.upperBound <= $0.count }) else { throw SlideError.invalidModel("表の範囲が不正です") }
+              range.columns.lowerBound >= 0, rows[range.rows].allSatisfy({ range.columns.upperBound <= $0.count }) else { throw SlideError.invalidModel(detail: "表の範囲が不正です") }
     }
     /// 左上のセルだけを残し、ほかのセルの文字を消す。範囲外と、既存の結合との部分的な重なりはthrowする。
     public mutating func merge(_ range: TableRange) throws {
         try check(range)
-        guard range.rows.count > 1 || range.columns.count > 1 else { throw SlideError.invalidModel("結合には2つ以上のセルが必要です") }
-        guard merges.allSatisfy({ range.contains($0) || !range.overlaps($0) }) else { throw SlideError.invalidModel("既存の結合と部分的に重なっています") }
+        guard range.rows.count > 1 || range.columns.count > 1 else { throw SlideError.invalidModel(detail: "結合には2つ以上のセルが必要です") }
+        guard merges.allSatisfy({ range.contains($0) || !range.overlaps($0) }) else { throw SlideError.invalidModel(detail: "既存の結合と部分的に重なっています") }
         merges.removeAll { range.contains($0) }
         merges.append(range)
         for row in range.rows { for column in range.columns where row != range.rows.lowerBound || column != range.columns.lowerBound {
@@ -156,12 +156,12 @@ public struct Table: Sendable, Hashable, Codable {
     }
     private func checkInsertion(_ index: Int, _ count: Int, limit: Int) throws {
         try validate()
-        guard count > 0, (0...limit).contains(index) else { throw SlideError.invalidModel("表へ加える位置または数が不正です") }
+        guard count > 0, (0...limit).contains(index) else { throw SlideError.invalidModel(detail: "表へ加える位置または数が不正です") }
     }
     private func checkDeletion(_ index: Int, _ count: Int, limit: Int) throws -> Range<Int> {
         try validate()
-        guard count > 0, index >= 0, index < limit, count <= limit - index else { throw SlideError.invalidModel("表から取り除く範囲が不正です") }
-        guard count < limit else { throw SlideError.invalidModel("表のすべての行または列は取り除けません") }
+        guard count > 0, index >= 0, index < limit, count <= limit - index else { throw SlideError.invalidModel(detail: "表から取り除く範囲が不正です") }
+        guard count < limit else { throw SlideError.invalidModel(detail: "表のすべての行または列は取り除けません") }
         return index..<index + count
     }
     private static func inserting(_ count: Int, at index: Int, into range: Range<Int>) -> Range<Int> {
@@ -180,11 +180,11 @@ public struct Table: Sendable, Hashable, Codable {
         rows = result
     }
     public func validate() throws {
-        guard !columnWidths.isEmpty, !rows.isEmpty, rowHeights.count == rows.count, rows.allSatisfy({ $0.count == columnWidths.count }) else { throw SlideError.invalidModel("表の行列数・寸法数が不整合です") }
-        guard (columnWidths + rowHeights).allSatisfy({ $0.isFinite && $0 >= 0 }) else { throw SlideError.invalidModel("表の寸法が不正です") }
+        guard !columnWidths.isEmpty, !rows.isEmpty, rowHeights.count == rows.count, rows.allSatisfy({ $0.count == columnWidths.count }) else { throw SlideError.invalidModel(detail: "表の行列数・寸法数が不整合です") }
+        guard (columnWidths + rowHeights).allSatisfy({ $0.isFinite && $0 >= 0 }) else { throw SlideError.invalidModel(detail: "表の寸法が不正です") }
         for (index, range) in merges.enumerated() {
             try check(range)
-            guard range.rows.count > 1 || range.columns.count > 1, !merges[..<index].contains(where: { $0.overlaps(range) }) else { throw SlideError.invalidModel("表の結合が重なっているか、1セルだけです") }
+            guard range.rows.count > 1 || range.columns.count > 1, !merges[..<index].contains(where: { $0.overlaps(range) }) else { throw SlideError.invalidModel(detail: "表の結合が重なっているか、1セルだけです") }
         }
     }
     public var plainText: String { rows.map { $0.map { $0.text.plainText }.joined(separator: "\t") }.joined(separator: "\n") }

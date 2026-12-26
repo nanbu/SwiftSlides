@@ -47,7 +47,7 @@ extension KIFContext {
     }
     func character(_ style: TextStyle, isEastAsian: Bool = false, element: String) throws -> [String: KIFValue] {
         let size = style.font.size ?? 18
-        guard size > 0, size.isFinite else { throw SlideError.invalidModel("文字の大きさが不正です") }
+        guard size > 0, size.isFinite else { throw SlideError.invalidModel(detail: "文字の大きさが不正です") }
         var result: [String: KIFValue] = ["font_size": .number(size), "bold": .bool(style.bold ?? false), "italic": .bool(style.italic ?? false), "baseline": "default", "baseline_shift": 0, "stroke": "none", "shadow": "none", "background_color": .null, "tracking": 0]
         if let name = (isEastAsian ? family(style.font.eastAsianFamily) : nil) ?? family(style.font.family) {
             result["font_name"] = .string(name); note("フォントは、書体の名前で書きます。KeynoteはPostScript名で探すため、代わりのフォントになることがあります", feature: "TXT-003")
@@ -181,11 +181,11 @@ extension KIFContext {
         switch link {
         case .external(let value):
             let url = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !url.isEmpty else { throw SlideError.invalidModel("リンク先がありません") }
+            guard !url.isEmpty else { throw SlideError.invalidModel(detail: "リンク先がありません") }
             guard !url.lowercased().hasPrefix("file:"), !url.contains(where: \.isWhitespace) else { lose("SHW-001", "ファイルへのリンクと、空白を含むリンクは残りません", element: element); return nil }
             return .one("url", .string(url))
         case .slide(let id):
-            guard let name = slideIdentifiers[id] else { throw SlideError.invalidModel("リンク先のスライドがありません: \(id)") }
+            guard let name = slideIdentifiers[id] else { throw SlideError.invalidModel(detail: "リンク先のスライドがありません: \(id)") }
             return .one("slide_jump", .one("by_identifier", .string(name)))
         }
     }
@@ -205,7 +205,7 @@ extension KIFContext {
         var shrinks = false; if case .shrinkText? = body.autofit { shrinks = true }
         var columns: KIFValue = "single"
         if let count = body.columnCount, count > 1 {
-            guard count <= 16 else { throw SlideError.invalidModel("段組みは1〜16です") }
+            guard count <= 16 else { throw SlideError.invalidModel(detail: "段組みは1〜16です") }
             if count > 10 { lose("TXT-017", "段組みを、上限の10段にします", element: element, substituted: true) }
             let inner = max(1, width - i.left - i.right), share = (body.columnSpacing ?? 0) / inner * 100
             if share * Double(min(count, 10) - 1) > 75 { lose("TXT-017", "段の間隔の合計を、幅の75%までにします", element: element, substituted: true) }

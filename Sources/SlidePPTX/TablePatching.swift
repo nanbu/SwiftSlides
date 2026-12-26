@@ -34,7 +34,7 @@ extension TextPatcher {
     /// 行と列を元の並びと照合し、残った行・列・セルは元のノードを使う。
     func patch(_ node: MarkupNode, from old: Table, to new: Table) throws {
         let rows = node.named("tr"), grid = node.child("tblGrid"), columns = grid?.named("gridCol") ?? []
-        guard let grid, rows.count == old.rows.count, columns.count == old.columnWidths.count, zip(rows, old.rows).allSatisfy({ $0.named("tc").count == $1.count }) else { throw SlideError.unsafeEdit("表の原本行列との対応が不明です") }
+        guard let grid, rows.count == old.rows.count, columns.count == old.columnWidths.count, zip(rows, old.rows).allSatisfy({ $0.named("tc").count == $1.count }) else { throw SlideError.unsafeEdit(detail: "表の原本行列との対応が不明です") }
         let sameShape = old.rows.count == new.rows.count && old.columnWidths.count == new.columnWidths.count
         var rowMap = Array(new.rows.indices).map(Optional.some), columnMap = Array(new.columnWidths.indices).map(Optional.some)
         if !sameShape {
@@ -111,7 +111,7 @@ extension TextPatcher {
         if node.child("tcPr") == nil, !properties.isBlank { node.insert(properties, order: ["txBody", "tcPr", "extLst"]) }
     }
     private func patchProperties(_ node: MarkupNode, from old: TableCell, to new: TableCell) throws {
-        guard old.value == new.value, old.formula == new.formula else { throw SlideError.unsafeEdit("セルの値・式はPPTXの表に保存できません") }
+        guard old.value == new.value, old.formula == new.formula else { throw SlideError.unsafeEdit(detail: "セルの値・式はPPTXの表に保存できません") }
         for (name, edge) in Self.edges { try xml.patchStroke(in: node, named: name, from: old.borders[keyPath: edge], to: new.borders[keyPath: edge], order: PPTXXML.cellOrder) }
         if old.fill != new.fill { try xml.patchFill(node, from: old.fill, to: new.fill, order: PPTXXML.cellOrder) }
         for (key, before, after) in [("marL", old.insets?.left, new.insets?.left), ("marR", old.insets?.right, new.insets?.right), ("marT", old.insets?.top, new.insets?.top), ("marB", old.insets?.bottom, new.insets?.bottom)] where before != after { node.set(key, after.map(PPTXXML.emu)) }

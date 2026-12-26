@@ -549,7 +549,7 @@
     "feature": "文書内並列読取・directory",
     "read": "選択順・同時数上限・不変索引・変更拒否",
     "write": "未提供",
-    "boundary": "readSlidesとfileBackedURL、返却結果は呼出側所有",
+    "boundary": "readSlidesと.fileBacked、返却結果は呼出側所有",
     "test": "indexedParallelAndDirectoryReading"
   },
   {

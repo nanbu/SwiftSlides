@@ -3,17 +3,17 @@ import SlideCore
 
 enum FlatODP {
     static func archive(_ data: Data, limits: PackageLimits) throws -> PackageArchive {
-        guard data.count <= limits.maxPartBytes, data.count <= limits.maxExpandedBytes else { throw SlideError.limitExceeded("Flat ODP入力予算") }
+        guard data.count <= limits.maxPartBytes, data.count <= limits.maxExpandedBytes else { throw SlideError.limitExceeded(detail: "Flat ODP入力予算") }
         let root = try MarkupNode.parse(data,part:"flat.xml",limits:limits)
-        guard root.namespace == ODF.office, root.name == "document", root.odf(ODF.office,"mimetype") == ODF.mime else { throw SlideError.unknownFormat }
-        guard let version = root.odf(ODF.office,"version"), ["1.2","1.3","1.4"].contains(version) else { throw SlideError.unsupportedContainer("Flat ODP version") }
+        guard root.namespace == ODF.office, root.name == "document", root.odf(ODF.office,"mimetype") == ODF.mime else { throw SlideError.unrecognizedFormat }
+        guard let version = root.odf(ODF.office,"version"), ["1.2","1.3","1.4"].contains(version) else { throw SlideError.unsupportedContainer(detail: "Flat ODP version") }
         var parts: [String:Data] = ["mimetype":Data(ODF.mime.utf8),"flat.xml":data], mediaTypes: [String:String] = [:], expanded = 0
         func visit(_ node: MarkupNode) throws {
             try OperationCancellation.check()
             if node.namespace == ODF.draw, node.name == "image", let binary = node.child("binary-data",ns:ODF.office) {
-                guard node.odf(ODF.xlink,"href") == nil else { throw SlideError.corruptedPackage("Flat ODP画像参照とbinary-data併記") }
+                guard node.odf(ODF.xlink,"href") == nil else { throw SlideError.corruptedContainer(detail: "Flat ODP画像参照とbinary-data併記") }
                 let text = binary.text.filter { !$0.isWhitespace }
-                guard let bytes = Data(base64Encoded:text), bytes.count <= limits.maxPartBytes, bytes.count <= limits.maxExpandedBytes-expanded else { throw SlideError.corruptedPackage("Flat ODP binary-data/予算") }
+                guard let bytes = Data(base64Encoded:text), bytes.count <= limits.maxPartBytes, bytes.count <= limits.maxExpandedBytes-expanded else { throw SlideError.corruptedContainer(detail: "Flat ODP binary-data/予算") }
                 expanded += bytes.count
                 let path = "Pictures/embedded-\(mediaTypes.count+1).bin"
                 parts[path] = bytes

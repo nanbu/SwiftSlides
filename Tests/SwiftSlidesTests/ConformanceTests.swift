@@ -39,3 +39,10 @@ import SwiftSlides
     #expect(withoutNotes.slides == clearedNotes.slides && withoutNotes != clearedNotes)
     #expect(Presentation() != Presentation(slides: [Slide()]))
 }
+
+@Test func renamedDashesKeepTheirStoredWords() throws {
+    let words = ["solid", "dot", "dash", "lgDash", "dashDot", "lgDashDot", "lgDashDotDot", "sysDash", "sysDot", "sysDashDot", "sysDashDotDot"]
+    let dashes: [Stroke.Dash] = [.solid, .dot, .dash, .longDash, .dashDot, .longDashDot, .longDashDotDot, .systemDash, .systemDot, .systemDashDot, .systemDashDotDot]
+    #expect(dashes.map(\.rawValue) == words)
+    #expect(try JSONDecoder().decode([Stroke.Dash].self, from: JSONEncoder().encode(words)) == dashes)
+}

@@ -286,7 +286,7 @@ public struct Slide: Sendable, Hashable, Codable, Identifiable {
             case .index(let index): return (placeholder.index ?? 0) == index
             }
         }
-        guard matches.count == 1 else { throw SlideError.invalidModel(matches.isEmpty ? "該当するプレースホルダーがありません" : "プレースホルダーが一つに決まりません") }
+        guard matches.count == 1 else { throw SlideError.invalidModel(detail: matches.isEmpty ? "該当するプレースホルダーがありません" : "プレースホルダーが一つに決まりません") }
         return matches[0].id
     }
 }
@@ -362,14 +362,14 @@ public struct Presentation: Sendable {
         for clone in slideClones.values {
             if let data = clone.parts[path] { return data }
         }
-        guard let storage else { throw SlideError.missingPart(path) }
+        guard let storage else { throw SlideError.missingPart(path: path) }
         let data = try storage.archive.read(path)
         try OperationCancellation.check(); return data
     }
     /// 資源のbytes。外部の資源は取得せずthrowする。
     public func data(for asset: Asset) throws -> Data {
         if let path = asset.partPath { return try assetSync(at: path) }
-        guard let data = try asset.suppliedData() else { throw SlideError.missingPart("外部の資源は取得しません") }
+        guard let data = try asset.suppliedData() else { throw SlideError.missingPart(path: "外部の資源は取得しません") }
         return data
     }
     public enum SignatureStatus: Sendable, Hashable {

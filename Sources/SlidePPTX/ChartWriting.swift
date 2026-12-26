@@ -39,7 +39,7 @@ struct ChartEditor {
 
     static func create(_ chart: Chart, for editor: PartEditor, elementID: String) throws -> String {
         try chart.validate()
-        guard !chart.series.isEmpty else { throw SlideError.invalidModel("チャート: 系列がありません") }
+        guard !chart.series.isEmpty else { throw SlideError.invalidModel(detail: "チャート: 系列がありません") }
         let c = PPTXXML(strict: editor.strict), path = editor.writer.unique("ppt/charts", "xml")
         let plot = c.c("plotArea", nil, [c.c("layout")])
         let root = c.c("chartSpace", nil, [c.c("date1904", "0"), c.c("roundedCorners", "0"), c.c("chart", nil, [c.c("autoTitleDeleted", "1"), plot, c.c("plotVisOnly", "1"), c.c("dispBlanksAs", "gap")])])
@@ -50,9 +50,9 @@ struct ChartEditor {
     static func patch(relationship id: String, from old: Chart, to new: Chart, for editor: PartEditor, elementID: String) throws {
         // 読んだグラフがもともと規則に合わないときは、変えた値だけを書くときに検査する。
         if (try? old.validate()) != nil { try new.validate() }
-        guard let relationship = editor.rels.children.first(where: { $0.attr("Id") == id }), relationship.attr("TargetMode") != "External", let target = relationship.attr("Target") else { throw SlideError.unsafeEdit("チャートのパーツがこの文書にありません") }
+        guard let relationship = editor.rels.children.first(where: { $0.attr("Id") == id }), relationship.attr("TargetMode") != "External", let target = relationship.attr("Target") else { throw SlideError.unsafeEdit(detail: "チャートのパーツがこの文書にありません") }
         let path = try OPCPackage.resolve(target, from: editor.path)
-        guard editor.writer.referenceCounts[path, default: 0] <= 1 else { throw SlideError.unsafeEdit("複数の要素が同じチャートを参照しています") }
+        guard editor.writer.referenceCounts[path, default: 0] <= 1 else { throw SlideError.unsafeEdit(detail: "複数の要素が同じチャートを参照しています") }
         try ChartEditor(editor, path: path, root: editor.writer.parse(path), elementID: elementID).apply(from: old, to: new)
     }
     private init(_ editor: PartEditor, path: String, root: MarkupNode, elementID: String) throws {
@@ -92,7 +92,7 @@ struct ChartEditor {
 
     private func patchShape(_ node: MarkupNode, _ order: [String], fill: (Fill?, Fill?) = (nil, nil), stroke: (Stroke?, Stroke?) = (nil, nil)) throws {
         guard fill.0 != fill.1 || stroke.0 != stroke.1 else { return }
-        if fill.1 == .group { throw SlideError.invalidModel("チャートにグループの塗りは使えません") }
+        if fill.1 == .group { throw SlideError.invalidModel(detail: "チャートにグループの塗りは使えません") }
         let existing = child(node, "spPr"), properties = existing ?? xml.c("spPr")
         if fill.0 != fill.1 { try xml.patchFill(properties, from: fill.0, to: fill.1, order: PPTXXML.shapeOrder) }
         try xml.patchStroke(in: properties, named: "ln", from: stroke.0, to: stroke.1, order: PPTXXML.shapeOrder)
@@ -112,7 +112,7 @@ struct ChartEditor {
     private func patchTitle(_ node: MarkupNode, _ order: [String], from old: (String?, TextStyle?), to new: (String?, TextStyle?)) throws {
         guard old.0 != new.0 || old.1 != new.1 else { return }
         guard let text = new.0 else {
-            guard new.1 == nil || new.1 == old.1 else { throw SlideError.invalidModel("チャート: 書式を指定する題名がありません") }
+            guard new.1 == nil || new.1 == old.1 else { throw SlideError.invalidModel(detail: "チャート: 書式を指定する題名がありません") }
             remove(["title"], from: node); return
         }
         try ModelValidation.string(text); if let style = new.1 { try ModelValidation.style(style) }
@@ -143,7 +143,7 @@ struct ChartEditor {
             case .pie: [.center, .insideEnd, .outsideEnd, .bestFit]
             default: []
             }
-            guard allowed.contains(position) else { throw SlideError.invalidModel("チャート: \(kind.rawValue)ではラベルの位置\(position.rawValue)を使えません") }
+            guard allowed.contains(position) else { throw SlideError.invalidModel(detail: "チャート: \(kind.rawValue)ではラベルの位置\(position.rawValue)を使えません") }
             let labels = ensure("dLbls", in: node, order); remove(["delete"], from: labels); set("dLblPos", names[position], in: labels, Self.labelOrder)
         }
         let labels = ensure("dLbls", in: node, order); remove(["delete"], from: labels)
@@ -162,7 +162,7 @@ struct ChartEditor {
     // MARK: 全体
 
     private func apply(from old: Chart?, to new: Chart) throws {
-        guard let chart = child(root, "chart"), let plot = child(chart, "plotArea") else { throw SlideError.unsafeEdit("チャートの原本構造がありません") }
+        guard let chart = child(root, "chart"), let plot = child(chart, "plotArea") else { throw SlideError.unsafeEdit(detail: "チャートの原本構造がありません") }
         let used = ranges(root.descendants("ser", ns: ns)), nodes = try patchSeries(plot, from: old, to: new)
         try patchData(nodes, used: used, from: old, to: new)
         try patchTitle(chart, Self.chartOrder, from: (old?.title, old?.titleStyle), to: (new.title, new.titleStyle))
@@ -189,7 +189,7 @@ struct ChartEditor {
         var groups = plot.children.filter { $0.namespace == ns && $0.name.hasSuffix("Chart") }
         let found = groups.flatMap { group in children(group, "ser").map { (group, $0) } }
         let order = ModelConversion.seriesOrder(found.map { child($0.1, "order")?.attr("val").flatMap(Int.init) }), before = old?.series ?? [], after = new.series
-        guard found.count == before.count else { throw SlideError.unsafeEdit("系列と原本の対応が不明です") }
+        guard found.count == before.count else { throw SlideError.unsafeEdit(detail: "系列と原本の対応が不明です") }
         let sources = order.map { found[$0] }, oldKeys = old.map { chart in chart.series.map { Key($0, in: chart) } } ?? [], keys = after.map { Key($0, in: new) }
         let map: [Int?] = before.count == after.count && zip(before, after).allSatisfy({ $0.name == $1.name || !after.map(\.name).contains($0.name) }) ? after.indices.map { $0 }
             : alignSequence(before.count, after.count) { i, j in before[i] == after[j] ? 100 : before[i].name == after[j].name ? 60 : 1 }
@@ -199,7 +199,7 @@ struct ChartEditor {
         var result: [(node: MarkupNode, source: Int?)] = []
         if isSame { result = sources.enumerated().map { ($0.element.1, $0.offset) } }
         else {
-            guard !after.isEmpty else { throw SlideError.invalidModel("チャート: 系列がありません") }
+            guard !after.isEmpty else { throw SlideError.invalidModel(detail: "チャート: 系列がありません") }
             var homes: [Key: MarkupNode] = [:]
             for (index, key) in oldKeys.enumerated() where homes[key] == nil { homes[key] = sources[index].0 }
             var indices = Set(sources.compactMap { child($0.1, "idx")?.attr("val").flatMap(Int.init) })
@@ -208,8 +208,8 @@ struct ChartEditor {
                 let group: MarkupNode
                 if let home = homes[key] { group = home }
                 else {
-                    guard key.kind.isAuthorable else { throw SlideError.unsafeEdit("この種類のチャートは作成できません: \(key.kind.rawValue)") }
-                    guard child(child(root, "chart"), "view3D") == nil else { throw SlideError.unsafeEdit("立体のグラフの種類は変更できません") }
+                    guard key.kind.isAuthorable else { throw SlideError.unsafeEdit(detail: "この種類のチャートは作成できません: \(key.kind.rawValue)") }
+                    guard child(child(root, "chart"), "view3D") == nil else { throw SlideError.unsafeEdit(detail: "立体のグラフの種類は変更できません") }
                     group = makeGroup(key, in: new); homes[key] = group
                     let last = plot.content.lastIndex { if case .node(let node) = $0 { groups.contains { $0 === node } } else { false } } ?? plot.content.lastIndex { if case .node(let node) = $0 { node.namespace == ns && node.name == "layout" } else { false } }
                     plot.content.insert(.node(group), at: last.map { $0 + 1 } ?? 0); groups.append(group)
@@ -241,10 +241,10 @@ struct ChartEditor {
     }
     private func validateStructure(_ keys: [Key], in chart: Chart) throws {
         let kinds = Set(keys.map(\.kind)), secondary = Set(keys.filter { $0.axis == .secondary }.map(\.kind))
-        guard kinds.count <= 1 || kinds.isSubset(of: Self.mixable) else { throw SlideError.invalidModel("チャート: この種類の組合せは作れません") }
-        guard secondary.isSubset(of: Self.mixable.union([.bar, .scatter])) else { throw SlideError.invalidModel("チャート: この種類では副軸を使えません") }
-        guard keys.isEmpty || keys.contains(where: { $0.axis == .primary }) else { throw SlideError.invalidModel("チャート: 主軸の系列がありません") }
-        if kinds == [.stock], ![3, 4].contains(keys.count) { throw SlideError.invalidModel("チャート: 株価には3つか4つの系列が必要です") }
+        guard kinds.count <= 1 || kinds.isSubset(of: Self.mixable) else { throw SlideError.invalidModel(detail: "チャート: この種類の組合せは作れません") }
+        guard secondary.isSubset(of: Self.mixable.union([.bar, .scatter])) else { throw SlideError.invalidModel(detail: "チャート: この種類では副軸を使えません") }
+        guard keys.isEmpty || keys.contains(where: { $0.axis == .primary }) else { throw SlideError.invalidModel(detail: "チャート: 主軸の系列がありません") }
+        if kinds == [.stock], ![3, 4].contains(keys.count) { throw SlideError.invalidModel(detail: "チャート: 株価には3つか4つの系列が必要です") }
     }
     private func makeGroup(_ key: Key, in chart: Chart) -> MarkupNode {
         let node = xml.c(Self.groupNames[key.kind]!), order = Self.groupOrder
@@ -305,7 +305,7 @@ struct ChartEditor {
         let order = Self.seriesOrder, kind = key.kind
         try patchShape(node, order, fill: (old?.fill, new.fill), stroke: (old?.stroke, new.stroke))
         if old?.marker != new.marker || isConverted {
-            guard new.marker == nil || [.line, .scatter, .radar, .stock].contains(kind) else { throw SlideError.invalidModel("チャート: この種類では点の印を使えません") }
+            guard new.marker == nil || [.line, .scatter, .radar, .stock].contains(kind) else { throw SlideError.invalidModel(detail: "チャート: この種類では点の印を使えません") }
             if let marker = new.marker {
                 let holder = ensure("marker", in: node, order), before = isConverted && child(holder, "symbol") == nil ? nil : old?.marker
                 if before?.symbol != marker.symbol { set("symbol", marker.symbol.rawValue, in: holder, Self.markerOrder) }
@@ -314,11 +314,11 @@ struct ChartEditor {
             } else { remove(["marker"], from: node) }
         }
         if old == nil || old?.isSmoothed != new.isSmoothed || isConverted {
-            guard !new.isSmoothed || [.line, .scatter, .stock].contains(kind) else { throw SlideError.invalidModel("チャート: この種類では線を滑らかにできません") }
+            guard !new.isSmoothed || [.line, .scatter, .stock].contains(kind) else { throw SlideError.invalidModel(detail: "チャート: この種類では線を滑らかにできません") }
             set("smooth", [.line, .scatter, .stock].contains(kind) ? flag(new.isSmoothed) : nil, in: node, order)
         }
         for (index, style) in new.pointStyles.sorted(by: { $0.key < $1.key }) where old?.pointStyles[index] != style {
-            guard index >= 0, index < new.data.count else { throw SlideError.invalidModel("チャート: 書式を付ける点がありません") }
+            guard index >= 0, index < new.data.count else { throw SlideError.invalidModel(detail: "チャート: 書式を付ける点がありません") }
             let existing = children(node, "dPt").first { child($0, "idx")?.attr("val") == String(index) }, point = existing ?? xml.c("dPt", nil, [xml.c("idx", String(index))])
             if existing == nil {
                 if [.column, .bar, .bubble].contains(kind) { set("invertIfNegative", "0", in: point, Self.pointOrder) }
@@ -329,7 +329,7 @@ struct ChartEditor {
             }
             let before = old?.pointStyles[index]
             if before?.explosion != style.explosion {
-                guard style.explosion == nil || [.pie, .doughnut].contains(kind) else { throw SlideError.invalidModel("チャート: 外へずらす指定は円とドーナツで使えます") }
+                guard style.explosion == nil || [.pie, .doughnut].contains(kind) else { throw SlideError.invalidModel(detail: "チャート: 外へずらす指定は円とドーナツで使えます") }
                 set("explosion", try style.explosion.map { try PPTXXML.scaled($0, 100, 0...4, "外へずらす割合") }, in: point, Self.pointOrder)
             }
             try patchShape(point, Self.pointOrder, fill: (before?.fill, style.fill), stroke: (before?.stroke, style.stroke))
@@ -340,8 +340,8 @@ struct ChartEditor {
         if old?.errorBars != new.errorBars || isConverted { try patchErrorBars(node, from: old?.errorBars, to: new.errorBars, kind: kind) }
     }
     private func patchTrendlines(_ node: MarkupNode, from old: [Chart.Trendline], to new: [Chart.Trendline], key: Key) throws {
-        guard new.isEmpty || [.column, .bar, .line, .area, .scatter, .bubble, .stock].contains(key.kind) && key.grouping == .clustered else { throw SlideError.invalidModel("チャート: この種類では近似曲線を使えません") }
-        let nodes = children(node, "trendline"); guard nodes.count == old.count else { throw SlideError.unsafeEdit("近似曲線と原本の対応が不明です") }
+        guard new.isEmpty || [.column, .bar, .line, .area, .scatter, .bubble, .stock].contains(key.kind) && key.grouping == .clustered else { throw SlideError.invalidModel(detail: "チャート: この種類では近似曲線を使えません") }
+        let nodes = children(node, "trendline"); guard nodes.count == old.count else { throw SlideError.unsafeEdit(detail: "近似曲線と原本の対応が不明です") }
         let map = alignSequence(old.count, new.count) { i, j in old[i] == new[j] ? 100 : old[i].kind == new[j].kind ? 60 : 1 }
         remove(["trendline"], from: node)
         for (index, line) in new.enumerated() {
@@ -354,8 +354,8 @@ struct ChartEditor {
                 case .exponential: type = "exp"
                 case .logarithmic: type = "log"
                 case .power: type = "power"
-                case .polynomial(let n): type = "poly"; degree = n; guard (2...6).contains(n) else { throw SlideError.invalidModel("チャート: 近似曲線の次数は2〜6です") }
-                case .movingAverage(let n): type = "movingAvg"; period = n; guard (2...255).contains(n) else { throw SlideError.invalidModel("チャート: 移動平均の区間は2〜255です") }
+                case .polynomial(let n): type = "poly"; degree = n; guard (2...6).contains(n) else { throw SlideError.invalidModel(detail: "チャート: 近似曲線の次数は2〜6です") }
+                case .movingAverage(let n): type = "movingAvg"; period = n; guard (2...255).contains(n) else { throw SlideError.invalidModel(detail: "チャート: 移動平均の区間は2〜255です") }
                 }
                 set("trendlineType", type, in: target, order); set("order", degree.map(String.init), in: target, order); set("period", period.map(String.init), in: target, order)
             }
@@ -367,8 +367,8 @@ struct ChartEditor {
     private func patchErrorBars(_ node: MarkupNode, from old: Chart.ErrorBars?, to new: Chart.ErrorBars?, kind: Chart.Kind) throws {
         let existing = children(node, "errBars")
         guard let new else { if old != nil { remove(["errBars"], from: node) }; return }
-        guard [.column, .bar, .line, .area, .scatter, .bubble, .stock].contains(kind) else { throw SlideError.invalidModel("チャート: この種類では誤差範囲を使えません") }
-        guard old != nil || existing.isEmpty else { throw SlideError.unsafeEdit("個別に指定された誤差範囲は変更できません") }
+        guard [.column, .bar, .line, .area, .scatter, .bubble, .stock].contains(kind) else { throw SlideError.invalidModel(detail: "チャート: この種類では誤差範囲を使えません") }
+        guard old != nil || existing.isEmpty else { throw SlideError.unsafeEdit(detail: "個別に指定された誤差範囲は変更できません") }
         let order = Self.errorOrder, bars = existing.first ?? xml.c("errBars")
         if existing.isEmpty {
             if Self.xy.contains(kind) { set("errDir", "y", in: bars, order) }
@@ -382,7 +382,7 @@ struct ChartEditor {
             case .standardDeviation(let n): type = "stdDev"; value = n
             case .standardError: type = "stdErr"; value = nil
             }
-            guard value.map({ $0.isFinite && $0 >= 0 }) ?? true else { throw SlideError.invalidModel("チャート: 誤差の大きさが不正です") }
+            guard value.map({ $0.isFinite && $0 >= 0 }) ?? true else { throw SlideError.invalidModel(detail: "チャート: 誤差の大きさが不正です") }
             set("errValType", type, in: bars, order); set("val", try value.map(number), in: bars, order)
         }
         try patchShape(bars, order, stroke: (existing.isEmpty ? nil : old?.stroke, new.stroke))
@@ -449,14 +449,14 @@ struct ChartEditor {
         guard before != new else { return }
         if before.isVisible != new.isVisible { set("delete", flag(!new.isVisible), in: node, order) }
         if (before.minimum, before.maximum, before.logarithmBase) != (new.minimum, new.maximum, new.logarithmBase) || before.isReversed != new.isReversed {
-            guard node.name == "valAx" || node.name == "dateAx" || new.minimum == nil && new.maximum == nil && new.logarithmBase == nil else { throw SlideError.invalidModel("チャート: 文字の分類軸には範囲と対数を指定できません") }
-            guard new.logarithmBase.map({ (2...1000).contains($0) }) ?? true else { throw SlideError.invalidModel("チャート: 対数の底は2〜1000です") }
+            guard node.name == "valAx" || node.name == "dateAx" || new.minimum == nil && new.maximum == nil && new.logarithmBase == nil else { throw SlideError.invalidModel(detail: "チャート: 文字の分類軸には範囲と対数を指定できません") }
+            guard new.logarithmBase.map({ (2...1000).contains($0) }) ?? true else { throw SlideError.invalidModel(detail: "チャート: 対数の底は2〜1000です") }
             let scaling = ensure("scaling", in: node, order)
             for (name, a, b) in [("logBase", before.logarithmBase, new.logarithmBase), ("max", before.maximum, new.maximum), ("min", before.minimum, new.minimum)] where a != b { set(name, try b.map(number), in: scaling, Self.scalingOrder) }
             if before.isReversed != new.isReversed { set("orientation", new.isReversed ? "maxMin" : "minMax", in: scaling, Self.scalingOrder) }
         }
         for (name, a, b) in [("majorUnit", before.majorUnit, new.majorUnit), ("minorUnit", before.minorUnit, new.minorUnit)] where a != b {
-            guard node.name != "catAx" || b == nil else { throw SlideError.invalidModel("チャート: 文字の分類軸には目盛の間隔を指定できません") }
+            guard node.name != "catAx" || b == nil else { throw SlideError.invalidModel(detail: "チャート: 文字の分類軸には目盛の間隔を指定できません") }
             set(name, try b.map(number), in: node, order)
         }
         try patchTitle(node, order, from: (before.title, before.titleStyle), to: (new.title, new.titleStyle))
@@ -486,7 +486,7 @@ struct ChartEditor {
         case .points(let points):
             let base: [(String, [WorkbookValue?])] = [("xVal", points.map { .number($0.x) }), ("yVal", points.map { $0.y.map(WorkbookValue.number) })]
             guard kind == .bubble else { return base }
-            guard isOriginal || points.allSatisfy({ $0.y == nil || $0.size != nil }) else { throw SlideError.invalidModel("チャート: バブルの点には大きさが必要です") }
+            guard isOriginal || points.allSatisfy({ $0.y == nil || $0.size != nil }) else { throw SlideError.invalidModel(detail: "チャート: バブルの点には大きさが必要です") }
             return base + [("bubbleSize", points.map { $0.size.map(WorkbookValue.number) })]
         }
     }
@@ -497,7 +497,7 @@ struct ChartEditor {
         let isAligned = old.map { $0.series.count == new.series.count } == true && nodes.enumerated().allSatisfy { $0.offset == $0.element.source }
         let hasSameKinds = old.map { old in zip(old.series, new.series).allSatisfy { ($0.kind ?? old.kind) == ($1.kind ?? new.kind) || !Self.xy.contains($0.kind ?? old.kind) && !Self.xy.contains($1.kind ?? new.kind) } } ?? false
         if let old, isAligned, hasSameKinds, old.categories == new.categories, old.isLinkedToExternalWorkbook == new.isLinkedToExternalWorkbook, zip(old.series, new.series).allSatisfy({ $0.name == $1.name && $0.data == $1.data }) { return }
-        guard !new.isLinkedToExternalWorkbook else { throw SlideError.unsafeEdit("外部ブックを参照するチャートのデータは変更できません。embedData()で値を埋め込んでください") }
+        guard !new.isLinkedToExternalWorkbook else { throw SlideError.unsafeEdit(detail: "外部ブックを参照するチャートのデータは変更できません。embedData()で値を埋め込んでください") }
         if let old, isAligned, hasSameKinds, old.isLinkedToExternalWorkbook == new.isLinkedToExternalWorkbook, try patchInPlace(nodes.map(\.node), from: old, to: new) { return }
         try rebuild(nodes.map(\.node), used: used, from: old, to: new)
     }

@@ -5,7 +5,7 @@ extension Presentation {
     /// スライドを`index`の位置へ移す。`index`は移した後の位置。
     public mutating func moveSlide(id: String, to index: Int) throws {
         let position = try slideIndex(id: id)
-        guard slides.indices.contains(index) else { throw SlideError.invalidModel("スライドを移す位置が範囲外です") }
+        guard slides.indices.contains(index) else { throw SlideError.invalidModel(detail: "スライドを移す位置が範囲外です") }
         guard position != index else { return }
         slides.insert(slides.remove(at: position), at: index)
     }

@@ -5,7 +5,7 @@ extension Duration {
     /// 1000分の1秒に丸めた値。
     func milliseconds(_ name: String) throws -> Int {
         let value = (Double(components.seconds) * 1000 + Double(components.attoseconds) / 1e15).rounded()
-        guard (0..<2_147_483_648).contains(value) else { throw SlideError.invalidModel("\(name)が範囲外です") }
+        guard (0..<2_147_483_648).contains(value) else { throw SlideError.invalidModel(detail: "\(name)が範囲外です") }
         return Int(value)
     }
 }
@@ -97,8 +97,8 @@ struct EffectXML {
         case ("float", .bottom?), ("float", .top?):
             let isUp = preset.edge == .bottom
             result = (isUp ? 42 : 47, 0, [filter(target, duration, "fade", isExit: isExit), move("ppt_x", outside: "#ppt_x", adds: false), move("ppt_y", outside: isUp ? "#ppt_y+.1" : "#ppt_y-.1", adds: false)])
-        case ("float", _?): throw SlideError.invalidModel("浮き上がる動きの向きは上か下です")
-        default: throw SlideError.invalidModel("未知のアニメーションです")
+        case ("float", _?): throw SlideError.invalidModel(detail: "浮き上がる動きの向きは上か下です")
+        default: throw SlideError.invalidModel(detail: "未知のアニメーションです")
         }
         return (result.id, result.subtype, isExit ? result.nodes + [visibility(target, "hidden", delay: max(0, duration - 1))] : [visibility(target, "visible")] + result.nodes)
     }
@@ -122,12 +122,12 @@ struct EffectXML {
             return (26, 0, [filter(target, duration, "fade", isExit: true, time: ["tmFilter": "0, 0; .2, .5; .8, .5; 1, 0"]), scale(behavior(target, String(duration / 2), time: ["autoRev": "1"]), "105000")])
         case .spin(let degrees): return (8, 0, [xml.p("animRot", ["by": try PPTXXML.scaled(degrees, 60_000, -35_000...35_000, "回転の角度")], [behavior(target, time, names: ["r"])])])
         case .scale(let ratio):
-            guard ratio > 0 else { throw SlideError.invalidModel("拡大の倍率は正です") }
+            guard ratio > 0 else { throw SlideError.invalidModel(detail: "拡大の倍率は正です") }
             return (6, 0, [scale(behavior(target, time), try PPTXXML.scaled(ratio, 100_000, 0...1000, "拡大の倍率"))])
         case .fillColor(let value): return (1, 2, [try color(value, "fillcolor"), set(behavior(target, time, names: ["fill.type"]), "solid"), set(behavior(target, time, names: ["fill.on"]), "true")])
         case .textColor(let value): return (3, 2, [try color(value, "style.color", ["override": "childStyle"])])
         case .opacity(let value):
-            guard (0...1).contains(value) else { throw SlideError.invalidModel("不透明度は0〜1です") }
+            guard (0...1).contains(value) else { throw SlideError.invalidModel(detail: "不透明度は0〜1です") }
             let amount = Self.decimal(value, digits: 5)
             return (9, 0, [set(behavior(target, "indefinite", holds: false, names: ["style.opacity"], attributes: ["rctx": "PPT"]), amount),
                            xml.p("animEffect", ["filter": "image", "prLst": "opacity: \(amount)"], [behavior(target, "indefinite", holds: false, attributes: ["rctx": "IE"])])])
@@ -135,10 +135,10 @@ struct EffectXML {
     }
     /// スライドの寸法に対する割合で書く。
     private func motion(_ path: ShapePath) throws -> String {
-        guard !path.hasUnmodeledContent, path.size.width > 0, path.size.height > 0, path.commands.count > 1, case .move = path.commands[0] else { throw SlideError.invalidModel("動きの経路には、始点と、一つ以上の線が必要です") }
+        guard !path.hasUnmodeledContent, path.size.width > 0, path.size.height > 0, path.commands.count > 1, case .move = path.commands[0] else { throw SlideError.invalidModel(detail: "動きの経路には、始点と、一つ以上の線が必要です") }
         func text(_ point: Point) throws -> String {
             let x = point.x / path.size.width, y = point.y / path.size.height
-            guard x.isFinite, y.isFinite, abs(x) < 1000, abs(y) < 1000 else { throw SlideError.invalidModel("動きの経路が範囲外です") }
+            guard x.isFinite, y.isFinite, abs(x) < 1000, abs(y) < 1000 else { throw SlideError.invalidModel(detail: "動きの経路が範囲外です") }
             return Self.decimal(x, digits: 8) + " " + Self.decimal(y, digits: 8)
         }
         func between(_ a: Point, _ b: Point) -> Point { .init(x: a.x + (b.x - a.x) * 2 / 3, y: a.y + (b.y - a.y) * 2 / 3) }
@@ -150,7 +150,7 @@ struct EffectXML {
             case .quadratic(let point, let control): words.append("C " + (try [between(current, control), between(point, control), point].map(text).joined(separator: " "))); current = point
             case .cubic(let point, let a, let b): words.append("C " + (try [a, b, point].map(text).joined(separator: " "))); current = point
             case .close: words.append("Z"); current = first
-            case .arc: throw SlideError.invalidModel("動きの経路に円弧は使えません。曲線で指定してください")
+            case .arc: throw SlideError.invalidModel(detail: "動きの経路に円弧は使えません。曲線で指定してください")
             }
         }
         return words.joined(separator: " ") + " E"
@@ -187,7 +187,7 @@ struct EffectXML {
     /// 効果を入れるpar。番号は、時間構造の全体を組み立てた後に付ける。
     func make(_ item: SlideAnimation, on shape: String, _ part: Part, nodeType: String) throws -> MarkupNode {
         let target = target(shape, part), duration = Self.isInstant(item.effect) ? 0 : try item.duration.milliseconds("アニメーションの長さ")
-        guard duration > 0 || Self.isInstant(item.effect) else { throw SlideError.invalidModel("アニメーションの長さは正です") }
+        guard duration > 0 || Self.isInstant(item.effect) else { throw SlideError.invalidModel(detail: "アニメーションの長さは正です") }
         let kind: String, made: Preset
         switch item.effect {
         case .entrance(let value): kind = "entr"; made = try preset(value, isExit: false, target, duration)
@@ -195,7 +195,7 @@ struct EffectXML {
         case .emphasis(let value): kind = "emph"; made = try emphasis(value, target, duration)
         case .motion(let value):
             kind = "path"; made = (0, 0, [xml.p("animMotion", ["origin": "layout", "path": try motion(value), "pathEditMode": "relative", "ptsTypes": ""], [behavior(target, String(duration), names: ["ppt_x", "ppt_y"])])])
-        case .unmodeled: throw SlideError.unsafeEdit("未解釈のアニメーションは作れません")
+        case .unmodeled: throw SlideError.unsafeEdit(detail: "未解釈のアニメーションは作れません")
         }
         var children = [start(String(try item.delay.milliseconds("アニメーションの遅れ")))], count: String?
         switch item.repeats {

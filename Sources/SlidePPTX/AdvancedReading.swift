@@ -4,7 +4,7 @@ import SlideCore
 final class TableReadBudget {
     private var used = 0
     func consume(_ count: Int, limit: Int) throws {
-        guard count >= 0, used <= limit, count <= limit - used else { throw SlideError.limitExceeded("PPTX tableセル数") }
+        guard count >= 0, used <= limit, count <= limit - used else { throw SlideError.limitExceeded(detail: "PPTX tableセル数") }
         used += count
     }
 }
@@ -12,14 +12,14 @@ final class TableReadBudget {
 extension PPTXReader {
     func finite(_ value: String?, part: String, name: String) throws -> Double? {
         guard let value else { return nil }
-        guard let n = Double(value), n.isFinite else { throw SlideError.corruptedPackage("不正な数値 \(name): \(part)") }
+        guard let n = Double(value), n.isFinite else { throw SlideError.corruptedContainer(detail: "不正な数値 \(name): \(part)") }
         return n
     }
     func imageCrop(_ node: MarkupNode?, part: String) throws -> ImageCrop? {
         guard let node else { return nil }
         func edge(_ name: String) throws -> Double? {
             guard let raw = node.attr(name) else { return nil }
-            guard let n = percentage(raw), n.isFinite else { throw SlideError.corruptedPackage("不正な画像crop: \(part)") }; return n
+            guard let n = percentage(raw), n.isFinite else { throw SlideError.corruptedContainer(detail: "不正な画像crop: \(part)") }; return n
         }
         return try .init(top: edge("t"), left: edge("l"), bottom: edge("b"), right: edge("r"))
     }
@@ -55,7 +55,7 @@ extension PPTXReader {
             for stop in drawingChild(gradient,"gsLst")?.children.filter({ $0.isA && $0.name == "gs" }) ?? [] {
                 try OperationCancellation.check()
                 guard let pos = percentage(stop.attr("pos")), pos.isFinite, (0...1).contains(pos), let c = color(stop, part: part) else {
-                    throw SlideError.corruptedPackage("不正なgradient stop: \(part)")
+                    throw SlideError.corruptedContainer(detail: "不正なgradient stop: \(part)")
                 }
                 stops.append(.init(position: pos, color: c))
             }
@@ -104,7 +104,7 @@ extension PPTXReader {
     func transition(_ node: MarkupNode?, rels: [String: Relationship], part: String, slideID: String) throws -> SlideTransition? {
         guard let node else { return nil }
         func time(_ raw: String?) throws -> UInt32? {
-            guard let raw else { return nil }; guard let value = UInt32(raw) else { throw SlideError.corruptedPackage("不正なtransition時刻: \(part)") }; return value
+            guard let raw else { return nil }; guard let value = UInt32(raw) else { throw SlideError.corruptedContainer(detail: "不正なtransition時刻: \(part)") }; return value
         }
         let effect = node.children.first { !($0.isP && ["sndAc", "extLst"].contains($0.name)) }
         warn(part,node,.unsupportedContent,"遷移の記述を読みます。固有効果の再生は行いません",feature:"ANI-001",slideID:slideID)
@@ -160,7 +160,7 @@ extension PPTXReader {
             let root = try tree(path)
             guard root.isP, root.name == "cmAuthorLst" else { native.append(try nativeFeature(root,rels:relationships(from:path),part:path)); continue }
             for author in root.children where author.isP && author.name == "cmAuthor" {
-                guard let id = author.attr("id"), UInt32(id) != nil, authors[id] == nil else { throw SlideError.corruptedPackage("comment作者ID不正または重複") }
+                guard let id = author.attr("id"), UInt32(id) != nil, authors[id] == nil else { throw SlideError.corruptedContainer(detail: "comment作者ID不正または重複") }
                 authors[id] = (author.attr("name"),author.attr("initials"))
             }
         }
@@ -175,7 +175,7 @@ extension PPTXReader {
             var identities = Set<String>()
             for comment in root.children where comment.isP && comment.name == "cm" {
                 let author = comment.attr("authorId"), index = comment.attr("idx")
-                guard let author, UInt32(author) != nil, let index, UInt32(index) != nil, identities.insert(author + "/" + index).inserted, let text = comment.children.first(where:{ $0.isP && $0.name == "text" }) else { throw SlideError.corruptedPackage("commentの必須値・identityが不正") }
+                guard let author, UInt32(author) != nil, let index, UInt32(index) != nil, identities.insert(author + "/" + index).inserted, let text = comment.children.first(where:{ $0.isP && $0.name == "text" }) else { throw SlideError.corruptedContainer(detail: "commentの必須値・identityが不正") }
                 let position = comment.child("pos")
                 result.append(try .init(id:index,authorID:author,authorName:authors[author]?.0,authorInitials:authors[author]?.1,dateTime:comment.attr("dt"),
                     x:finite(position?.attr("x"),part:path,name:"comment x").map { $0 / 8 },y:finite(position?.attr("y"),part:path,name:"comment y").map { $0 / 8 },text:text.text,part:path,rawXML:xml(comment)))

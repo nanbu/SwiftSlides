@@ -15,16 +15,16 @@ extension PPTXWriter {
         for clone in presentation.slideClones.values { for master in clone.masters where !expected.contains(where: { $0.id == master.id }) { expected.append(master) } }
         baselines = Dictionary(expected.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let added = presentation.masters.filter { baselines[$0.id] == nil }.map(\.id), kept = presentation.masters.filter { baselines[$0.id] != nil }.map(\.id)
-        guard added == (presentation.storage == nil ? ["master"] : []), kept.count == baselines.count, Set(kept).count == kept.count else { throw SlideError.unsafeEdit("マスターの追加と削除は未対応です") }
+        guard added == (presentation.storage == nil ? ["master"] : []), kept.count == baselines.count, Set(kept).count == kept.count else { throw SlideError.unsafeEdit(detail: "マスターの追加と削除は未対応です") }
         let originals = presentation.storage?.originalMasters.map(\.id) ?? []
-        guard kept.filter(originals.contains) == originals else { throw SlideError.unsafeEdit("マスターの並べ替えは未対応です") }
+        guard kept.filter(originals.contains) == originals else { throw SlideError.unsafeEdit(detail: "マスターの並べ替えは未対応です") }
         var ids: Set<String> = []
         for master in presentation.masters {
             let before = Set(baselines[master.id]?.layouts.map(\.id) ?? [])
             for (index, layout) in master.layouts.enumerated() {
-                guard !layout.id.isEmpty, ids.insert(layout.id).inserted else { throw SlideError.invalidModel("レイアウトのIDが空か、重複しています") }
+                guard !layout.id.isEmpty, ids.insert(layout.id).inserted else { throw SlideError.invalidModel(detail: "レイアウトのIDが空か、重複しています") }
                 if before.contains(layout.id) { layoutPaths[layout.id] = layout.id; continue }
-                guard !baselines.values.contains(where: { $0.layouts.contains { $0.id == layout.id } }) else { throw SlideError.unsafeEdit("レイアウトをほかのマスターへ移すことは未対応です") }
+                guard !baselines.values.contains(where: { $0.layouts.contains { $0.id == layout.id } }) else { throw SlideError.unsafeEdit(detail: "レイアウトをほかのマスターへ移すことは未対応です") }
                 let path = presentation.storage == nil && baselines[master.id] == nil ? "ppt/slideLayouts/slideLayout\(index + 1).xml" : unique("ppt/slideLayouts", "xml")
                 layoutPaths[layout.id] = path; parts[path] = Data(); unchanged.remove(path)
             }
@@ -33,7 +33,7 @@ extension PPTXWriter {
     }
     /// スライドが使うレイアウトのパーツ。
     func layoutPath(of slide: Slide) throws -> String {
-        guard let id = try presentation.resolvedLayoutID(of: slide), let path = layoutPaths[id] ?? (parts[id] == nil ? nil : id) else { throw SlideError.unsafeEdit("スライドのレイアウトがありません") }
+        guard let id = try presentation.resolvedLayoutID(of: slide), let path = layoutPaths[id] ?? (parts[id] == nil ? nil : id) else { throw SlideError.unsafeEdit(detail: "スライドのレイアウトがありません") }
         return path
     }
 
@@ -50,7 +50,7 @@ extension PPTXWriter {
         }
         var next: UInt32 = 2_147_483_648
         while usedMasterIDs!.contains(next), next < UInt32.max { next += 1 }
-        guard usedMasterIDs!.insert(next).inserted else { throw SlideError.limitExceeded("slide master ID") }
+        guard usedMasterIDs!.insert(next).inserted else { throw SlideError.limitExceeded(detail: "slide master ID") }
         return String(next)
     }
 
@@ -63,10 +63,10 @@ extension PPTXWriter {
             let rels = try relationships(master.id)
             let theme = try rels.children.first { $0.attr("Type")?.hasSuffix("/theme") == true }?.attr("Target").map { try OPCPackage.resolve($0, from: master.id) }
             if let theme {
-                if let other = themes[theme], other != master.theme { throw SlideError.unsafeEdit("複数のマスターが共有するテーマの変更は、同じ値にそろえてください") }
+                if let other = themes[theme], other != master.theme { throw SlideError.unsafeEdit(detail: "複数のマスターが共有するテーマの変更は、同じ値にそろえてください") }
                 if themes[theme] == nil, master.theme != old.theme { try patchTheme(theme, from: old.theme, to: master.theme) }
                 themes[theme] = master.theme
-            } else if master.theme != old.theme { throw SlideError.unsafeEdit("マスターにテーマのパーツがありません") }
+            } else if master.theme != old.theme { throw SlideError.unsafeEdit(detail: "マスターにテーマのパーツがありません") }
             if master != old { try patchMaster(master, from: old) }
         }
     }
@@ -93,7 +93,7 @@ extension PPTXWriter {
 
     /// スライド・レイアウト・マスターに共通の、名前・背景・要素。
     func patchCommon(_ root: MarkupNode, editor: PartEditor, name: (String, String), background: (Fill?, Fill?), elements: ([Element], [Element]), clone: SlideClone? = nil, rewritesTiming: Bool = false) throws {
-        guard let common = root.child("cSld"), let tree = common.child("spTree") else { throw SlideError.corruptedPackage("スライド構造が不正です") }
+        guard let common = root.child("cSld"), let tree = common.child("spTree") else { throw SlideError.corruptedContainer(detail: "スライド構造が不正です") }
         let path = editor.path
         if name.0 != name.1 { common.set("name", name.1.isEmpty ? nil : name.1) }
         if background.0 != background.1 {
@@ -119,7 +119,7 @@ extension PPTXWriter {
             let source = clone ?? presentation.slideClones.values.first { $0.parts[path] != nil }
             if let source { try PPTXInventory.validateDeletion(source.graph, part: path, removed: removed, released: released, rewritesTiming: rewritesTiming) }
             else if let storage = presentation.storage { try PPTXInventory.validateDeletion(graph(storage), part: path, removed: removed, released: released, rewritesTiming: rewritesTiming) }
-            else { throw SlideError.unsafeEdit("削除参照の原本がありません") }
+            else { throw SlideError.unsafeEdit(detail: "削除参照の原本がありません") }
         }
         editor.originalIDs = ids(old)
         try editor.patch(new, original: old, parent: tree); try editor.resolveConnections(in: new)
@@ -144,7 +144,7 @@ extension PPTXWriter {
             let list: MarkupNode
             if let existing = root.child("sldLayoutIdLst") { list = existing } else { list = xml.p("sldLayoutIdLst"); root.insert(list, order: Self.masterOrder) }
             let nodes = list.named("sldLayoutId")
-            guard nodes.count == old.layouts.count else { throw SlideError.unsafeEdit("レイアウトの一覧と原本の対応が不明です") }
+            guard nodes.count == old.layouts.count else { throw SlideError.unsafeEdit(detail: "レイアウトの一覧と原本の対応が不明です") }
             let entries = Dictionary(uniqueKeysWithValues: zip(old.layouts.map(\.id), nodes))
             list.remove(["sldLayoutId"])
             for layout in master.layouts {
@@ -167,7 +167,7 @@ extension PPTXWriter {
         editor.isLayout = true
         try patchCommon(root, editor: editor, name: (old.name, layout.name), background: (old.background, layout.background), elements: (old.elements, layout.elements))
         if layout.kind != old.kind {
-            if let kind = layout.kind { guard Self.layoutKinds.contains(kind.rawValue) else { throw SlideError.invalidModel("未知のレイアウトの種類です") } }
+            if let kind = layout.kind { guard Self.layoutKinds.contains(kind.rawValue) else { throw SlideError.invalidModel(detail: "未知のレイアウトの種類です") } }
             root.set("type", layout.kind?.rawValue)
         }
         if layout.showsMasterShapes != old.showsMasterShapes { root.set("showMasterSp", layout.showsMasterShapes.map(PPTXXML.flag)) }
@@ -179,15 +179,15 @@ extension PPTXWriter {
     /// 色とフォントの変わったところだけを書く。効果や線の組には触れない。
     private func patchTheme(_ path: String, from old: Theme, to new: Theme) throws {
         let root = try parse(path), xml = PPTXXML(strict: root.namespace == NS.strictA)
-        guard root.isA, root.name == "theme", let elements = root.child("themeElements") else { throw SlideError.unsafeEdit("テーマの構造が不正です") }
+        guard root.isA, root.name == "theme", let elements = root.child("themeElements") else { throw SlideError.unsafeEdit(detail: "テーマの構造が不正です") }
         if old.name != new.name { root.set("name", new.name) }
         for (name, slot) in ThemeColors.slots where old.colors[keyPath: slot] != new.colors[keyPath: slot] {
-            guard let node = elements.child("clrScheme")?.child(name) else { throw SlideError.unsafeEdit("テーマの配色の構造が不正です") }
+            guard let node = elements.child("clrScheme")?.child(name) else { throw SlideError.unsafeEdit(detail: "テーマの配色の構造が不正です") }
             node.content = [.node(try xml.themeColor(new.colors[keyPath: slot]))]
         }
         for (name, before, after) in [("majorFont", old.titleFont, new.titleFont), ("minorFont", old.bodyFont, new.bodyFont)] where before != after {
-            guard let node = elements.child("fontScheme")?.child(name) else { throw SlideError.unsafeEdit("テーマのフォントの構造が不正です") }
-            guard after.size == nil else { throw SlideError.invalidModel("テーマのフォントに大きさは指定できません") }
+            guard let node = elements.child("fontScheme")?.child(name) else { throw SlideError.unsafeEdit(detail: "テーマのフォントの構造が不正です") }
+            guard after.size == nil else { throw SlideError.invalidModel(detail: "テーマのフォントに大きさは指定できません") }
             for (tag, a, b) in [("latin", before.family, after.family), ("ea", before.eastAsianFamily, after.eastAsianFamily), ("cs", before.complexScriptFamily, after.complexScriptFamily)] where a != b {
                 node.put(xml.a(tag, ["typeface": b ?? ""]), named: tag, order: ["latin", "ea", "cs", "font", "extLst"])
             }
@@ -207,16 +207,16 @@ extension PPTXWriter {
 extension PPTXXML {
     /// テーマの定義からテーマの色を引くと循環する。
     func themeColor(_ value: Color) throws -> MarkupNode {
-        if case .scheme = value.colorValue.base { throw SlideError.invalidModel("テーマの配色にテーマ参照は使えません") }
+        if case .scheme = value.colorValue.base { throw SlideError.invalidModel(detail: "テーマの配色にテーマ参照は使えません") }
         return try color(value)
     }
     /// `lstStyle`とマスターの`titleStyle`など。変わったレベルの、変わった属性だけを書く。
     func patchLevels(_ node: MarkupNode, from old: [TextLevelStyle], to new: [TextLevelStyle]) throws {
-        guard new.count <= 9 else { throw SlideError.invalidModel("段落レベルごとの書式は9つまでです") }
+        guard new.count <= 9 else { throw SlideError.invalidModel(detail: "段落レベルごとの書式は9つまでです") }
         for index in 0..<max(old.count, new.count) {
             let before = index < old.count ? old[index] : .init(), after = index < new.count ? new[index] : .init(), name = "lvl\(index + 1)pPr"
             guard before != after else { continue }
-            guard after.paragraph.level == nil || after.paragraph.level == before.paragraph.level else { throw SlideError.invalidModel("段落レベルごとの書式にレベルは指定できません") }
+            guard after.paragraph.level == nil || after.paragraph.level == before.paragraph.level else { throw SlideError.invalidModel(detail: "段落レベルごとの書式にレベルは指定できません") }
             let level = node.child(name) ?? a(name)
             try patchParagraphStyle(level, from: before.paragraph, to: after.paragraph)
             if before.text != after.text {

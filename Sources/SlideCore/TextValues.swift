@@ -47,8 +47,8 @@ extension Presentation {
     /// 非表示も含む現在の文書順。重複IDや整数overflowを拒否する。
     public func slideNumber(for id: String) throws -> Int {
         let indices = slides.indices.filter { slides[$0].id == id }
-        guard indices.count == 1, let index = indices.first else { throw SlideError.invalidModel("番号対象のスライドIDが不在または重複しています") }
+        guard indices.count == 1, let index = indices.first else { throw SlideError.invalidModel(detail: "番号対象のスライドIDが不在または重複しています") }
         let (number, overflow) = (firstSlideNumber ?? 1).addingReportingOverflow(index)
-        guard !overflow else { throw SlideError.invalidModel("スライド番号の範囲外") }; return number
+        guard !overflow else { throw SlideError.invalidModel(detail: "スライド番号の範囲外") }; return number
     }
 }

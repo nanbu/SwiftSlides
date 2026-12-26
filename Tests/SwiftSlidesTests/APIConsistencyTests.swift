@@ -70,7 +70,7 @@ private struct APIProbeSource: PresentationSlideSource {
     #expect(try reader.slide(id: "probe").slide.notes == nil)
     #expect(try reader.asset(at: "asset") == Data("explicit".utf8))
     #expect(throws: SlideError.slideNotFound(id: "missing")) { try reader.slide(id: "missing") }
-    #expect(throws: SlideError.unknownFormat) { try set.inspect(Data()) }
+    #expect(throws: SlideError.unrecognizedFormat) { try set.inspect(Data()) }
     #expect(throws: SlideError.self) { try Presentation.read(Data(), format: .keynote) }
     #expect(throws: SlideError.self) { try Presentation.inspect(Data(), format: .keynote) }
     #expect(throws: SlideError.self) { try SlideReader(data: Data(), format: .keynote) }

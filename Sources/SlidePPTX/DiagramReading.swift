@@ -13,9 +13,9 @@ extension PPTXReader {
         var nodes: [SlideCore.Diagram.Node] = []
         var drawing: PartReference?, texts: [String] = [], dataXML: String?, projected: [Element] = [], frame: Rect?, childFrame: Rect?
         if let path = data?.path {
-            guard path != part else { throw SlideError.corruptedPackage("循環したdiagram参照") }
+            guard path != part else { throw SlideError.corruptedContainer(detail: "循環したdiagram参照") }
             let root = try tree(path)
-            guard diagramNamespaces.contains(root.namespace), root.name == "dataModel" else { throw SlideError.corruptedPackage("不正なdiagram data: \(path)") }
+            guard diagramNamespaces.contains(root.namespace), root.name == "dataModel" else { throw SlideError.corruptedContainer(detail: "不正なdiagram data: \(path)") }
             if collectsDetails { dataXML = root.xml }
             nodes = try diagramNodes(root,part:path); texts = root.descendants("t").map(\.text)
             let dataRels = try relationships(from:path)
@@ -26,9 +26,9 @@ extension PPTXReader {
                 let isOnSlide = rels[id]?.type.hasSuffix("diagramDrawing") == true
                 drawing = isOnSlide ? try partReference(id,rels:rels,part:part) : try partReference(id,rels:dataRels,part:path)
                 if let target = drawing?.path {
-                    guard target != path, target != part else { throw SlideError.corruptedPackage("循環したdiagram drawing参照") }
+                    guard target != path, target != part else { throw SlideError.corruptedContainer(detail: "循環したdiagram drawing参照") }
                     let saved = try tree(target)
-                    guard saved.namespace == diagramDrawingNamespace, saved.name == "drawing", let tree = saved.child("spTree",ns:diagramDrawingNamespace) else { throw SlideError.corruptedPackage("不正なdiagram drawing: \(target)") }
+                    guard saved.namespace == diagramDrawingNamespace, saved.name == "drawing", let tree = saved.child("spTree",ns:diagramDrawingNamespace) else { throw SlideError.corruptedContainer(detail: "不正なdiagram drawing: \(target)") }
                     // Office diagramのshape要素だけを共通parserへ投影。未知のgraphicFrame等はopaqueのまま。
                     let shapeNames: Set<String> = ["spTree","sp","grpSp","cxnSp","nvSpPr","nvGrpSpPr","nvCxnSpPr","cNvPr","cNvSpPr","cNvGrpSpPr","cNvCxnSpPr","nvPr","spPr","grpSpPr","txBody","style"]
                     func normalize(_ source: MarkupNode) throws -> MarkupNode {
@@ -63,7 +63,7 @@ extension PPTXReader {
         func children(_ list: String, _ name: String) -> [MarkupNode] { root.children.first { $0.name == list }?.children.filter { $0.name == name && diagramNamespaces.contains($0.namespace) } ?? [] }
         var points: [String: MarkupNode] = [:], document: String?
         for point in children("ptLst","pt") {
-            guard let id = point.attr("modelId"), points.updateValue(point,forKey:id) == nil else { throw SlideError.corruptedPackage("図解の項目IDが不正または重複しています: \(part)") }
+            guard let id = point.attr("modelId"), points.updateValue(point,forKey:id) == nil else { throw SlideError.corruptedContainer(detail: "図解の項目IDが不正または重複しています: \(part)") }
             if point.attr("type") == "doc" { document = id }
         }
         guard let document else { return [] }
@@ -74,7 +74,7 @@ extension PPTXReader {
         var visited: Set<String> = [document]
         func node(_ id: String, depth: Int) throws -> SlideCore.Diagram.Node? {
             try OperationCancellation.check()
-            guard depth < options.limits.maxXMLDepth, visited.insert(id).inserted else { throw SlideError.corruptedPackage("図解の項目が循環しています: \(part)") }
+            guard depth < options.limits.maxXMLDepth, visited.insert(id).inserted else { throw SlideError.corruptedContainer(detail: "図解の項目が循環しています: \(part)") }
             guard let point = points[id], ["node","asst",nil].contains(point.attr("type")) else { return nil }
             let text = try point.children.first { $0.name == "t" && diagramNamespaces.contains($0.namespace) }.map { conversion.text(try self.text($0,rels:relationships(from:part),part:part)) } ?? .init()
             return .init(id:id,text:text,children:try items(id,depth:depth + 1))

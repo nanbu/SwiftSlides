@@ -16,7 +16,7 @@ extension CodecSet {
     @discardableResult public func duplicateSlide(id: String, in presentation: inout Presentation, at index: Int? = nil) throws -> String {
         try OperationCancellation.check()
         guard let implementation = try codec(presentation.sourceFormat ?? .pptx) as? any SlideImportingCodec else {
-            throw SlideError.unsafeEdit("このコーデックはスライドの複製を提供しません")
+            throw SlideError.unsafeEdit(detail: "このコーデックはスライドの複製を提供しません")
         }
         return try implementation.duplicateSlide(id: id, in: &presentation, at: index)
     }
@@ -24,7 +24,7 @@ extension CodecSet {
         at index: Int? = nil, options: SlideImportOptions = .init()) throws -> String {
         try OperationCancellation.check()
         guard let implementation = try codec(destination.sourceFormat ?? .pptx) as? any SlideImportingCodec else {
-            throw SlideError.unsafeEdit("このコーデックはスライドの取り込みを提供しません")
+            throw SlideError.unsafeEdit(detail: "このコーデックはスライドの取り込みを提供しません")
         }
         return try implementation.importSlide(id: id, from: source, into: &destination, at: index, options: options)
     }

@@ -46,7 +46,7 @@ extension Presentation {
         let data: Data
         if let path = reference.model.path { data = try asset(at: path) }
         else if let target = reference.model.externalTarget, let supplied = try resourceProvider?(target) { data = supplied }
-        else { throw SlideError.missingPart("3D model資源") }
+        else { throw SlideError.missingPart(path: "3D model資源") }
         return try Model3DReader.read(data, limits: limits) { uri in
             if let path = reference.model.path, !uri.contains(":"), !uri.hasPrefix("/") {
                 return try asset(at: OPCPackage.resolve(uri, from: path))

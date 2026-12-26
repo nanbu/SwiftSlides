@@ -569,7 +569,7 @@ let layout = presentation.masters.flatMap(\.layouts).first { $0.id == slide.layo
 print(layout?.elements.compactMap(\.placeholder) ?? [])
 ```
 
-elementsはマスター・レイアウトの直接値です。スライドへ自動で追加しません。スライドの要素が継承した位置と書式は`resolveElement(slideID:elementID:)`で調べます。
+elementsはマスター・レイアウトの直接値です。スライドへ自動で追加しません。スライドの要素が継承した位置と書式は`resolveElement(id:onSlide:)`で調べます。
 
 ## 元形式だけにある詳細な値と原本のXML
 
@@ -619,7 +619,7 @@ PPTXの実効継承を限定解決する場合:
 
 ```swift
 let slide = presentation.slides[0]
-let resolved = try presentation.resolveElement(slideID: slide.id, elementID: slide.elements[0].id)
+let resolved = try presentation.resolveElement(id: slide.elements[0].id, onSlide: slide.id)
 print(resolved.element, resolved.origins, resolved.diagnostics)
 ```
 
@@ -669,8 +669,7 @@ for element in details?.elements ?? [] {
 ## 読取cacheの予算と並列選択
 
 ```swift
-let reader = try SlideReader(fileBackedURL: input, codecs: .all,
-                            cacheBudget: .init(totalBytes: 8 << 20))
+let reader = try SlideReader(contentsOf: input, codecs: .all, access: .fileBacked(cacheBudget: .init(totalBytes: 8 << 20)))
 let slides = try await reader.readSlides(selection: .all, maxConcurrentReads: 2)
 print(slides.map(\.slide.id), reader.cacheStatistics as Any)
 ```

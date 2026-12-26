@@ -40,14 +40,14 @@ package struct PackageArchive: Sendable {
     }
     private init(_ backing: ArchiveBytes, limits: PackageLimits) throws {
         try OperationCancellation.check()
-        guard limits.maxEntries > 0, limits.maxExpandedBytes >= 0, limits.maxPartBytes >= 0 else { throw SlideError.limitExceeded("limits must be nonnegative") }
+        guard limits.maxEntries > 0, limits.maxExpandedBytes >= 0, limits.maxPartBytes >= 0 else { throw SlideError.limitExceeded(detail: "limits must be nonnegative") }
         self.data = backing
         overlay = nil
         directory = nil
         memoryParts = nil
         let parsed = try { () throws -> ([String: Entry], [String]) in
             let b = backing
-            func fail(_ s: String) -> SlideError { .corruptedPackage(s) }
+            func fail(_ s: String) -> SlideError { .corruptedContainer(detail: s) }
             func contains(_ offset: Int, _ length: Int) -> Bool { offset >= 0 && length >= 0 && offset <= b.count && length <= b.count - offset }
             // 索引の連続領域を一度に読む。byteごとのfstat/seekを避け、前後の変更検査は維持する。
             let tailStart = max(0,b.count-65557), tail = try b.read(tailStart..<b.count)
@@ -88,9 +88,9 @@ package struct PackageArchive: Sendable {
                       try u32(z + 16) == 0, try u32(z + 20) == 0, try u64(z + 24) == (try u64(z + 32)) else { throw fail("invalid ZIP64 layout") }
                 count = try integer(try u64(z + 32)); size = try integer(try u64(z + 40)); offset = try integer(try u64(z + 48)); directoryEnd = z
             } else if count == 65535 || size == Int(UInt32.max) || offset == Int(UInt32.max) { throw fail("ZIP64 markers without record") }
-            guard count <= limits.maxEntries else { throw SlideError.limitExceeded("ZIP entry count") }
+            guard count <= limits.maxEntries else { throw SlideError.limitExceeded(detail: "ZIP entry count") }
             guard contains(offset, size), offset + size == directoryEnd else { throw fail("invalid ZIP directory bounds") }
-            guard size <= limits.maxPartBytes else { throw SlideError.limitExceeded("ZIP directory byte予算") }
+            guard size <= limits.maxPartBytes else { throw SlideError.limitExceeded(detail: "ZIP directory byte予算") }
             directoryWindow = (offset..<directoryEnd,try read(offset..<directoryEnd))
             var p = offset, total = 0
             var entries: [String: Entry] = [:], paths: [String] = [], ranges: [Range<Int>] = []
@@ -98,8 +98,8 @@ package struct PackageArchive: Sendable {
                 try OperationCancellation.check()
                 guard contains(p, 46), p + 46 <= directoryEnd, try u32(p) == 0x02014b50 else { throw fail("invalid ZIP directory entry") }
                 let flags = try u16(p + 8), method = try u16(p + 10), crc = try u32(p + 16)
-                guard flags & 0x0041 == 0 else { throw SlideError.unsupportedContainer("encrypted ZIP") }
-                guard method == 0 || method == 8 else { throw SlideError.unsupportedContainer("ZIP method \(method)") }
+                guard flags & 0x0041 == 0 else { throw SlideError.unsupportedContainer(detail: "encrypted ZIP") }
+                guard method == 0 || method == 8 else { throw SlideError.unsupportedContainer(detail: "ZIP method \(method)") }
                 let nameSize = Int(try u16(p + 28)), extraSize = Int(try u16(p + 30)), commentSize = Int(try u16(p + 32))
                 let length = 46 + nameSize + extraSize + commentSize
                 guard contains(p, length), p + length <= directoryEnd else { throw fail("ZIP directory entry overflow") }
@@ -129,8 +129,8 @@ package struct PackageArchive: Sendable {
                     guard found else { throw fail("missing ZIP64 extra field") }
                 }
                 guard disk == 0 else { throw fail("split ZIP entry") }
-                guard compressed <= Int(UInt32.max), expanded < Int(UInt32.max) else { throw SlideError.unsupportedContainer("ZIP part exceeds the zlib buffer size") }
-                guard expanded <= limits.maxPartBytes, expanded <= limits.maxExpandedBytes - total else { throw SlideError.limitExceeded("ZIP expanded bytes") }
+                guard compressed <= Int(UInt32.max), expanded < Int(UInt32.max) else { throw SlideError.unsupportedContainer(detail: "ZIP part exceeds the zlib buffer size") }
+                guard expanded <= limits.maxPartBytes, expanded <= limits.maxExpandedBytes - total else { throw SlideError.limitExceeded(detail: "ZIP expanded bytes") }
                 total += expanded
                 guard contains(local,30) else { throw fail("invalid local ZIP bounds") }
                 localWindow = (local..<local+30,try read(local..<local+30))
@@ -178,23 +178,23 @@ package struct PackageArchive: Sendable {
         var entries = outer.entries.filter { $0.key != excluding }, aliases: [String: String] = [:]
         for path in nested.paths where !path.hasSuffix("/") {
             let destination = path.hasPrefix(prefix) ? path : prefix + path
-            guard entries[destination] == nil else { throw SlideError.corruptedPackage("入れ子パーツ重複") }
+            guard entries[destination] == nil else { throw SlideError.corruptedContainer(detail: "入れ子パーツ重複") }
             let entry = nested.entries[path]!
             entries[destination] = Entry(path: destination, compressedSize: entry.compressedSize, expandedSize: entry.expandedSize, method: entry.method, crc: entry.crc, payload: entry.payload)
             aliases[destination] = path
         }
-        guard entries.count <= limits.maxEntries else { throw SlideError.limitExceeded("入れ子entry予算") }
+        guard entries.count <= limits.maxEntries else { throw SlideError.limitExceeded(detail: "入れ子entry予算") }
         var total = 0
-        for entry in entries.values { guard entry.expandedSize <= limits.maxExpandedBytes - total else { throw SlideError.limitExceeded("入れ子展開量") }; total += entry.expandedSize }
+        for entry in entries.values { guard entry.expandedSize <= limits.maxExpandedBytes - total else { throw SlideError.limitExceeded(detail: "入れ子展開量") }; total += entry.expandedSize }
         data = ArchiveBytes(Data()); self.entries = entries; paths = entries.keys.sorted(); overlay = Overlay(outer: outer, nested: nested, aliases: aliases); directory = nil; memoryParts = nil
     }
 
     /// Flat文書の読取専用パーツ。ZIP化やディスク展開は行わない。
     package init(parts: [String:Data], limits: PackageLimits) throws {
-        guard parts.count <= limits.maxEntries else { throw SlideError.limitExceeded("仮想パーツ数") }
+        guard parts.count <= limits.maxEntries else { throw SlideError.limitExceeded(detail: "仮想パーツ数") }
         var total = 0, entries: [String:Entry] = [:]
         for (path,bytes) in parts {
-            guard bytes.count <= limits.maxPartBytes, bytes.count <= limits.maxExpandedBytes-total else { throw SlideError.limitExceeded("仮想パーツのbyte予算") }
+            guard bytes.count <= limits.maxPartBytes, bytes.count <= limits.maxExpandedBytes-total else { throw SlideError.limitExceeded(detail: "仮想パーツのbyte予算") }
             total += bytes.count
             entries[path] = .init(path:path,compressedSize:bytes.count,expandedSize:bytes.count,method:0,crc:0,payload:0..<bytes.count)
         }
@@ -204,28 +204,28 @@ package struct PackageArchive: Sendable {
     /// Untouched compressed payload, without inflation. Headers are normalized by the writer.
     package func compressedBytes(_ path: String) throws -> Data {
         try OperationCancellation.check()
-        guard directory == nil, memoryParts == nil else { throw SlideError.unsafeEdit("directory/flat packageは読取専用です") }
+        guard directory == nil, memoryParts == nil else { throw SlideError.unsafeEdit(detail: "directory/flat packageは読取専用です") }
         if let overlay { return try overlay.aliases[path].map { try overlay.nested.compressedBytes($0) } ?? overlay.outer.compressedBytes(path) }
-        guard let entry = entries[path] else { throw SlideError.missingPart(path) }
+        guard let entry = entries[path] else { throw SlideError.missingPart(path: path) }
         return try data.read(entry.payload)
     }
 
     package func validateFile() throws { if let overlay { try overlay.outer.validateFile(); try overlay.nested.validateFile() }; try directory?.validate(); try data.check() }
 
     package func read(_ path: String) throws -> Data {
-        if let memoryParts { try OperationCancellation.check(); guard let value = memoryParts[path] else { throw SlideError.missingPart(path) }; return value }
+        if let memoryParts { try OperationCancellation.check(); guard let value = memoryParts[path] else { throw SlideError.missingPart(path: path) }; return value }
         if let directory { return try directory.read(path) }
         if let overlay { return try overlay.aliases[path].map { try overlay.nested.read($0) } ?? overlay.outer.read(path) }
         try data.check()
         try OperationCancellation.check()
-        guard let entry = entries[path] else { throw SlideError.missingPart(path) }
+        guard let entry = entries[path] else { throw SlideError.missingPart(path: path) }
         let output: Data
         if entry.method == 0 { output = try data.read(entry.payload) }
         else {
             let compressed = try data.read(entry.payload)
             output = try compressed.withUnsafeBytes { raw in
                 var stream = z_stream()
-                guard inflateInit2_(&stream, -MAX_WBITS, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else { throw SlideError.corruptedPackage("inflate initialization") }
+                guard inflateInit2_(&stream, -MAX_WBITS, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else { throw SlideError.corruptedContainer(detail: "inflate initialization") }
                 defer { inflateEnd(&stream) }
                 var expanded = Data(count: entry.expandedSize + 1)
                 let status: Int32 = try expanded.withUnsafeMutableBytes { dst in
@@ -234,19 +234,19 @@ package struct PackageArchive: Sendable {
                     while true {
                         try OperationCancellation.check()
                         let offset = Int(stream.total_out), previousInput = stream.total_in
-                        guard offset < dst.count else { throw SlideError.corruptedPackage("deflate length mismatch in \(path)") }
+                        guard offset < dst.count else { throw SlideError.corruptedContainer(detail: "deflate length mismatch in \(path)") }
                         stream.next_out = dst.baseAddress!.advanced(by: offset).assumingMemoryBound(to: UInt8.self)
                         stream.avail_out = uInt(min(64 << 10, dst.count - offset))
                         let status = inflate(&stream, Z_NO_FLUSH)
                         if status == Z_STREAM_END { return status }
-                        guard status == Z_OK, stream.total_in != previousInput || stream.total_out != offset else { throw SlideError.corruptedPackage("invalid deflate stream in \(path)") }
+                        guard status == Z_OK, stream.total_in != previousInput || stream.total_out != offset else { throw SlideError.corruptedContainer(detail: "invalid deflate stream in \(path)") }
                     }
                 }
-                guard status == Z_STREAM_END, stream.total_out == entry.expandedSize, stream.total_in == entry.compressedSize else { throw SlideError.corruptedPackage("deflate length mismatch in \(path)") }
+                guard status == Z_STREAM_END, stream.total_out == entry.expandedSize, stream.total_in == entry.compressedSize else { throw SlideError.corruptedContainer(detail: "deflate length mismatch in \(path)") }
                 expanded.removeLast(); return expanded
             }
         }
-        guard try Checksum.crc(output) == entry.crc else { throw SlideError.corruptedPackage("CRC mismatch in \(path)") }
+        guard try Checksum.crc(output) == entry.crc else { throw SlideError.corruptedContainer(detail: "CRC mismatch in \(path)") }
         return output
     }
 }

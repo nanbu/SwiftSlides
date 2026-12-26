@@ -113,8 +113,8 @@ extension ODPWritingContext {
     }
     func target(_ link: Link) throws -> String {
         switch link {
-        case .external(let url): guard !url.isEmpty else { throw SlideError.invalidModel("リンク先がありません") }; return url
-        case .slide(let id): guard let name = pageNames[id] ?? removedPageNames[id] else { throw SlideError.invalidModel("リンク先のスライドがありません: \(id)") }; usedPages.insert(id); return "#" + name
+        case .external(let url): guard !url.isEmpty else { throw SlideError.invalidModel(detail: "リンク先がありません") }; return url
+        case .slide(let id): guard let name = pageNames[id] ?? removedPageNames[id] else { throw SlideError.invalidModel(detail: "リンク先のスライドがありません: \(id)") }; usedPages.insert(id); return "#" + name
         }
     }
     /// 続く空白・タブ・改行は、ODFの要素で書かないと失われる。
@@ -160,7 +160,7 @@ extension ODPWritingContext {
         }
         var columns: ODFNode?
         if let count = body.columnCount {
-            guard (1...16).contains(count) else { throw SlideError.invalidModel("段組みは1〜16です") }
+            guard (1...16).contains(count) else { throw SlideError.invalidModel(detail: "段組みは1〜16です") }
             columns = ODFNode("style:columns", ["fo:column-count": "\(count)", "fo:column-gap": try ODFValue.points(body.columnSpacing ?? 0)])
         }
         return (result, columns)

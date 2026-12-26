@@ -61,7 +61,7 @@ PPTXの数式は`TextRun.equation`で段落内の位置を返す。構造は`Nat
 
 PPTXの`NativeDetails.Element.scene3D`は直接camera preset/FOV/zoom・camera/lightの回転・light rig/direction、`shape3D`は深さ・押出し・輪郭幅・材質・上下bevel・色を返す。寸法はpt、角度は度、zoomは100%=1、省略はnil。backdropと未知属性は各`source`を参照する。明示resolveElementの継承、model3D資源参照と文字3Dを追加。chartの3D view・壁・床は`NativeDetails.Chart`にある。描画は対象外。図形の立体は0.7.0から作成・変更を保存でき、型にない属性は残る。
 
-`resolveElement(slideID:elementID:)`はlayout/masterのplaceholderとtheme matrix/fontの限定継承、background、colorMap、theme、属性ごとのoriginsを返す。元Elementを変えず、未知・曖昧参照をdiagnosticsに残す。`NativeDetails.Chart`は散布図・バブルの値、多段カテゴリ、書式の構造を持つ。新形式コメントのrich textとanchorは`NativeDetails.Slide.commentThreads`で読む。
+`resolveElement(id:onSlide:)`はlayout/masterのplaceholderとtheme matrix/fontの限定継承、background、colorMap、theme、属性ごとのoriginsを返す。元Elementを変えず、未知・曖昧参照をdiagnosticsに残す。`NativeDetails.Chart`は散布図・バブルの値、多段カテゴリ、書式の構造を持つ。新形式コメントのrich textとanchorは`NativeDetails.Slide.commentThreads`で読む。
 
 `readSourceXML(at:)`と`NativeDetails.Element.sourceProperties`は名前空間・属性・mixed contentを保持する全XML構造の入口であり、全属性の意味解釈を保証しない。ODPの時間木・media・annotationは共通モデル、3Dや未知拡張はこの構造とNativeFeatureDescriptorで読む。KeynoteはSlideKeynoteのreadKeynoteObjectsから型・順序付きfield・object/data参照・原本bytesを読む。未知型を空の対応済み要素に変えない。
 

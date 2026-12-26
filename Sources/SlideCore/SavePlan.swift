@@ -121,7 +121,7 @@ extension CodecSet {
         guard plan.canSave, let result = plan.result else {
             let losses = plan.diagnostics.filter { $0.action == .dropped || $0.action == .substituted }
             if !losses.isEmpty { throw SlideError.lossyWrite(losses) }
-            throw SlideError.unsafeEdit(plan.diagnostics.map(\.message).joined(separator: "; "))
+            throw SlideError.unsafeEdit(detail: plan.diagnostics.map(\.message).joined(separator: "; "))
         }
         try OperationCancellation.check(); return result
     }

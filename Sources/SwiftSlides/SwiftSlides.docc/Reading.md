@@ -37,7 +37,7 @@ Swift 6.4 / Swift 6言語モード。同期codec契約に加え、read / inspect
 
 ODPは読取専用で、基本文字・図形・画像・表・ノートを投影し原本を保持します。named/masterの継承書式はモデルへ埋めず、SlideODPの書式索引で限定解決します。保存・変換は未提供です。
 
-SlideReaderはsnapshotと不変索引を共有し、要求したスライドをSlideReadResultとして返します。PPTXは本文を選択解析します。ODPは索引作成時のXML全走査が必要です。AsyncSequenceはnext()ごとに1枚読み、先読みはしません。fileSlideReader(contentsOf:options:cacheBytes:)は通常ZIP fileのdescriptorを保持して必要entryを読み、元fileの変更・置換を拒否します。圧縮bytesのLRU cache上限は既定8MiBです。ODPのXML/KeynoteのIWA索引走査は必要で、展開済みモデルのheap上限は保証しません。
+SlideReaderはsnapshotと不変索引を共有し、要求したスライドをSlideReadResultとして返します。PPTXは本文を選択解析します。ODPは索引作成時のXML全走査が必要です。AsyncSequenceはnext()ごとに1枚読み、先読みはしません。`access: .fileBacked()`は通常ZIP fileのdescriptorを保持して必要entryを読み、元fileの変更・置換を拒否します。cacheの上限は`ReaderCacheBudget`で指定し、既定は16MiB（圧縮bytesと展開済みパーツへ半分ずつ）です。ODPのXML/KeynoteのIWA索引走査は必要で、展開済みモデルのheap上限は保証しません。
 
 
 ## ID編集と文書単位の検査

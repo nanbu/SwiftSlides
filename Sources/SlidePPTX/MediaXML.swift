@@ -31,10 +31,10 @@ enum MediaXML {
 
     static func validate(_ media: Media) throws {
         let playback = media.playback
-        guard (0...1).contains(playback.volume) else { throw SlideError.invalidModel("音量は0〜1です") }
-        guard (1...999).contains(playback.slideCount) else { throw SlideError.invalidModel("音声を続けるスライド数は1〜999です") }
-        guard media.kind == .video || !playback.playsFullScreen else { throw SlideError.invalidModel("音声は全画面で再生できません") }
-        guard media.kind == .audio || playback.slideCount == 1 else { throw SlideError.invalidModel("動画は次のスライドへ続けられません") }
+        guard (0...1).contains(playback.volume) else { throw SlideError.invalidModel(detail: "音量は0〜1です") }
+        guard (1...999).contains(playback.slideCount) else { throw SlideError.invalidModel(detail: "音声を続けるスライド数は1〜999です") }
+        guard media.kind == .video || !playback.playsFullScreen else { throw SlideError.invalidModel(detail: "音声は全画面で再生できません") }
+        guard media.kind == .audio || playback.slideCount == 1 else { throw SlideError.invalidModel(detail: "動画は次のスライドへ続けられません") }
         for mark in playback.bookmarks { try ModelValidation.string(mark.name) }
     }
     private static func make(_ name: String, _ attributes: [String: String?] = [:]) -> MarkupNode {
@@ -79,7 +79,7 @@ enum MediaXML {
         return node
     }
     static func patchTiming(_ node: MarkupNode, from old: Media.Playback?, to new: Media.Playback) throws {
-        guard let media = node.child("cMediaNode"), let clock = media.child("cTn") else { throw SlideError.unsafeEdit("再生設定の原本構造がありません") }
+        guard let media = node.child("cMediaNode"), let clock = media.child("cTn") else { throw SlideError.unsafeEdit(detail: "再生設定の原本構造がありません") }
         let defaults = Media.Playback()
         if old?.volume != new.volume { media.set("vol", try PPTXXML.scaled(new.volume, 100_000, 0...1, "音量")) }
         if (old ?? defaults).isMuted != new.isMuted { media.set("mute", new.isMuted ? "1" : nil) }
@@ -93,8 +93,8 @@ enum MediaXML {
 extension PPTXWriter {
     /// 渡された音声・動画をパーツにする。同じbytesは一つにまとめる。
     func mediaPart(_ asset: Asset, kind: Media.Kind?) throws -> String {
-        guard let ext = MediaXML.types[asset.contentType] else { throw SlideError.invalidModel("音声・動画のContent-Typeが未対応です") }
-        guard kind == nil || asset.contentType.hasPrefix(kind!.rawValue + "/") else { throw SlideError.invalidModel("音声・動画の種類とContent-Typeが合いません") }
+        guard let ext = MediaXML.types[asset.contentType] else { throw SlideError.invalidModel(detail: "音声・動画のContent-Typeが未対応です") }
+        guard kind == nil || asset.contentType.hasPrefix(kind!.rawValue + "/") else { throw SlideError.invalidModel(detail: "音声・動画の種類とContent-Typeが合いません") }
         return try assetPart(asset, extension: ext)
     }
 }
@@ -125,11 +125,11 @@ extension PartEditor {
     }
     func patchMedia(_ new: Media, from old: Media, _ e: Element, node: MarkupNode) throws {
         try MediaXML.validate(new)
-        guard new.kind == old.kind, let holder = node.child("nvPicPr")?.child("nvPr") else { throw SlideError.unsafeEdit("音声と動画の入れ替えは未対応です") }
+        guard new.kind == old.kind, let holder = node.child("nvPicPr")?.child("nvPr") else { throw SlideError.unsafeEdit(detail: "音声と動画の入れ替えは未対応です") }
         let xml = xml(elementID: e.id)
         if new.asset != old.asset {
             let part = try writer.mediaPart(new.asset, kind: new.kind)
-            guard let file = holder.children.first(where: { $0.isA && $0.name == new.kind.rawValue + "File" }) else { throw SlideError.unsafeEdit("この音声・動画の参照は変更できません") }
+            guard let file = holder.children.first(where: { $0.isA && $0.name == new.kind.rawValue + "File" }) else { throw SlideError.unsafeEdit(detail: "この音声・動画の参照は変更できません") }
             file.setRel("link", try writer.addRelationship(rels, type: new.kind.rawValue, target: "/" + part, strict: strict), strict: strict)
             if let reference = holder.descendants("media", ns: MediaXML.namespace).first {
                 reference.attributes["\(strict ? NS.strictR : NS.r)|link"] = nil
@@ -139,11 +139,11 @@ extension PartEditor {
         }
         let before = old.playback, after = new.playback
         if before.trimStart != after.trimStart || before.trimEnd != after.trimEnd || before.fadeIn != after.fadeIn || before.fadeOut != after.fadeOut || before.bookmarks != after.bookmarks {
-            guard let part = new.asset.partPath ?? (try? writer.mediaPart(new.asset, kind: new.kind)) else { throw SlideError.unsafeEdit("外部の音声・動画の再生範囲は変更できません") }
+            guard let part = new.asset.partPath ?? (try? writer.mediaPart(new.asset, kind: new.kind)) else { throw SlideError.unsafeEdit(detail: "外部の音声・動画の再生範囲は変更できません") }
             try MediaXML.patch(try mediaNode(in: holder, part: part), from: before, to: after)
         }
         guard new.poster != old.poster else { return }
-        guard let poster = new.poster, let picture = node.child("blipFill") else { throw SlideError.unsafeEdit("音声・動画の表紙は取り除けません") }
+        guard let poster = new.poster, let picture = node.child("blipFill") else { throw SlideError.unsafeEdit(detail: "音声・動画の表紙は取り除けません") }
         try xml.patchPicture(picture, from: old.poster, to: poster)
         if let mask = old.poster?.mask, mask != poster.mask, let shape = node.child("spPr") { try xml.patchGeometry(shape, from: mask, to: poster.mask) }
     }

@@ -19,7 +19,7 @@ import SlideDecrypt
     #expect(throws: SlideError.self) { try Presentation.read(contentsOf: url, format: .pptm) }
     #expect(throws: SlideError.self) { try Presentation.inspect(contentsOf: url, format: .pptm) }
     #expect(throws: SlideError.self) { try SlideReader(contentsOf: url, format: .pptm) }
-    #expect(throws: SlideError.self) { try CodecSet.all.fileSlideReader(contentsOf: url, format: .pptm) }
+    #expect(throws: SlideError.self) { try CodecSet.all.slideReader(contentsOf: url, format: .pptm, access: .fileBacked()) }
     // Password twins must forward format even when no decryption is needed.
     #expect(throws: SlideError.self) { try Presentation(contentsOf: url, password: "unused", format: .pptm) }
     #expect(throws: SlideError.self) { try Presentation.inspect(contentsOf: url, password: "unused", format: .pptm) }
@@ -31,17 +31,17 @@ import SlideDecrypt
     try fixture("styles.odp").write(to: url)
     defer { try? FileManager.default.removeItem(at: url) }
     let budget = ReaderCacheBudget(totalBytes: 1001)
-    let readers = [try SlideReader(fileBackedURL: url, cacheBudget: budget),
-                   try await CodecSet.all.fileSlideReader(contentsOf: url, cacheBudget: budget)]
+    let readers = [try SlideReader(contentsOf: url, access: .fileBacked(cacheBudget: budget)),
+                   try await CodecSet.all.slideReader(contentsOf: url, access: .fileBacked(cacheBudget: budget))]
     for reader in readers {
         for descriptor in reader.slideDescriptors { _ = try await reader.slide(id: descriptor.id) }
         let stats = try #require(reader.cacheStatistics)
         #expect(stats.retainedBytes <= budget.totalBytes && stats.peakRetainedBytes <= budget.totalBytes)
     }
-    let zero = try SlideReader(fileBackedURL: url, cacheBudget: .init(totalBytes: 0))
+    let zero = try SlideReader(contentsOf: url, access: .fileBacked(cacheBudget: .init(totalBytes: 0)))
     _ = try await zero.readSlides()
     #expect(zero.cacheStatistics?.retainedBytes == 0)
-    #expect(throws: SlideError.self) { try SlideReader(fileBackedURL: url, cacheBudget: .init(totalBytes: -1)) }
+    #expect(throws: SlideError.self) { try SlideReader(contentsOf: url, access: .fileBacked(cacheBudget: .init(totalBytes: -1))) }
 }
 
 @Test func emptySlideSelectionStillObservesCancellation() async throws {

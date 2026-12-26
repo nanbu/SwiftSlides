@@ -44,30 +44,30 @@ extension MathExpression {
     }
     /// 保存できる式かを確かめる。
     package func validate(depth: Int = 0) throws {
-        guard depth <= 64 else { throw SlideError.invalidModel("数式の入れ子が深すぎます") }
+        guard depth <= 64 else { throw SlideError.invalidModel(detail: "数式の入れ子が深すぎます") }
         func token(_ text: String, _ kind: MathToken, _ message: String) throws {
-            let parts = MathToken.split(text); guard parts.count == 1, parts[0].kind == kind else { throw SlideError.invalidModel(message) }
+            let parts = MathToken.split(text); guard parts.count == 1, parts[0].kind == kind else { throw SlideError.invalidModel(detail: message) }
         }
-        func single(_ text: String, _ name: String) throws { guard text.unicodeScalars.count == 1 else { throw SlideError.invalidModel("数式の\(name)は1文字です") } }
+        func single(_ text: String, _ name: String) throws { guard text.unicodeScalars.count == 1 else { throw SlideError.invalidModel(detail: "数式の\(name)は1文字です") } }
         func check(_ items: [MathExpression?]) throws { for item in items { try item?.validate(depth: depth + 1) } }
         switch self {
         case .identifier(let text): try token(text, .identifier, "数式の識別子は文字だけで書きます")
         case .number(let text): try token(text, .number, "数式の数は数字と小数点だけで書きます")
         case .symbol(let text): try token(text, .symbol, "数式の記号に文字と数字は使えません")
-        case .text(let text): guard !text.isEmpty else { throw SlideError.invalidModel("数式の中の文字が空です") }
+        case .text(let text): guard !text.isEmpty else { throw SlideError.invalidModel(detail: "数式の中の文字が空です") }
         case .row(let items): try check(items)
         case .fraction(let a, let b), .superscript(let a, let b), .subscript(let a, let b): try check([a, b])
         case .subSuperscript(let base, let sub, let sup): try check([base, sub, sup])
         case .root(let body, let degree): try check([body, degree])
         case .nary(let symbol, let lower, let upper, let body): try single(symbol, "総和や積分の記号"); try check([lower, upper, body])
         case .delimited(let open, let close, let items):
-            guard open.unicodeScalars.count <= 1, close.unicodeScalars.count <= 1, !items.isEmpty else { throw SlideError.invalidModel("数式の括弧は1文字までで、中身が要ります") }
+            guard open.unicodeScalars.count <= 1, close.unicodeScalars.count <= 1, !items.isEmpty else { throw SlideError.invalidModel(detail: "数式の括弧は1文字までで、中身が要ります") }
             try check(items)
         case .function(let name, let body): try token(name, .identifier, "数式の関数名は文字だけで書きます"); try check([body])
         case .limit(let name, let under, let body): try token(name, .identifier, "数式の関数名は文字だけで書きます"); try check([under, body])
         case .accent(let mark, let body): try single(mark, "上に付ける記号"); try check([body])
         case .matrix(let rows):
-            guard let width = rows.first?.count, (1...255).contains(width), rows.allSatisfy({ $0.count == width }) else { throw SlideError.invalidModel("行列は、長さのそろった行で作ります") }
+            guard let width = rows.first?.count, (1...255).contains(width), rows.allSatisfy({ $0.count == width }) else { throw SlideError.invalidModel(detail: "行列は、長さのそろった行で作ります") }
             try check(rows.flatMap(\.self))
         }
     }

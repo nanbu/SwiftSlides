@@ -37,7 +37,7 @@ indirect enum KIFValue: Equatable, ExpressibleByStringLiteral, ExpressibleByBool
     }
     /// 小数点以下6桁までの、指数を使わない数字。
     static func digits(_ value: Double) throws -> String {
-        guard value.isFinite, abs(value) < 1e12 else { throw SlideError.invalidModel("数値が不正です") }
+        guard value.isFinite, abs(value) < 1e12 else { throw SlideError.invalidModel(detail: "数値が不正です") }
         var result = String(format: "%.6f", value)
         while result.hasSuffix("0") { result.removeLast() }
         if result.hasSuffix(".") { result.removeLast() }

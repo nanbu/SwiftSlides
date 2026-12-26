@@ -19,13 +19,13 @@ extension ODPPageParser {
     // MARK: 値
 
     func color(_ value: String) throws -> Color {
-        guard value.count == 7, value.first == "#", value.dropFirst().allSatisfy({ $0.isHexDigit }) else { throw SlideError.corruptedPackage("不正なODP色") }
+        guard value.count == 7, value.first == "#", value.dropFirst().allSatisfy({ $0.isHexDigit }) else { throw SlideError.corruptedContainer(detail: "不正なODP色") }
         return .rgb(String(value.dropFirst()).uppercased())
     }
 
     func fraction(_ raw: String?) throws -> Double? {
         guard let raw else { return nil }
-        guard raw.hasSuffix("%"), let n = Double(raw.dropLast().trimmingCharacters(in: .whitespaces)), n.isFinite else { throw SlideError.corruptedPackage("不正なODF割合: \(raw)") }
+        guard raw.hasSuffix("%"), let n = Double(raw.dropLast().trimmingCharacters(in: .whitespaces)), n.isFinite else { throw SlideError.corruptedContainer(detail: "不正なODF割合: \(raw)") }
         return n / 100
     }
     func points(_ raw: String?) throws -> Double? { try raw.map(ODF.length) }
@@ -158,7 +158,7 @@ extension ODPPageParser {
         result.font = .init(family: family(""), eastAsianFamily: family("-asian"), complexScriptFamily: family("-complex"))
         if let size = p["fo:font-size"] {
             if size.hasSuffix("%") { warn(node, "相対font-sizeは未解決です", code: .uninterpretedFormatting) }
-            else { let points = try ODF.length(size); guard points > 0 else { throw SlideError.corruptedPackage("不正なODP文字サイズ") }; result.font.size = points }
+            else { let points = try ODF.length(size); guard points > 0 else { throw SlideError.corruptedContainer(detail: "不正なODP文字サイズ") }; result.font.size = points }
         }
         if let value = p["fo:font-weight"] { result.bold = value == "bold" ? true : value == "normal" ? false : Int(value).map { $0 >= 600 } }
         if let value = p["fo:font-style"] { result.italic = ["italic": true, "oblique": true, "normal": false][value] }
@@ -245,7 +245,7 @@ extension ODPPageParser {
         var width = 0.75, line = Color.black, dash = Stroke.Dash.solid
         for token in raw.split(separator: " ") {
             if token.hasPrefix("#") { line = try color(String(token)) }
-            else if let known = ["solid": Stroke.Dash.solid, "dotted": .sysDot, "dashed": .dash, "fine-dashed": .sysDash, "dash-dot": .dashDot, "dash-dot-dot": .lgDashDotDot][String(token)] { dash = known }
+            else if let known = ["solid": Stroke.Dash.solid, "dotted": .systemDot, "dashed": .dash, "fine-dashed": .systemDash, "dash-dot": .dashDot, "dash-dot-dot": .longDashDotDot][String(token)] { dash = known }
             else if let known = ["thin": 0.75, "medium": 1.5, "thick": 2.25][String(token)] { width = known }
             else if token.first?.isNumber == true { width = try ODF.length(String(token)) }
         }

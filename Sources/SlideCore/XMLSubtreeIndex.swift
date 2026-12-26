@@ -14,7 +14,7 @@ package enum XMLSubtreeIndex {
         if let encoding, let string = String(data:data,encoding:encoding) { return Data(string.utf8) }
         if String(data:data,encoding:.utf8) != nil { return data }
         for encoding: String.Encoding in [.utf32,.utf16] { if let text = String(data:data,encoding:encoding) { return Data(text.utf8) } }
-        throw SlideError.invalidXML(part:"content.xml",detail:"XML索引の文字コード")
+        throw SlideError.malformedPart(path:"content.xml",detail:"XML索引の文字コード")
     }
     /// 開始タグに書かれた順の、属性のQName。要素の番号から引く。
     package static func attributeOrder(_ data: Data) throws -> [Int:[String]] {
@@ -40,14 +40,14 @@ package enum XMLSubtreeIndex {
         func starts(_ text: StaticString, _ i: Int) -> Bool {
             text.withUTF8Buffer { bytes in i <= b.count - bytes.count && b[i..<i + bytes.count].elementsEqual(bytes) }
         }
-        func skip(_ terminator: StaticString) throws { while offset < b.count, !starts(terminator,offset) { offset += 1 }; guard offset < b.count else { throw SlideError.corruptedPackage("XML索引境界") }; offset += terminator.utf8CodeUnitCount }
+        func skip(_ terminator: StaticString) throws { while offset < b.count, !starts(terminator,offset) { offset += 1 }; guard offset < b.count else { throw SlideError.corruptedContainer(detail: "XML索引境界") }; offset += terminator.utf8CodeUnitCount }
         while offset < b.count {
             try OperationCancellation.check()
             guard b[offset] == 60 else { offset += 1; continue }
             if starts("<!--",offset) { offset += 4; try skip("-->"); continue }
             if starts("<![CDATA[",offset) { offset += 9; try skip("]]>"); continue }
             if starts("<?",offset) { offset += 2; try skip("?>"); continue }
-            guard !starts("<!",offset) else { throw SlideError.corruptedPackage("XML索引の宣言") }
+            guard !starts("<!",offset) else { throw SlideError.corruptedContainer(detail: "XML索引の宣言") }
             let start = offset, closing = starts("</",offset); offset += 1
             var quote: UInt8?
             while offset < b.count {
@@ -57,10 +57,10 @@ package enum XMLSubtreeIndex {
                 else if c == 62 { break }
                 offset += 1
             }
-            guard offset < b.count else { throw SlideError.corruptedPackage("XML索引tag切断") }
+            guard offset < b.count else { throw SlideError.corruptedContainer(detail: "XML索引tag切断") }
             let empty = b[offset-1] == 47; offset += 1
             if closing {
-                guard let (id,begin) = stack.popLast() else { throw SlideError.corruptedPackage("XML索引の閉じtag") }
+                guard let (id,begin) = stack.popLast() else { throw SlideError.corruptedContainer(detail: "XML索引の閉じtag") }
                 if selected.contains(id) { result[id] = begin..<offset }
             } else {
                 ordinal += 1; onStart?(ordinal, b[start..<offset])
@@ -68,7 +68,7 @@ package enum XMLSubtreeIndex {
                 else { stack.append((ordinal,start)) }
             }
         }
-        guard stack.isEmpty, result.count == selected.count else { throw SlideError.corruptedPackage("XML索引の欠落") }; return result
+        guard stack.isEmpty, result.count == selected.count else { throw SlideError.corruptedContainer(detail: "XML索引の欠落") }; return result
         }
     }
 }

@@ -16,7 +16,7 @@ public struct FileTarget: Sendable {
     // 操作ローカルの障害注入。global stateや環境変数は使わない。
     package func write(_ data: Data, beforeChunk: ((Int) throws -> Void)?, beforeCommit: (() throws -> Void)?) throws {
         try OperationCancellation.check()
-        guard url.isFileURL, !url.lastPathComponent.isEmpty else { throw SlideError.invalidModel("FileTargetにはfile URLが必要です") }
+        guard url.isFileURL, !url.lastPathComponent.isEmpty else { throw SlideError.invalidModel(detail: "FileTargetにはfile URLが必要です") }
         let destination = url.path
         let template = url.deletingLastPathComponent().appendingPathComponent(".swiftslides-XXXXXX").path
         var chars = Array(template.utf8CString)

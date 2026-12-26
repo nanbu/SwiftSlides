@@ -15,7 +15,7 @@ package enum DocumentDate {
     /// 協定世界時で書く。秒未満はミリ秒まで残し、なければ省く。
     package static func string(_ date: Date) throws -> String {
         let seconds = date.timeIntervalSince1970
-        guard seconds.isFinite, (-62_135_596_800..<253_402_300_799).contains(seconds) else { throw SlideError.invalidModel("日時は西暦1年から9999年までです") }
+        guard seconds.isFinite, (-62_135_596_800..<253_402_300_799).contains(seconds) else { throw SlideError.invalidModel(detail: "日時は西暦1年から9999年までです") }
         let milliseconds = Int((seconds * 1000).rounded()), rest = ((milliseconds % 1000) + 1000) % 1000
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: Date(timeIntervalSince1970: Double((milliseconds - rest) / 1000)))

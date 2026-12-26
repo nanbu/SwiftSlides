@@ -47,7 +47,7 @@ final class ODPWritingContext {
     /// 資源を格納し、参照に使う位置を返す。原本のパーツはそのまま参照する。
     func reference(_ asset: Asset, folder: String = "Pictures") throws -> String {
         if let path = asset.partPath {
-            guard existingParts.contains(path) else { throw SlideError.missingPart(path) }
+            guard existingParts.contains(path) else { throw SlideError.missingPart(path: path) }
             return Self.escaped(path)
         }
         if case .external(let url) = asset.location { return url.absoluteString }
@@ -75,13 +75,13 @@ final class ODPWritingContext {
     // MARK: 色と塗り
 
     func color(_ value: Color) throws -> (hex: String, alpha: Double) {
-        guard let c = palette.resolve(value) else { throw SlideError.invalidModel("色を決められません") }
+        guard let c = palette.resolve(value) else { throw SlideError.invalidModel(detail: "色を決められません") }
         if !value.isPlainRGB { warnings.add(.rewrittenContent, part: "content.xml", element: "color", message: "テーマの色と色の変換を、RGBの値にします", feature: "PNT-002", slideID: slideID) }
         func byte(_ v: Double) -> Int { Int((max(0, min(1, v)) * 255).rounded()) }
         return (String(format: "#%02x%02x%02x", byte(c.red), byte(c.green), byte(c.blue)), max(0, min(1, c.alpha)))
     }
     private func stops(_ gradient: GradientFill) throws -> [(position: Double, hex: String, alpha: Double)] {
-        guard gradient.stops.count >= 2, gradient.stops.allSatisfy({ (0...1).contains($0.position) }) else { throw SlideError.invalidModel("グラデーションには、0〜1の位置の色が2つ以上必要です") }
+        guard gradient.stops.count >= 2, gradient.stops.allSatisfy({ (0...1).contains($0.position) }) else { throw SlideError.invalidModel(detail: "グラデーションには、0〜1の位置の色が2つ以上必要です") }
         return try gradient.stops.sorted { $0.position < $1.position }.map { let c = try color($0.color); return ($0.position, c.hex, c.alpha) }
     }
     /// 塗りの属性。ほかの場所に置く定義は`common`へ登録する。
@@ -97,7 +97,7 @@ final class ODPWritingContext {
             var stops = try stops(gradient), shape: [String: String]
             switch gradient.kind {
             case .linear(let angle, _):
-                guard angle.isFinite else { throw SlideError.invalidModel("グラデーションの角度が不正です") }
+                guard angle.isFinite else { throw SlideError.invalidModel(detail: "グラデーションの角度が不正です") }
                 var turn = (90 - angle).truncatingRemainder(dividingBy: 360); if turn < 0 { turn += 360 }
                 shape = ["draw:style": "linear", "draw:angle": try ODFValue.number(turn) + "deg"]
             case .path(let path, let focus):
@@ -118,7 +118,7 @@ final class ODPWritingContext {
             return result
         case .pattern(let pattern):
             lose("PNT-005", "模様の塗りを、前景と背景を混ぜた単色にします", element: element, substituted: true)
-            guard let a = palette.resolve(pattern.foreground), let b = palette.resolve(pattern.background) else { throw SlideError.invalidModel("色を決められません") }
+            guard let a = palette.resolve(pattern.foreground), let b = palette.resolve(pattern.background) else { throw SlideError.invalidModel(detail: "色を決められません") }
             return ["draw:fill": "solid", "draw:fill-color": try color(.rgb(String(format: "%02X%02X%02X", Int((a.red + b.red) * 127.5), Int((a.green + b.green) * 127.5), Int((a.blue + b.blue) * 127.5)))).hex]
         case .image(let image):
             let node = ODFNode("draw:fill-image", ["xlink:href": try reference(image.image.asset), "xlink:type": "simple", "xlink:show": "embed", "xlink:actuate": "onLoad"])
@@ -157,7 +157,7 @@ final class ODPWritingContext {
         }
         if case .solid = value.fill {} else { lose("PNT-007", "単色でない線を、単色にします", element: element, substituted: true) }
         let c = try color(line ?? .black), width = value.width ?? 0.75
-        guard width >= 0 else { throw SlideError.invalidModel("線の太さが不正です") }
+        guard width >= 0 else { throw SlideError.invalidModel(detail: "線の太さが不正です") }
         var result = ["draw:stroke": "solid", "svg:stroke-color": c.hex, "svg:stroke-width": try ODFValue.points(width)]
         if c.alpha < 1 { result["svg:stroke-opacity"] = try ODFValue.percent(c.alpha) }
         if let dash = ODFDash.lengths[value.dash] {
@@ -211,7 +211,7 @@ final class ODPWritingContext {
         /// 欧文・和文・複雑な文字に同じ値を書く。
         func each(_ name: String, _ value: String) { result["fo:\(name)"] = value; result["style:\(name)-asian"] = value; result["style:\(name)-complex"] = value }
         if let size = style.font.size {
-            guard size > 0, size.isFinite else { throw SlideError.invalidModel("文字の大きさが不正です") }
+            guard size > 0, size.isFinite else { throw SlideError.invalidModel(detail: "文字の大きさが不正です") }
             each("font-size", try ODFValue.points(size))
         }
         if let bold = style.bold { each("font-weight", bold ? "bold" : "normal") }
@@ -280,8 +280,8 @@ final class ODPWritingContext {
 
 /// 破線の、線幅を単位とした長さ。
 enum ODFDash {
-    static let lengths: [Stroke.Dash: (long: Double, dots: Int, gap: Double)] = [.dot: (1, 0, 3), .dash: (4, 0, 3), .lgDash: (8, 0, 3), .dashDot: (4, 1, 3), .lgDashDot: (8, 1, 3), .lgDashDotDot: (8, 2, 3),
-        .sysDash: (3, 0, 1), .sysDot: (1, 0, 1), .sysDashDot: (3, 1, 1), .sysDashDotDot: (3, 2, 1)]
+    static let lengths: [Stroke.Dash: (long: Double, dots: Int, gap: Double)] = [.dot: (1, 0, 3), .dash: (4, 0, 3), .longDash: (8, 0, 3), .dashDot: (4, 1, 3), .longDashDot: (8, 1, 3), .longDashDotDot: (8, 2, 3),
+        .systemDash: (3, 0, 1), .systemDot: (1, 0, 1), .systemDashDot: (3, 1, 1), .systemDashDotDot: (3, 2, 1)]
     static func nearest(long: Double, dots: Int, gap: Double) -> Stroke.Dash {
         lengths.min { a, b in
             func distance(_ v: (long: Double, dots: Int, gap: Double)) -> Double { abs(v.long - long) + abs(v.gap - gap) + Double(abs(v.dots - min(dots, 2))) * 10 }

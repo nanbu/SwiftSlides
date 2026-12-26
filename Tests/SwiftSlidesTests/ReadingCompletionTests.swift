@@ -110,7 +110,7 @@ private func completionWire(_ field: UInt32, _ bytes: Data) -> Data { completion
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:url) }
         try data.write(to:url)
-        let bounded = try SlideReader(fileBackedURL:url,codecs:.all,cacheBudget:.init(totalBytes:2048))
+        let bounded = try SlideReader(contentsOf: url,codecs:.all, access: .fileBacked(cacheBudget: .init(totalBytes:2048)))
         let selected = try await bounded.readSlides(maxConcurrentReads:2)
         #expect(selected.map(\.slide) == reference.slides)
         #expect(try #require(bounded.cacheStatistics).peakRetainedBytes <= 2048)
@@ -119,12 +119,12 @@ private func completionWire(_ field: UInt32, _ bytes: Data) -> Data { completion
     defer { try? FileManager.default.removeItem(at:folder) }
     let archive = try PackageArchive(fixture("native-synthetic.keynote.zip"))
     for path in archive.paths where !path.hasSuffix("/") { let url = folder.appendingPathComponent(path); try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true); try archive.read(path).write(to:url) }
-    let reader = try SlideReader(fileBackedURL:folder,codecs:.all,cacheBytes:0)
+    let reader = try SlideReader(contentsOf: folder, codecs: .all, access: .fileBacked(cacheBudget: .init(totalBytes: 0)))
     #expect(try await reader.readSlides(maxConcurrentReads:2).count == 2)
     try Data("changed".utf8).write(to:folder.appendingPathComponent("Data/fixture.png"))
     await #expect(throws:SlideError.self) { try await reader.slide(id:"20") }
     try FileManager.default.createSymbolicLink(at:folder.appendingPathComponent("linked.iwa"),withDestinationURL:folder.appendingPathComponent("Index/Document.iwa"))
-    #expect(throws:SlideError.self) { try SlideReader(fileBackedURL:folder,codecs:.all) }
+    #expect(throws:SlideError.self) { try SlideReader(contentsOf: folder,codecs:.all, access: .fileBacked()) }
 }
 
 @Test func xmlSubtreeIndexPreservesNamespacesCDATAAndBudget() throws {
@@ -152,7 +152,7 @@ private func completionWire(_ field: UInt32, _ bytes: Data) -> Data { completion
     // 変更がなければ原本を返す。変更したFlat ODPは保存できない。
     #expect(try p.write().data == data)
     var changed = p; changed.slides[0].name = "Changed"
-    #expect(throws:SlideError.unsafeEdit("Flat ODPは編集保存できません")) { try changed.write() }
+    #expect(throws:SlideError.unsafeEdit(detail: "Flat ODPは編集保存できません")) { try changed.write() }
 }
 
 @Test func textAppearanceExplicitClearOverridesInheritedValues() throws {

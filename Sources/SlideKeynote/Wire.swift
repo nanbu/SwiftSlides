@@ -19,7 +19,7 @@ public struct KeynoteField: Sendable, Equatable, Codable {
     }
     /// schemaで子messageと確認したfieldだけ明示的に解釈する。
     public func message(maxFields:Int = 1_000_000) throws -> [KeynoteField] {
-        guard wireType == 2,let bytes else { throw SlideError.corruptedPackage("子message以外のKeynote field") }
+        guard wireType == 2,let bytes else { throw SlideError.corruptedContainer(detail: "子message以外のKeynote field") }
         return try Wire.fields(bytes,limit:maxFields)
     }
 }
@@ -55,23 +55,23 @@ package enum Wire {
         let b=[UInt8](data); var offset=0, result:[KeynoteField]=[]
         while offset < b.count {
             try OperationCancellation.check()
-            guard result.count < limit else { throw SlideError.limitExceeded("Protobuf field数") }
+            guard result.count < limit else { throw SlideError.limitExceeded(detail: "Protobuf field数") }
             let start=offset, key=try IWAFraming.varint(b,&offset), number=key>>3, wire=UInt8(key&7)
-            guard number > 0, number < 1<<29 else { throw SlideError.corruptedPackage("Protobuf field番号不正") }
+            guard number > 0, number < 1<<29 else { throw SlideError.corruptedContainer(detail: "Protobuf field番号不正") }
             var integer:UInt64?, bytes:Data?
             if wire == 0 { integer=try IWAFraming.varint(b,&offset) }
             else if [1,2,5].contains(wire) {
                 let size:UInt64 = wire == 2 ? try IWAFraming.varint(b,&offset) : wire == 1 ? 8 : 4
-                guard size <= UInt64(b.count-offset) else { throw SlideError.corruptedPackage("Protobuf field切断") }
+                guard size <= UInt64(b.count-offset) else { throw SlideError.corruptedContainer(detail: "Protobuf field切断") }
                 bytes=Data(b[offset..<offset+Int(size)]); offset += Int(size)
-            } else { throw SlideError.unsupportedContainer("Protobuf group wire \(wire)") }
+            } else { throw SlideError.unsupportedContainer(detail: "Protobuf group wire \(wire)") }
             result.append(.init(number:UInt32(number),wireType:wire,integer:integer,bytes:bytes,rawData:Data(b[start..<offset])))
         }
         return result
     }
     static func scalar(_ fields: [KeynoteField], _ number: UInt32) throws -> UInt64 {
         let matches=fields.filter { $0.number == number }
-        guard matches.count == 1, let value=matches[0].integer else { throw SlideError.corruptedPackage("Protobuf scalar \(number)不在/重複") }; return value
+        guard matches.count == 1, let value=matches[0].integer else { throw SlideError.corruptedContainer(detail: "Protobuf scalar \(number)不在/重複") }; return value
     }
     static func packed(_ fields: [KeynoteField], _ number: UInt32) throws -> [UInt64] {
         var result:[UInt64]=[]
@@ -80,7 +80,7 @@ package enum Wire {
             else if f.wireType == 2, let data=f.bytes {
                 let b=[UInt8](data);var offset=0
                 while offset < b.count { try OperationCancellation.check(); result.append(try IWAFraming.varint(b,&offset)) }
-            } else { throw SlideError.corruptedPackage("Protobuf packed wire不正") }
+            } else { throw SlideError.corruptedContainer(detail: "Protobuf packed wire不正") }
         };return result
     }
     static func objects(_ payload: Data, part: String, limits: PackageLimits, fieldCount:inout Int) throws -> [KeynoteObject] {
@@ -88,17 +88,17 @@ package enum Wire {
         while offset < b.count {
             try OperationCancellation.check()
             let size=try IWAFraming.varint(b,&offset)
-            guard size <= UInt64(b.count-offset) else { throw SlideError.corruptedPackage("IWA archive header切断") }
+            guard size <= UInt64(b.count-offset) else { throw SlideError.corruptedContainer(detail: "IWA archive header切断") }
             let header=Data(b[offset..<offset+Int(size)]);offset += Int(size)
             let fields=try fields(header,limit:limits.maxXMLNodes-fieldCount),id=try scalar(fields,1)
             fieldCount += fields.count
             let infos=fields.filter { $0.number == 2 }
-            guard !infos.isEmpty else { throw SlideError.corruptedPackage("IWA messageInfoなし") }
+            guard !infos.isEmpty else { throw SlideError.corruptedContainer(detail: "IWA messageInfoなし") }
             for info in infos {
-                guard result.count < limits.maxXMLNodes, info.wireType == 2, let bytes=info.bytes else { throw SlideError.limitExceeded("IWA object数/wire") }
+                guard result.count < limits.maxXMLNodes, info.wireType == 2, let bytes=info.bytes else { throw SlideError.limitExceeded(detail: "IWA object数/wire") }
                 let f=try self.fields(bytes,limit:limits.maxXMLNodes-fieldCount),type=try scalar(f,1),length=try scalar(f,3)
                 fieldCount += f.count
-                guard type <= UInt32.max, length <= UInt64(b.count-offset) else { throw SlideError.corruptedPackage("IWA object長/type不正") }
+                guard type <= UInt32.max, length <= UInt64(b.count-offset) else { throw SlideError.corruptedContainer(detail: "IWA object長/type不正") }
                 let raw=Data(b[offset..<offset+Int(length)]);offset += Int(length)
                 let body=try self.fields(raw,limit:limits.maxXMLNodes-fieldCount);fieldCount += body.count
                 result.append(try .init(id:id,type:UInt32(type),part:part,version:packed(f,2),objectReferences:packed(f,5),dataReferences:packed(f,6),fields:body,rawData:raw,archiveHeader:header,messageInfo:bytes))

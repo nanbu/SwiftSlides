@@ -22,30 +22,30 @@ package struct OPCPackage: Sendable {
     package init(archive: PackageArchive, limits: PackageLimits) throws {
         self.archive = archive; self.limits = limits
         let types = try MarkupNode.parse(archive.read("[Content_Types].xml"), part: "[Content_Types].xml", limits: limits)
-        guard types.name == "Types", types.namespace == NS.types else { throw SlideError.corruptedPackage("invalid content types root") }
+        guard types.name == "Types", types.namespace == NS.types else { throw SlideError.corruptedContainer(detail: "invalid content types root") }
         var overrides: [String: String] = [:], defs: [String: String] = [:]
         for child in types.children {
-            guard child.namespace == NS.types else { throw SlideError.corruptedPackage("invalid content type namespace") }
+            guard child.namespace == NS.types else { throw SlideError.corruptedContainer(detail: "invalid content type namespace") }
             if child.name == "Override", let part = child.attr("PartName"), part.hasPrefix("/"), let mime = child.attr("ContentType") {
                 let path = try Self.resolve(String(part.dropFirst()), from: "")
-                guard overrides[path] == nil else { throw SlideError.corruptedPackage("duplicate content type override") }
+                guard overrides[path] == nil else { throw SlideError.corruptedContainer(detail: "duplicate content type override") }
                 overrides[path] = mime
             } else if child.name == "Default", let ext = child.attr("Extension"), let mime = child.attr("ContentType") {
                 let key = ext.lowercased()
-                guard defs[key] == nil else { throw SlideError.corruptedPackage("duplicate default content type") }; defs[key] = mime
-            } else { throw SlideError.corruptedPackage("invalid content type entry") }
+                guard defs[key] == nil else { throw SlideError.corruptedContainer(detail: "duplicate default content type") }; defs[key] = mime
+            } else { throw SlideError.corruptedContainer(detail: "invalid content type entry") }
         }
         contentTypes = overrides; defaults = defs
         let roots = try Self.relationships(archive: archive, source: "", limits: limits, required: true)
         let mains = roots.values.filter { $0.type == "officeDocument" }
-        guard mains.count == 1, let main = mains.first?.path else { throw SlideError.corruptedPackage("expected one internal officeDocument relationship") }
-        guard archive.entries[main] != nil else { throw SlideError.missingPart(main) }
+        guard mains.count == 1, let main = mains.first?.path else { throw SlideError.corruptedContainer(detail: "expected one internal officeDocument relationship") }
+        guard archive.entries[main] != nil else { throw SlideError.missingPart(path: main) }
         mainPart = main
         let mime = overrides[main] ?? defs[(main as NSString).pathExtension.lowercased()]
         switch mime {
         case "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml": format = .pptx
         case "application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml": format = .pptm
-        default: throw SlideError.unknownFormat
+        default: throw SlideError.unrecognizedFormat
         }
     }
     package func type(of path: String) -> String? { contentTypes[path] ?? defaults[(path as NSString).pathExtension.lowercased()] }
@@ -79,7 +79,7 @@ package struct OPCPackage: Sendable {
             let components = source.split(separator: "/").map(String.init)
             part = (components.dropLast() + ["_rels", components.last! + ".rels"]).joined(separator: "/")
         }
-        guard archive.entries[part] != nil else { if required { throw SlideError.missingPart(part) }; return [:] }
+        guard archive.entries[part] != nil else { if required { throw SlideError.missingPart(path: part) }; return [:] }
         let root = try MarkupNode.parse(archive.read(part), part: part, limits: limits)
         guard root.name == "Relationships", root.namespace == NS.rels else { throw SlideError.invalidRelationship(part: part, detail: "invalid root") }
         var result: [String: Relationship] = [:]
@@ -90,7 +90,7 @@ package struct OPCPackage: Sendable {
             let mode = child.attr("TargetMode")
             guard mode == nil || mode == "Internal" || mode == "External" else { throw SlideError.invalidRelationship(part: part, detail: "invalid TargetMode") }
             let path = mode == "External" ? nil : try resolve(target, from: source)
-            if let path, archive.entries[path] == nil { throw SlideError.missingPart(path) }
+            if let path, archive.entries[path] == nil { throw SlideError.missingPart(path: path) }
             // Keep foreign relationship URIs distinct; their last path component has no PresentationML meaning.
             let known = uri.hasPrefix(NS.r + "/") || uri.hasPrefix(NS.strictR + "/") || uri.hasPrefix(NS.rels + "/")
             result[id] = Relationship(id: id, type: known ? String(uri.split(separator: "/").last!) : uri, target: target, path: path)
@@ -121,14 +121,14 @@ extension PresentationFormat {
     public static func detect(_ data: Data, limits: PackageLimits = .init()) throws -> Self {
         if data.starts(with: [0xD0,0xCF,0x11,0xE0,0xA1,0xB1,0x1A,0xE1]) { let compound = try CompoundFile(data: data, limits: limits)
             do { _ = try compound.stream("PowerPoint Document"); _ = try compound.stream("Current User"); return .ppt }
-            catch SlideError.missingPart { throw SlideError.unsupportedContainer("暗号化Officeまたは非PPTのOLE") } }
+            catch SlideError.missingPart { throw SlideError.unsupportedContainer(detail: "暗号化Officeまたは非PPTのOLE") } }
         guard data.starts(with: [0x50,0x4B]) else {
             if data.starts(with: [0x1f, 0x8b]) || data.starts(with:[0xff,0xfe]) || data.starts(with:[0xfe,0xff]) || String(decoding: data.prefix(256), as: UTF8.self).trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn:"\u{feff}"))).hasPrefix("<") {
                 let root = try MarkupNode.parse(LegacyXMLInput.decode(data, limits: limits), part: "index.apxl", limits: limits)
                 if root.name == "document", root.namespace == "urn:oasis:names:tc:opendocument:xmlns:office:1.0", root.attributes[root.namespace+"|mimetype"] == "application/vnd.oasis.opendocument.presentation" { return .odp }
                 if LegacyXMLInput.isKeynote(root) { return .keynoteLegacy }
             }
-            throw SlideError.unknownFormat
+            throw SlideError.unrecognizedFormat
         }
         let archive = try PackageArchive(data, limits: limits)
         if archive.entries["mimetype"] != nil, String(data: try archive.read("mimetype"), encoding: .utf8) == "application/vnd.oasis.opendocument.presentation" { return .odp }
@@ -142,7 +142,7 @@ extension PresentationFormat {
         }
         func isKeynote(_ bytes: Data) throws -> Bool {
             do { return try IWAFraming.isKeynote(bytes, limit: limits.maxPartBytes) }
-            catch SlideError.corruptedPackage { return false }
+            catch SlideError.corruptedContainer { return false }
         }
         if archive.entries[".iwpv2"] != nil || archive.entries[".iwph"] != nil { throw SlideError.unsupportedEncryption(detail: "Keynote .iwpv2保護") }
         if archive.entries["Index/Document.iwa"] != nil, try isKeynote(archive.read("Index/Document.iwa")) { return .keynote }
@@ -151,7 +151,7 @@ extension PresentationFormat {
             if let path = ["Index/Document.iwa", "Document.iwa"].first(where: { index.entries[$0] != nil }), try isKeynote(index.read(path)) { return .keynote }
         }
         if try isInterchange(archive) { return .keyx }
-        guard archive.entries["[Content_Types].xml"] != nil else { throw SlideError.unknownFormat }
+        guard archive.entries["[Content_Types].xml"] != nil else { throw SlideError.unrecognizedFormat }
         return try OPCPackage(data, limits: limits).format
     }
 }

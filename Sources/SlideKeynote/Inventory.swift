@@ -3,7 +3,7 @@ import SlideCore
 
 extension KeynoteCodec: PreservationInspectingCodec {
     package func inspectPreservation(_ presentation: Presentation) throws -> PackageGraph {
-        guard presentation.sourceFormat == .keynote, let storage = presentation.storage else { throw SlideError.unsupportedContainer("Keynote原本なし") }
+        guard presentation.sourceFormat == .keynote, let storage = presentation.storage else { throw SlideError.unsupportedContainer(detail: "Keynote原本なし") }
         let source = try KeynoteSource(storage.data,options:.init(limits:storage.limits),archive:storage.archive)
         var references: [PackageReference] = [], scopes: [ReferenceLocation] = [], inspected = Set<String>()
         for object in source.index.locations {

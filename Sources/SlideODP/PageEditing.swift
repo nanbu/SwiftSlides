@@ -62,12 +62,12 @@ final class ODPPageEditor {
         node.setODF(attribute, styles.name(node.value(attribute) ?? inherited, family: family, from: old, to: new))
     }
     private func lossCount() -> Int { context.warnings.result.reduce(0) { $0 + $1.count } }
-    func unsafe(_ message: String, _ element: String) -> SlideError { .unsafeEdit("\(message): \(element)") }
+    func unsafe(_ message: String, _ element: String) -> SlideError { .unsafeEdit(detail: "\(message): \(element)") }
 
     // MARK: ページ
 
     func edit() throws {
-        guard old.layoutID == new.layoutID else { throw SlideError.unsafeEdit("ODPのスライドのレイアウトは変えられません") }
+        guard old.layoutID == new.layoutID else { throw SlideError.unsafeEdit(detail: "ODPのスライドのレイアウトは変えられません") }
         let before = page.xml, losses = lossCount()
         if old.name != new.name { page.setODF("draw:name", new.name.isEmpty ? nil : context.pageNames[new.id]) }
         let style = try pair({ try context.pageStyle(old, isNew: false) }, { try context.pageStyle(new, isNew: false) })
@@ -102,7 +102,7 @@ final class ODPPageEditor {
         func ids(_ elements: [Element]) -> Set<String> { elements.reduce(into: []) { $0.insert($1.id); $0.formUnion(ids($1.children)) } }
         let present = ids(new.elements), gone = ids(old.elements).subtracting(present)
         func check(_ element: Element) throws {
-            if case .connector(let connector) = element.content { for end in [connector.start, connector.end] { switch end { case .edge(_, let id), .site(_, let id): guard present.contains(id) else { throw SlideError.invalidModel("接続先の要素がありません: \(id)") }; case .point: break } } }
+            if case .connector(let connector) = element.content { for end in [connector.start, connector.end] { switch end { case .edge(_, let id), .site(_, let id): guard present.contains(id) else { throw SlideError.invalidModel(detail: "接続先の要素がありません: \(id)") }; case .point: break } } }
             try element.children.forEach(check)
         }
         try new.elements.forEach(check)

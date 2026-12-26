@@ -9,9 +9,9 @@ extension PPTXReader {
         for rel in try relationships(from: package.mainPart).values.filter({ $0.type == CommentXML.authorsRelationship }).sorted(by: { $0.id < $1.id }) {
             guard let path = rel.path else { throw SlideError.invalidRelationship(part: package.mainPart, detail: "外部コメント作者") }
             let root = try tree(path)
-            guard root.namespace == modernCommentNS, root.name == "authorLst" else { throw SlideError.corruptedPackage("新コメント作者rootが不正") }
+            guard root.namespace == modernCommentNS, root.name == "authorLst" else { throw SlideError.corruptedContainer(detail: "新コメント作者rootが不正") }
             for n in root.children where n.namespace == modernCommentNS && n.name == "author" {
-                guard let id = n.attr("id"), !id.isEmpty, authors[id] == nil else { throw SlideError.corruptedPackage("新コメント作者ID不正/重複") }
+                guard let id = n.attr("id"), !id.isEmpty, authors[id] == nil else { throw SlideError.corruptedContainer(detail: "新コメント作者ID不正/重複") }
                 authors[id] = n.attributes
             }
         }
@@ -31,7 +31,7 @@ extension PPTXReader {
             func read(_ n: MarkupNode) throws -> CommentThread {
                 try OperationCancellation.check()
                 guard let id = n.attr("id"), !id.isEmpty, ids.insert(id).inserted, let author = n.attr("authorId"), !author.isEmpty,
-                      let body = n.child("txBody", ns: modernCommentNS) else { throw SlideError.corruptedPackage("新コメントの必須値/identityが不正") }
+                      let body = n.child("txBody", ns: modernCommentNS) else { throw SlideError.corruptedContainer(detail: "新コメントの必須値/identityが不正") }
                 if authors[author] == nil { warn(path, n, .unsupportedContent, "新コメント作者が未解決です", slideID: slideID) }
                 let pos = n.child("pos", ns: modernCommentNS)
                 let anchors = n.children.filter { !($0.namespace == modernCommentNS && ["pos", "txBody", "replyLst"].contains($0.name)) }

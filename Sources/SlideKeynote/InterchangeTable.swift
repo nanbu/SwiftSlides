@@ -3,7 +3,7 @@ import SlideCore
 
 extension KIFContext {
     func table(_ table: Table, of element: Element) throws -> KIFValue {
-        guard let f = element.frame else { throw SlideError.invalidModel("要素の位置がありません: \(element.id)") }
+        guard let f = element.frame else { throw SlideError.invalidModel(detail: "要素の位置がありません: \(element.id)") }
         try table.validate()
         let id = element.id, rows = table.rows.count, columns = table.columnWidths.count, widths = table.columnWidths.map { max(1, $0) }, heights = table.rowHeights.map { max(1, $0) }
         if element.rotation != 0 || element.isFlippedHorizontally || element.isFlippedVertically { lose("GEO-001", "表の回転と反転は残りません", element: id) }

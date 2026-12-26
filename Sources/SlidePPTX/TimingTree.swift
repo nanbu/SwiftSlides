@@ -113,15 +113,15 @@ extension SlideAnimation {
     /// 一項目が動かす部分と、それぞれの始め方。
     func steps(on element: Element) throws -> [(part: EffectXML.Part, isWith: Bool)] {
         func paragraphs(_ range: ClosedRange<Int>?) throws -> [(EffectXML.Part, Bool)] {
-            guard case .shape(let shape) = element.content, let list = shape.text?.paragraphs else { throw SlideError.invalidModel("アニメーションの対象に文字がありません") }
+            guard case .shape(let shape) = element.content, let list = shape.text?.paragraphs else { throw SlideError.invalidModel(detail: "アニメーションの対象に文字がありません") }
             let range = range ?? 0...max(0, list.count - 1)
-            guard range.lowerBound >= 0, range.upperBound < list.count else { throw SlideError.invalidModel("アニメーションの対象の段落がありません") }
+            guard range.lowerBound >= 0, range.upperBound < list.count else { throw SlideError.invalidModel(detail: "アニメーションの対象の段落がありません") }
             var result: [(EffectXML.Part, Bool)] = []
             for index in range where !list[index].runs.allSatisfy({ $0.text.isEmpty && $0.equation == nil }) {
                 // 下の階層の段落は、上の階層の段落と一緒に動かす。
                 result.append((.paragraph(index), !result.isEmpty && (textBuild != .byParagraph || (list[index].style.level ?? 0) > 0)))
             }
-            guard !result.isEmpty else { throw SlideError.invalidModel("アニメーションの対象に文字がありません") }
+            guard !result.isEmpty else { throw SlideError.invalidModel(detail: "アニメーションの対象に文字がありません") }
             return result
         }
         switch target {
@@ -130,15 +130,15 @@ extension SlideAnimation {
             return [(.whole, false)]
         case .paragraphs(let range, _): return try paragraphs(range)
         case .chart(let build, _):
-            guard case .chart(let chart) = element.content else { throw SlideError.invalidModel("アニメーションの対象がチャートではありません") }
-            guard textBuild == .allAtOnce else { throw SlideError.invalidModel("チャートの一部には文字の動かし方を指定できません") }
+            guard case .chart(let chart) = element.content else { throw SlideError.invalidModel(detail: "アニメーションの対象がチャートではありません") }
+            guard textBuild == .allAtOnce else { throw SlideError.invalidModel(detail: "チャートの一部には文字の動かし方を指定できません") }
             let count: Int
             if build == .bySeries { count = chart.series.count }
             else {
                 let values = chart.series.map { switch $0.data { case .values(let list): list.count; case .points(let list): list.count } }.max() ?? 0
                 switch chart.categories { case .labels(let list): count = max(values, list.count); case .dates(let list): count = max(values, list.count); case .nested(let list): count = max(values, list.count) }
             }
-            guard (1...10_000).contains(count) else { throw SlideError.invalidModel("アニメーションの対象のチャートにデータがありません") }
+            guard (1...10_000).contains(count) else { throw SlideError.invalidModel(detail: "アニメーションの対象のチャートにデータがありません") }
             return [(.chart(series: -3, category: -3, step: "gridLegend"), false)] + (0..<count).map { build == .bySeries ? (.chart(series: $0, category: -3, step: "series"), false) : (.chart(series: -3, category: $0, step: "category"), false) }
         }
     }

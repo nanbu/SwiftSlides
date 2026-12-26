@@ -26,7 +26,7 @@ struct KIFWriter {
 
     private func document(_ source: PortableDocument, _ context: KIFContext) throws -> KIFValue {
         let p = source.presentation
-        guard !p.slides.isEmpty else { throw SlideError.invalidModel("Keynoteには、スライドが1枚以上必要です") }
+        guard !p.slides.isEmpty else { throw SlideError.invalidModel(detail: "Keynoteには、スライドが1枚以上必要です") }
         if p.metadata != Metadata() { context.lose("MTA-001", "題名や作成者などの文書情報は残りません") }
         if let first = p.firstSlideNumber, first != 1 { context.lose("DOC-008", "最初のスライドの番号は残りません") }
         for (index, slide) in p.slides.enumerated() { context.slideIdentifiers[slide.id] = "slide-\(index + 1)" }
@@ -135,7 +135,7 @@ package struct KeynoteInterchangeCodec: PresentationCodec {
         .init(format: .keyx, operations: [.inspect: .unsupported, .read: .unsupported, .create: .partial, .edit: .unsupported, .preserve: .unsupported, .convert: .partial, .render: .unsupported, .play: .unsupported],
               notes: "Keynote Interchange Format 1.0の書き出し専用。画面切り替え・アニメーション・コメントなど、書式に置き場所のない内容は損失として報告します", features: KeynoteFeatureCapabilities.features(for: .keyx))
     }
-    private var readingError: SlideError { .unsupportedContainer("Keynote Interchange Format（.keyx）は書き出し専用です。読み取りには対応していません") }
+    private var readingError: SlideError { .unsupportedContainer(detail: "Keynote Interchange Format（.keyx）は書き出し専用です。読み取りには対応していません") }
     package func inspect(_ data: Data, options: InspectOptions = .init()) throws -> PresentationSummary { throw readingError }
     package func read(_ data: Data, options: ReadOptions) throws -> ReadResult { throw readingError }
     package func write(_ presentation: Presentation, options: WriteOptions) throws -> WriteResult { try KIFWriter(presentation: presentation, options: options).write() }

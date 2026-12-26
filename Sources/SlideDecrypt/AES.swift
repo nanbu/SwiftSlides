@@ -109,7 +109,7 @@ package struct AES {
     }
 
     package func decryptCBC(_ data: Data, iv: Data) throws -> Data {
-        guard !data.isEmpty, data.count % 16 == 0, iv.count == 16 else { throw SlideError.corruptedPackage("AES-CBCの入力/IV長が不正です") }
+        guard !data.isEmpty, data.count % 16 == 0, iv.count == 16 else { throw SlideError.corruptedContainer(detail: "AES-CBCの入力/IV長が不正です") }
         var out = Data(count: data.count)
         try out.withUnsafeMutableBytes { o in
             try data.withUnsafeBytes { i in
@@ -131,7 +131,7 @@ package struct AES {
     }
 
     package func decryptECB(_ data: Data) throws -> Data {
-        guard !data.isEmpty, data.count % 16 == 0 else { throw SlideError.corruptedPackage("AES-ECBの入力長が不正です") }
+        guard !data.isEmpty, data.count % 16 == 0 else { throw SlideError.corruptedContainer(detail: "AES-ECBの入力長が不正です") }
         var out = Data(count: data.count)
         try out.withUnsafeMutableBytes { o in
             try data.withUnsafeBytes { i in

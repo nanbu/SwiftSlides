@@ -16,11 +16,11 @@ struct ODPEditor {
         try OperationCancellation.check()
         if isUnchanged { return .init(data: storage.data, warnings: []) }
         try ModelValidation.presentation(presentation)
-        guard presentation.signatureStatus == .unsigned else { throw SlideError.unsafeEdit("署名付き文書は編集保存できません。removeSignatures()で署名を取り除いてください") }
-        guard storage.archive.entries["flat.xml"] == nil else { throw SlideError.unsafeEdit("Flat ODPは編集保存できません") }
-        guard presentation.macroProject == nil else { throw SlideError.unsafeEdit("ODPにはVBAのマクロを保存できません") }
-        guard presentation.masters == storage.originalMasters else { throw SlideError.unsafeEdit("ODPのマスターとテーマは変えられません") }
-        guard !presentation.slides.isEmpty else { throw SlideError.invalidModel("ODPには、スライドが1枚以上必要です") }
+        guard presentation.signatureStatus == .unsigned else { throw SlideError.unsafeEdit(detail: "署名付き文書は編集保存できません。removeSignatures()で署名を取り除いてください") }
+        guard storage.archive.entries["flat.xml"] == nil else { throw SlideError.unsafeEdit(detail: "Flat ODPは編集保存できません") }
+        guard presentation.macroProject == nil else { throw SlideError.unsafeEdit(detail: "ODPにはVBAのマクロを保存できません") }
+        guard presentation.masters == storage.originalMasters else { throw SlideError.unsafeEdit(detail: "ODPのマスターとテーマは変えられません") }
+        guard !presentation.slides.isEmpty else { throw SlideError.invalidModel(detail: "ODPには、スライドが1枚以上必要です") }
         let session = try ODPEditSession(presentation, storage: storage)
         let data = try session.write(compress: options.compress), warnings = session.context.warnings.result
         try options.checkLosses(warnings)
@@ -50,8 +50,8 @@ final class ODPEditSession {
         document = try ODPDocument(storage.data, options: .init(limits: storage.limits, includesNotes: !storage.notesOmitted), archive: storage.archive)
         let bytes = try storage.archive.read("content.xml")
         content = try XMLPatch(bytes, part: "content.xml", limits: storage.limits, pruning: [ODF.draw + "|page"])
-        guard let body = content.root.child("body", ns: ODF.office)?.child("presentation", ns: ODF.office) else { throw SlideError.corruptedPackage("ODP presentation本体がありません") }
-        for (prefix, uri) in body.namespaces { if let standard = ODFNode.namespaces[prefix], standard != uri { throw SlideError.unsafeEdit("接頭辞\(prefix)が別の名前空間を指すため、編集できません") } }
+        guard let body = content.root.child("body", ns: ODF.office)?.child("presentation", ns: ODF.office) else { throw SlideError.corruptedContainer(detail: "ODP presentation本体がありません") }
+        for (prefix, uri) in body.namespaces { if let standard = ODFNode.namespaces[prefix], standard != uri { throw SlideError.unsafeEdit(detail: "接頭辞\(prefix)が別の名前空間を指すため、編集できません") } }
         pagesContainer = body; pageNodes = body.children(ODF.draw, "page")
         context = ODPWritingContext(presentation)
         context.existingParts = Set(storage.archive.paths)
@@ -128,13 +128,13 @@ final class ODPEditSession {
     /// 消したスライドや名前を変えたスライドへの、直せない参照を確かめる。
     private func checkReferences() throws {
         let kept = Set(presentation.slides.map(\.id)), old = storage.originalSlides
-        for slide in presentation.slides { for id in Self.links(slide) where !kept.contains(id) && indices[id] != nil { throw SlideError.invalidModel("リンク先のスライドがありません: \(id)") } }
+        for slide in presentation.slides { for id in Self.links(slide) where !kept.contains(id) && indices[id] != nil { throw SlideError.invalidModel(detail: "リンク先のスライドがありません: \(id)") } }
         let gone = Set(old.filter { !kept.contains($0.id) }.map(\.name)).union(renames.keys)
         guard !gone.isEmpty else { return }
         for settings in pagesContainer.children(ODF.presentation, "settings") {
             var names = [settings.odf(ODF.presentation, "start-page")].compactMap { $0 }
             for show in settings.children { names += (show.odf(ODF.presentation, "pages") ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } }
-            if let name = names.first(where: gone.contains) { throw SlideError.unsafeEdit("スライドショーの設定が参照するスライドは、名前の変更や削除ができません: \(name)") }
+            if let name = names.first(where: gone.contains) { throw SlideError.unsafeEdit(detail: "スライドショーの設定が参照するスライドは、名前の変更や削除ができません: \(name)") }
         }
     }
 
@@ -146,7 +146,7 @@ final class ODPEditSession {
         if presentation.slides.map(\.id) == document.descriptors.map(\.id) {
             for (i, output) in outputs.enumerated() { if case .node = output { content.replace(ranges[i], with: bytes(output)) } }
         } else {
-            for (a, b) in zip(ranges, ranges.dropFirst()) where String(decoding: content.slice(a.upperBound..<b.lowerBound), as: UTF8.self).contains(where: { !$0.isWhitespace }) { throw SlideError.unsafeEdit("ページの間に内容があるため、並びを変えられません") }
+            for (a, b) in zip(ranges, ranges.dropFirst()) where String(decoding: content.slice(a.upperBound..<b.lowerBound), as: UTF8.self).contains(where: { !$0.isWhitespace }) { throw SlideError.unsafeEdit(detail: "ページの間に内容があるため、並びを変えられません") }
             content.replace(ranges[0].lowerBound..<ranges[ranges.count - 1].upperBound, with: outputs.reduce(into: Data()) { $0 += bytes($1) })
         }
         // 使った書式だけを足す。
@@ -184,7 +184,7 @@ final class ODPEditSession {
             let pages = Set(pageNodes.compactMap { $0.odf(ODF.draw, "master-page-name") }), masters = patch.root.child("master-styles", ns: ODF.office)?.children(ODF.style, "master-page") ?? []
             func layouts(_ names: Set<String>) -> Set<String> { Set(masters.filter { $0.odf(ODF.style, "name").map(names.contains) ?? false }.compactMap { $0.odf(ODF.style, "page-layout-name") }) }
             let sized = hasNewSize ? layouts(pages) : [], numbered = hasNewNumber ? layouts(firstMaster.map { [$0] } ?? []) : []
-            guard !hasNewSize || !sized.isEmpty, !hasNewNumber || !numbered.isEmpty else { throw SlideError.unsafeEdit("用紙の書式がないため、スライドの大きさと番号を変えられません") }
+            guard !hasNewSize || !sized.isEmpty, !hasNewNumber || !numbered.isEmpty else { throw SlideError.unsafeEdit(detail: "用紙の書式がないため、スライドの大きさと番号を変えられません") }
             let nodes = (patch.root.child("automatic-styles", ns: ODF.office)?.children(ODF.style, "page-layout") ?? []).filter { sized.union(numbered).contains($0.odf(ODF.style, "name") ?? "") }
             for (node, range) in zip(nodes, try patch.ranges(nodes)) {
                 let copy = node.copy, name = node.odf(ODF.style, "name")!, parent = patch.root.child("automatic-styles", ns: ODF.office)!.namespaces

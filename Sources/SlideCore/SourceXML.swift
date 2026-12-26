@@ -51,7 +51,7 @@ extension Presentation {
     /// 任意の保持XMLを読み取る。外部参照は取得しない。
     public func readSourceXML(at path: String) throws -> SourceXMLReadResult {
         let bytes = try asset(at: path), limits = storage?.limits ?? PackageLimits()
-        guard bytes.count <= limits.maxPartBytes else { throw SlideError.limitExceeded("source XML part") }
+        guard bytes.count <= limits.maxPartBytes else { throw SlideError.limitExceeded(detail: "source XML part") }
         return try .init(part: path, root: SourceXMLNode(MarkupNode.parse(bytes, part: path, limits: limits)))
     }
     @concurrent public func readSourceXML(at path: String) async throws -> SourceXMLReadResult { try OperationCancellation.observing { try sourceXMLSync(at: path) } }

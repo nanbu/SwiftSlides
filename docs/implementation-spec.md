@@ -33,7 +33,7 @@
 ### 選択読取
 
 - `SlideReader(contentsOf:codecs:format:options:access:)`と`CodecSet.slideReader(contentsOf:format:options:access:)`へまとめる。`fileBackedURL:`と`fileSlideReader`は無くす。
-- `SlideReader.Access`は`.inMemory`（既定）と`.fileBacked(cacheBudget:)`。`.fileBacked`だけでも書け、そのときの`ReaderCacheBudget`は既定の16 MiBである。
+- `SlideReader.Access`は`.inMemory`（既定）と`.fileBacked(cacheBudget:)`。`.fileBacked()`と書くと、`ReaderCacheBudget`は既定の16 MiBになる。
 - `ReaderCacheBudget`は合計を圧縮bytesと展開済みパーツへ半分ずつ割り当てる。既定の16 MiBは、0.10.0の既定（8 MiBずつ）と同じになる。`.fileBacked`では`ReadOptions.indexedCacheBytes`を使わない。
 
 ### 引数ラベルと線種
@@ -540,7 +540,7 @@ PPTXの`NativeDetails.Element.scene3D`は直接指定のcamera preset/FOV/zoom�
 
 新コメントは作者・rich text・reply・status・作成時刻・task属性・anchor構造を読み、従来コメントとは別の`NativeDetails.CommentThread`を返す。両形式とも`Slide.comments`へ変換する。位置は新コメントのEMUをptへ換算する。未知anchor/task拡張は名前空間つき木と原本XMLを保持する。チャートはscatter/bubbleのx/y/size、多段カテゴリ、全既存ChartML群の系列・軸・書式構造を取得する。描画・式再計算は行わない。
 
-PPTXの継承読取は明示的な`resolveElement(slideID:elementID:)`で行い、layout/masterのplaceholder照合、位置・塗り・段落/文字既定を解決し、属性ごとの出典と未解決診断を返す。直接モデルや原本を変更しない。フォント計測・SmartArt配置・固有効果の評価は範囲外。あいまいなplaceholderを選ばず診断する。
+PPTXの継承読取は明示的な`resolveElement(id:onSlide:)`で行い、layout/masterのplaceholder照合、位置・塗り・段落/文字既定を解決し、属性ごとの出典と未解決診断を返す。直接モデルや原本を変更しない。フォント計測・SmartArt配置・固有効果の評価は範囲外。あいまいなplaceholderを選ばず診断する。
 
 ODPのanimation木、メディア、annotation、custom shape/enhanced geometry、埋込object・MathML・3Dは原本の構造と参照を投影する。既存の共通モデルへ無理に平坦化せず、未知内容と外部参照を診断する。時間値は原単位と字句値を保持する。ODPのモデルは読取専用を維持する。
 
@@ -726,7 +726,7 @@ Shape 3004とConnectionLine 3009もshape/connectorとして読む。確認した
 - `TextAppearance`の長さはpt、baselineは比率、scriptは元のsuper/sub等、baselinePointsはKeynoteの元値。DrawingEffectは順序付きtreeと原本を保持する。未知属性や省略を既定値で補わない。
 - `WorkbookDataReader.readXLSX`はTransitional/Strict workbookのshared/inline strings・型/字句・formula属性とセルSourceXML。A1範囲・名前付き範囲・union/intersection/3D参照を解決し、欠損セル/cacheは点列へ追加しない。ChartData.workbookPointsをchart cacheと分離し、不一致を診断する。XLSや未知参照式は原本に保持、再計算しない。
 - `TableCell.nativeFormula`はKeynote TSCE postfix token、元のnode bytes、独立した保存済みcache。式の文字列化・再計算なし。merge map/merge owner tractは検証後spanへ投影する。軸はUFF/PreUFFの確認済み番号とstyle親参照を解決し、複合値のwireを保持する。
-- `CodecSet.fileSlideReader`はZIPとKeynote directoryを対象に、読み込み中のサイズ/mtime/ctime/inode変更・path置換を拒否する。cacheBytesは圧縮bytes cacheだけの上限で、index/XML/modelのメモリは別。DataとcontentsOfの既存snapshot APIの意味を変えない。
+- `.fileBacked`の選択readerはZIPとKeynote directoryを対象に、読み込み中のサイズ/mtime/ctime/inode変更・path置換を拒否する。cacheBudgetは圧縮bytesと展開済みパーツのcacheの上限で、index/XML/modelのメモリは別。DataとcontentsOfの既存snapshot APIの意味を変えない。
 - `.ppt`はCFBのCurrentUser/UserEdit/PersistDirectoryから現行slide順と本文を読む。全shape・notes・styleの意味解釈は未提供。`.keynoteLegacy`はKeynote2 XMLのsize/slide/text、`.sxi`は旧office XMLの基本page/text。全原本を保持し、未知内容はopaqueと警告。全て書込を拒否する。
 
 

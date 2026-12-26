@@ -173,7 +173,7 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | ODP変形・text-path | 順序付き2D行列・角度単位・配置属性 | 回転と反転を保存、ほかの行列は触らない限り残す | 文字計測なし、独自engineは明示provider |
 | glTF/GLB資源 | 場面/mesh/accessor・sparse・PBR・skin/animation | 未提供 | 外部bufferはprovider、必須extensionは診断、再生なし |
 | Keynote複合参照・schema | UID/handle/入れ子・型付き属性・参照inventory | 未提供 | 未知bytesを推測せず、明示schemaだけで拡張 |
-| 文書内並列読取・directory | 選択順・同時数上限・不変索引・変更拒否 | 未提供 | readSlidesとfileBackedURL、返却結果は呼出側所有 |
+| 文書内並列読取・directory | 選択順・同時数上限・不変索引・変更拒否 | 未提供 | readSlidesと.fileBacked、返却結果は呼出側所有 |
 | Flat ODP・ページ別寸法 | office:document・binary-data・sizeOverride | 未提供 | 原本flat.xmlを取得可能、保存は拒否 |
 | chart立体表示・軸詳細 | 3D view・壁/床・刻み・交点・反転 | 未提供 | ChartView3D/ChartSurface/ChartAxisScale、描画なし |
 <!-- contract:end -->
@@ -218,8 +218,8 @@ DrawingMLのguide/円弧、Workbookの名前付き・複合参照と共有数式
 
 ```swift
 let reader = try SlideReader(
-    fileBackedURL: URL(filePath: "input.key"), codecs: .all,
-    cacheBudget: ReaderCacheBudget(totalBytes: 8 << 20))
+    contentsOf: URL(filePath: "input.key"),
+    access: .fileBacked(cacheBudget: ReaderCacheBudget(totalBytes: 8 << 20)))
 let selected = try await reader.readSlides(
     selection: .ids([reader.slideDescriptors[0].id]), maxConcurrentReads: 2)
 print(selected[0].slide.plainText, reader.cacheStatistics as Any)

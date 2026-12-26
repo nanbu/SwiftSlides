@@ -13,7 +13,7 @@ struct DiagramEditor {
     private init(_ editor: PartEditor) { self.editor = editor; writer = editor.writer }
 
     private mutating func compare(_ old: [Diagram.Node], _ new: [Diagram.Node]) throws {
-        guard old.map(\.id) == new.map(\.id) else { throw SlideError.unsafeEdit("図解の項目の増減と並べ替えは、配置の計算が要るため保存できません") }
+        guard old.map(\.id) == new.map(\.id) else { throw SlideError.unsafeEdit(detail: "図解の項目の増減と並べ替えは、配置の計算が要るため保存できません") }
         for (before, after) in zip(old, new) {
             original[before.id] = before
             if before.text != after.text { try ModelValidation.text(after.text); try Self.check(after.text, against: before.text); changed[after.id] = after }
@@ -29,26 +29,26 @@ struct DiagramEditor {
         guard before == after, new.paragraphs.allSatisfy({ item in
             paragraphs.contains { $0.style == item.style && plain($0.defaultTextStyle) == plain(item.defaultTextStyle) && plain($0.endTextStyle) == plain(item.endTextStyle) }
                 && item.runs.allSatisfy { run in runs.contains(run) || styles.contains(plain(run.style)) && run.link == nil && run.field == nil && run.equation == nil }
-        }) else { throw SlideError.unsafeEdit("図解で変えられるのは文字の内容だけです。書式は変えられません") }
+        }) else { throw SlideError.unsafeEdit(detail: "図解で変えられるのは文字の内容だけです。書式は変えられません") }
     }
 
     private func target(_ rels: MarkupNode, _ id: String, from source: String) throws -> String {
-        guard let relationship = rels.children.first(where: { $0.attr("Id") == id }), relationship.attr("TargetMode") != "External", let target = relationship.attr("Target") else { throw SlideError.unsafeEdit("図解のパーツがありません") }
+        guard let relationship = rels.children.first(where: { $0.attr("Id") == id }), relationship.attr("TargetMode") != "External", let target = relationship.attr("Target") else { throw SlideError.unsafeEdit(detail: "図解のパーツがありません") }
         let path = try OPCPackage.resolve(target, from: source)
-        guard writer.referenceCounts[path, default: 0] <= 1 else { throw SlideError.unsafeEdit("複数の要素が同じ図解を参照しています") }
+        guard writer.referenceCounts[path, default: 0] <= 1 else { throw SlideError.unsafeEdit(detail: "複数の要素が同じ図解を参照しています") }
         return path
     }
     private func apply(_ id: String) throws {
         guard !changed.isEmpty else { return }
         let path = try target(editor.rels, id, from: editor.path), root = try writer.parse(path), strict = root.namespaces.values.contains(NS.strictA) || root.namespace.contains("purl.oclc.org"), rels = try writer.relationships(path)
         func items(_ list: String, _ name: String) -> [MarkupNode] { root.children.first { $0.namespace == root.namespace && $0.name == list }?.children.filter { $0.namespace == root.namespace && $0.name == name } ?? [] }
-        let patcher = TextPatcher(xml: .init(strict: strict), link: { _ in throw SlideError.unsafeEdit("図解の文字にはリンクを付けられません") }, fieldID: { throw SlideError.unsafeEdit("図解の文字にはフィールドを加えられません") }) { element in
+        let patcher = TextPatcher(xml: .init(strict: strict), link: { _ in throw SlideError.unsafeEdit(detail: "図解の文字にはリンクを付けられません") }, fieldID: { throw SlideError.unsafeEdit(detail: "図解の文字にはフィールドを加えられません") }) { element in
             writer.warnings.add(.droppedContent, part: path, element: element, message: "未対応の行内要素が、段落と一緒に出力から消えます", feature: "OBJ-001", slideID: editor.slideID)
         }
         var placeholders: Set<String> = []
         for point in items("ptLst", "pt") {
             guard let id = point.attr("modelId"), let node = changed[id] else { continue }
-            guard let text = point.children.first(where: { $0.namespace == root.namespace && $0.name == "t" }) else { throw SlideError.unsafeEdit("図解の文字の原本構造がありません") }
+            guard let text = point.children.first(where: { $0.namespace == root.namespace && $0.name == "t" }) else { throw SlideError.unsafeEdit(detail: "図解の文字の原本構造がありません") }
             try patcher.patch(text, from: original[id]!.text, to: node.text)
             // 案内の文字ではなくなる。
             if let settings = point.children.first(where: { $0.namespace == root.namespace && $0.name == "prSet" }), ["1", "true"].contains(settings.attr("phldr")) { settings.set("phldr", nil); placeholders.insert(id) }
@@ -78,7 +78,7 @@ struct DiagramEditor {
             guard let id = shape.attr("modelId"), let items = shown[id], items.contains(where: { changed[$0] != nil }), let body = shape.child("txBody", ns: diagramDrawingNamespace) else { continue }
             let nodes = body.named("p"), texts = nodes.map(Self.plainText), expected = items.flatMap { paragraphs(original[$0]!.text) }
             var result: [MarkupNode] = [], position = 0
-            guard texts == expected || items.count == 1 && placeholders.contains(items[0]) && texts == [""] else { throw SlideError.unsafeEdit("図解のデータと、表示用に保存された図形の文字が対応していません") }
+            guard texts == expected || items.count == 1 && placeholders.contains(items[0]) && texts == [""] else { throw SlideError.unsafeEdit(detail: "図解のデータと、表示用に保存された図形の文字が対応していません") }
             for item in items {
                 let count = items.count == 1 ? nodes.count : paragraphs(original[item]!.text).count, own = Array(nodes[position..<position + count]); position += count
                 guard let new = changed[item] else { result += own; continue }

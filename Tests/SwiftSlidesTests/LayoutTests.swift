@@ -68,9 +68,9 @@ private func expectSameDesign(_ a: Presentation, _ b: Presentation) throws {
     #expect(try element(q, 2, .title).frame == nil && element(q, 2, .content).text?.paragraphs.count == 2)
     #expect(try element(q, 2, .slideNumber).text?.paragraphs[0].runs[0].field == .init(.slideNumber, cachedText: "2"))
     // 書かなくても、継承で位置と書式が決まる。
-    let title = try element(q, 2, .title), resolved = try q.resolveElement(slideID: q.slides[2].id, elementID: title.id)
+    let title = try element(q, 2, .title), resolved = try q.resolveElement(id: title.id, onSlide: q.slides[2].id)
     #expect(resolved.element.frame == q.masters[0].elements[0].frame && resolved.element.text?.paragraphs[0].runs[0].style.font.size == 44)
-    let body = try q.resolveElement(slideID: q.slides[2].id, elementID: element(q, 2, .content).id).element
+    let body = try q.resolveElement(id: element(q, 2, .content).id, onSlide: q.slides[2].id).element
     #expect(body.frame == q.masters[0].elements[1].frame && body.text?.paragraphs[0].style.bullet == .character("•"))
     let xml = try shapeNodes(slideRoot(p.write().data, "ppt/slides/slide3.xml"))[0].xml
     #expect(xml.contains("noGrp=\"1\"") && !xml.contains("xfrm") && !xml.contains("prstGeom"))
@@ -279,14 +279,14 @@ func layoutAndMasterEditsKeepEverythingElse(_ name: String) throws {
     }
     let empty = try p.addSlide(layout: .title)
     p = try saved(p); let slides = p.slides.map(\.id); #expect(slides.count == 2 && !id.isEmpty && !empty.isEmpty)
-    let before = try p.resolveElement(slideID: slides[0], elementID: element(p, 0, .index(2)).id).element
+    let before = try p.resolveElement(id: element(p, 0, .index(2)).id, onSlide: slides[0]).element
     try p.changeLayout(ofSlide: slides[0], to: .titleAndContent); try p.changeLayout(ofSlide: slides[1], to: .titleOnly)
     let data = try p.write().data, q = try Presentation(data: data)
     #expect(try content(q) == content(p) && q.slides[0].layoutID == p.masters[0].layouts[1].id)
     #expect(try element(q, 0, .title).text?.plainText == "題名" && element(q, 0, .content).text?.plainText == "左" && element(q, 0, .footer).text?.plainText == "社外秘")
     #expect(q.slides[1].elements.map(\.placeholder) == [.init(.title)])
     // 移せない文字は、同じ位置と見た目のふつうの図形になる。
-    let fixed = try #require(q.slides[0].elements.first { $0.plainText == "右" }), after = try q.resolveElement(slideID: slides[0], elementID: fixed.id).element
+    let fixed = try #require(q.slides[0].elements.first { $0.plainText == "右" }), after = try q.resolveElement(id: fixed.id, onSlide: slides[0]).element
     #expect(fixed.placeholder == nil && fixed.frame == p.masters[0].layouts[3].elements[2].frame && after.frame == before.frame)
     var style = before.text?.paragraphs[0].style; style?.level = nil; #expect(after.text?.paragraphs[0].style == style)
     #expect(after.text?.paragraphs[0].runs[0].style.font == before.text?.paragraphs[0].runs[0].style.font && after.text?.paragraphs[0].runs[0].style.color == before.text?.paragraphs[0].runs[0].style.color)

@@ -13,7 +13,7 @@ package struct ArchiveBytes: Sendable {
     package init(url: URL, cacheBytes: Int) throws { memory = nil; file = try .init(url: url, cacheBytes: cacheBytes) }
     package func check() throws { try file?.check() }
     package func read(_ range: Range<Int>) throws -> Data {
-        guard range.lowerBound >= 0, range.upperBound <= count else { throw SlideError.corruptedPackage("archive範囲外") }
+        guard range.lowerBound >= 0, range.upperBound <= count else { throw SlideError.corruptedContainer(detail: "archive範囲外") }
         if let memory { return memory.subdata(in: range) }; return try file!.read(range)
     }
     package subscript(_ index: Int) -> UInt8 { get throws { if let memory { return memory[index] }; return try file!.read(index..<index + 1)[0] } }
@@ -41,20 +41,20 @@ package final class FileArchiveBytes: @unchecked Sendable {
     package var cacheStatistics: ReadingCacheStatistics { lock.withLock { cache.statistics } }
     package let count: Int
     package init(url: URL, cacheBytes: Int) throws {
-        guard url.isFileURL, cacheBytes >= 0 else { throw SlideError.invalidModel("file-backed設定") }
+        guard url.isFileURL, cacheBytes >= 0 else { throw SlideError.invalidModel(detail: "file-backed設定") }
         handle = try FileHandle(forReadingFrom: url); self.url = url; cacheLimit = cacheBytes; cache = .init(limit: cacheBytes)
-        var info = stat(); guard fstat(handle.fileDescriptor, &info) == 0, info.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG), info.st_size >= 0, info.st_size <= Int.max else { throw SlideError.unsupportedContainer("file-backedは通常fileのみ") }
+        var info = stat(); guard fstat(handle.fileDescriptor, &info) == 0, info.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG), info.st_size >= 0, info.st_size <= Int.max else { throw SlideError.unsupportedContainer(detail: "file-backedは通常fileのみ") }
         identity = Identity(info); count = Int(info.st_size)
     }
     deinit { try? handle.close() }
     private func validate() throws {
         var descriptor = stat(), path = stat()
-        guard fstat(handle.fileDescriptor, &descriptor) == 0, lstat(url.path, &path) == 0, Identity(descriptor) == identity, Identity(path) == identity else { throw SlideError.corruptedPackage("file-backed入力が変更または置換されました") }
+        guard fstat(handle.fileDescriptor, &descriptor) == 0, lstat(url.path, &path) == 0, Identity(descriptor) == identity, Identity(path) == identity else { throw SlideError.corruptedContainer(detail: "file-backed入力が変更または置換されました") }
     }
     package func check() throws { try lock.withLock { try validate() } }
     package func read(_ range: Range<Int>) throws -> Data { try lock.withLock {
         try OperationCancellation.check(); try validate()
-        guard range.lowerBound >= 0, range.upperBound <= count else { throw SlideError.corruptedPackage("file-backed範囲外") }
+        guard range.lowerBound >= 0, range.upperBound <= count else { throw SlideError.corruptedContainer(detail: "file-backed範囲外") }
         if range.isEmpty { return Data() }
         let blockSize = min(64 << 10, cacheLimit)
         if blockSize > 0, range.count <= blockSize {
@@ -73,7 +73,7 @@ package final class FileArchiveBytes: @unchecked Sendable {
     } }
     private func fetch(_ range: Range<Int>) throws -> Data {
         try handle.seek(toOffset: UInt64(range.lowerBound)); var data = Data(); data.reserveCapacity(range.count)
-        while data.count < range.count { try OperationCancellation.check(); guard let chunk = try handle.read(upToCount: min(64 << 10, range.count - data.count)), !chunk.isEmpty else { throw SlideError.corruptedPackage("file-backed読取切断") }; data.append(chunk) }
+        while data.count < range.count { try OperationCancellation.check(); guard let chunk = try handle.read(upToCount: min(64 << 10, range.count - data.count)), !chunk.isEmpty else { throw SlideError.corruptedContainer(detail: "file-backed読取切断") }; data.append(chunk) }
         fetchedBytes += data.count; return data
     }
 }

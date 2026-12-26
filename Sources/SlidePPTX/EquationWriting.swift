@@ -19,12 +19,12 @@ enum EquationXML {
     private static func runs(_ node: MarkupNode) -> [MarkupNode] { (ommlNamespaces.contains(node.namespace) && node.name == "r" ? [node] : []) + node.children.flatMap(runs) }
 
     private static func check(_ run: TextRun) throws {
-        guard run.link == nil else { throw SlideError.unsafeEdit("数式にはリンクを付けられません") }
-        guard run.style.italic == nil else { throw SlideError.unsafeEdit("数式の斜体は、式の種類で決まります") }
+        guard run.link == nil else { throw SlideError.unsafeEdit(detail: "数式にはリンクを付けられません") }
+        guard run.style.italic == nil else { throw SlideError.unsafeEdit(detail: "数式の斜体は、式の種類で決まります") }
     }
     static func make(_ equation: Equation, _ run: TextRun, xml: PPTXXML) throws -> MarkupNode {
         try check(run)
-        guard let markup = try equation.markup() else { throw SlideError.unsafeEdit("この数式は元の場所にだけ保存できます") }
+        guard let markup = try equation.markup() else { throw SlideError.unsafeEdit(detail: "この数式は元の場所にだけ保存できます") }
         let namespace = xml.strict ? "http://purl.oclc.org/ooxml/officeDocument/math" : "http://schemas.openxmlformats.org/officeDocument/2006/math"
         func format(isItalic: Bool) throws -> MarkupNode {
             let node = xml.a("rPr"); var style = run.style; style.font.family = style.font.family ?? font; style.italic = isItalic
@@ -55,7 +55,7 @@ enum EquationXML {
     /// 数式の構造を変えずに、文字の書式だけを直す。
     static func patch(_ node: MarkupNode, from old: TextRun, to new: TextRun, xml: PPTXXML) throws {
         try check(new)
-        guard let root = try PPTXReader.equationRoot(node, part: "") else { throw SlideError.unsafeEdit("数式の原本構造がありません") }
+        guard let root = try PPTXReader.equationRoot(node, part: "") else { throw SlideError.unsafeEdit(detail: "数式の原本構造がありません") }
         // 書体の指定を外したら、既定の数式用の書体へ戻す。
         func format(_ value: TextStyle) -> TextStyle { var result = value; result.font.family = value.font.family ?? font; return result }
         let before = format(old.style), after = format(new.style)

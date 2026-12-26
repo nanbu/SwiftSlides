@@ -12,7 +12,7 @@ extension Paragraph {
     /// 文字番号をrunの連結文字列のUTF-8位置へ直す。結合文字がrunをまたいでも、途中を指さない。
     fileprivate func byteOffset(_ offset: Int) throws -> Int {
         let text = plainText
-        guard offset >= 0, let index = text.index(text.startIndex, offsetBy: offset, limitedBy: text.endIndex) else { throw SlideError.invalidModel("文字の位置が範囲外です") }
+        guard offset >= 0, let index = text.index(text.startIndex, offsetBy: offset, limitedBy: text.endIndex) else { throw SlideError.invalidModel(detail: "文字の位置が範囲外です") }
         return text.utf8.distance(from: text.startIndex, to: index)
     }
     /// 指定位置でrunを分け、その位置から始まるrunの番号を返す。フィールドと数式は分けられない。
@@ -22,7 +22,7 @@ extension Paragraph {
             if byte <= start { return index }
             let text = runs[index].text, end = start + text.utf8.count
             if byte < end {
-                guard case .text = runs[index].content else { throw SlideError.invalidModel("フィールドまたは数式の途中は編集できません") }
+                guard case .text = runs[index].content else { throw SlideError.invalidModel(detail: "フィールドまたは数式の途中は編集できません") }
                 let position = text.utf8.index(text.startIndex, offsetBy: byte - start)
                 var tail = runs[index]
                 runs[index].content = .text(String(text[..<position])); tail.content = .text(String(text[position...]))
@@ -36,7 +36,7 @@ extension Paragraph {
 
 extension TextBody {
     private func paragraph(_ index: Int) throws -> Paragraph {
-        guard paragraphs.indices.contains(index) else { throw SlideError.invalidModel("段落の番号が範囲外です") }; return paragraphs[index]
+        guard paragraphs.indices.contains(index) else { throw SlideError.invalidModel(detail: "段落の番号が範囲外です") }; return paragraphs[index]
     }
     private func validate(_ range: Range<TextPosition>) throws {
         for position in [range.lowerBound, range.upperBound] { _ = try paragraph(position.paragraph).byteOffset(position.offset) }
@@ -124,13 +124,13 @@ extension TextBody {
         let text = try paragraph(number).plainText
         var at = 0, offset = 0
         for character in text where at < utf16Offset { at += character.utf16.count; offset += 1 }
-        guard at >= utf16Offset, utf16Offset >= 0 else { throw SlideError.invalidModel("UTF-16の位置が範囲外です") }
-        guard at == utf16Offset else { throw SlideError.invalidModel("UTF-16の位置が文字の途中です") }
+        guard at >= utf16Offset, utf16Offset >= 0 else { throw SlideError.invalidModel(detail: "UTF-16の位置が範囲外です") }
+        guard at == utf16Offset else { throw SlideError.invalidModel(detail: "UTF-16の位置が文字の途中です") }
         return .init(paragraph: number, offset: offset)
     }
     public func utf16Offset(of position: TextPosition) throws -> Int {
         let text = try paragraph(position.paragraph).plainText
-        guard position.offset >= 0, let index = text.index(text.startIndex, offsetBy: position.offset, limitedBy: text.endIndex) else { throw SlideError.invalidModel("文字の位置が範囲外です") }
+        guard position.offset >= 0, let index = text.index(text.startIndex, offsetBy: position.offset, limitedBy: text.endIndex) else { throw SlideError.invalidModel(detail: "文字の位置が範囲外です") }
         return text.utf16.distance(from: text.startIndex, to: index)
     }
 }
@@ -138,15 +138,15 @@ extension TextBody {
 extension TextBody {
     /// 段落の終わりを1文字と数えた、UTF-16での位置。
     package func utf16Range(of range: Range<TextPosition>) throws -> Range<Int> {
-        guard !paragraphs.contains(where: { $0.runs.contains { $0.field != nil || $0.equation != nil } }) else { throw SlideError.unsafeEdit("フィールドか数式のある文字の範囲は指定できません") }
+        guard !paragraphs.contains(where: { $0.runs.contains { $0.field != nil || $0.equation != nil } }) else { throw SlideError.unsafeEdit(detail: "フィールドか数式のある文字の範囲は指定できません") }
         func offset(_ position: TextPosition) throws -> Int {
-            guard paragraphs.indices.contains(position.paragraph) else { throw SlideError.invalidModel("文字の位置が範囲外です") }
+            guard paragraphs.indices.contains(position.paragraph) else { throw SlideError.invalidModel(detail: "文字の位置が範囲外です") }
             let text = paragraphs[position.paragraph].plainText
-            guard position.offset >= 0, let index = text.index(text.startIndex, offsetBy: position.offset, limitedBy: text.endIndex) else { throw SlideError.invalidModel("文字の位置が範囲外です") }
+            guard position.offset >= 0, let index = text.index(text.startIndex, offsetBy: position.offset, limitedBy: text.endIndex) else { throw SlideError.invalidModel(detail: "文字の位置が範囲外です") }
             return paragraphs[..<position.paragraph].reduce(0) { $0 + $1.plainText.utf16.count + 1 } + text.utf16.distance(from: text.startIndex, to: index)
         }
         let start = try offset(range.lowerBound), end = try offset(range.upperBound)
-        guard start < end else { throw SlideError.invalidModel("文字の範囲が空です") }
+        guard start < end else { throw SlideError.invalidModel(detail: "文字の範囲が空です") }
         return start..<end
     }
     /// UTF-16での位置を、段落と文字の番号に直す。文字の途中や範囲外ではnil。

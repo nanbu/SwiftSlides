@@ -9,7 +9,7 @@ public enum Layout {
         let b = bounds.inset(by: insets)
         guard rows > 0, columns > 0, rows <= 10_000, columns <= 10_000, rows <= 100_000 / columns,
               [b.x,b.y,b.width,b.height,gap,insets.top,insets.left,insets.bottom,insets.right].allSatisfy(\.isFinite), gap >= 0,
-              b.width >= Double(columns - 1) * gap, b.height >= Double(rows - 1) * gap else { throw SlideError.invalidModel("グリッドのサイズ・行列数・余白が不正です") }
+              b.width >= Double(columns - 1) * gap, b.height >= Double(rows - 1) * gap else { throw SlideError.invalidModel(detail: "グリッドのサイズ・行列数・余白が不正です") }
         let w = (b.width - Double(columns - 1) * gap) / Double(columns), h = (b.height - Double(rows - 1) * gap) / Double(rows)
         return (0..<rows).flatMap { row in (0..<columns).map { col in Rect(x: b.x + Double(col)*(w+gap), y: b.y + Double(row)*(h+gap), width: w, height: h) } }
     }
@@ -35,14 +35,14 @@ public enum Layout {
                 && frame.width >= 0 && frame.height >= 0
         }
         guard valid(bounds), elements.allSatisfy({ $0.frame.map(valid) ?? true }) else {
-            throw SlideError.invalidModel("均等配置の座標・寸法が不正です")
+            throw SlideError.invalidModel(detail: "均等配置の座標・寸法が不正です")
         }
         let indices = elements.indices.filter { elements[$0].frame != nil }
         guard !indices.isEmpty else { return }
         let horizontal = axis == .horizontal
         let length = horizontal ? bounds.width : bounds.height
         let total = indices.reduce(0.0) { $0 + (horizontal ? elements[$1].frame!.width : elements[$1].frame!.height) }
-        guard length.isFinite, total.isFinite, total <= length else { throw SlideError.invalidModel("均等配置する要素が指定領域に収まりません") }
+        guard length.isFinite, total.isFinite, total <= length else { throw SlideError.invalidModel(detail: "均等配置する要素が指定領域に収まりません") }
         var position = horizontal ? bounds.x : bounds.y
         let gap = indices.count > 1 ? (length - total) / Double(indices.count - 1) : 0
         for i in indices { var f = elements[i].frame!; if horizontal { f.x = position; position += f.width + gap } else { f.y = position; position += f.height + gap }; elements[i].frame = f }

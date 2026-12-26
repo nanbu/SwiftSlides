@@ -37,11 +37,11 @@ enum CommentXML {
     /// 協定世界時の日時。ミリ秒より細かい値は丸める。
     static func time(_ date: Date) throws -> String {
         let milliseconds = (date.timeIntervalSince1970 * 1000).rounded()
-        guard milliseconds.isFinite, abs(milliseconds) < 1e14 else { throw SlideError.invalidModel("コメントの日時が範囲外です") }
+        guard milliseconds.isFinite, abs(milliseconds) < 1e14 else { throw SlideError.invalidModel(detail: "コメントの日時が範囲外です") }
         let seconds = (milliseconds / 1000).rounded(.down)
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let parts = calendar.dateComponents([.era, .year, .month, .day, .hour, .minute, .second], from: Date(timeIntervalSince1970: seconds))
-        guard parts.era == 1, let year = parts.year, year <= 9999 else { throw SlideError.invalidModel("コメントの日時が範囲外です") }
+        guard parts.era == 1, let year = parts.year, year <= 9999 else { throw SlideError.invalidModel(detail: "コメントの日時が範囲外です") }
         func pad(_ value: Int?, _ width: Int = 2) -> String { let text = String(value ?? 0); return String(repeating: "0", count: max(0, width - text.count)) + text }
         return "\(pad(year, 4))-\(pad(parts.month))-\(pad(parts.day))T\(pad(parts.hour)):\(pad(parts.minute)):\(pad(parts.second)).\(pad(Int(milliseconds - seconds * 1000), 3))"
     }
@@ -66,7 +66,7 @@ final class CommentAuthors {
     func contains(_ id: String?) -> Bool { nodes.contains { $0.attr("id") == id } }
     /// 名前と頭文字が同じ作者の番号。いなければ加える。
     func id(of author: SlideComment.Author) throws -> String {
-        guard !author.name.isEmpty else { throw SlideError.invalidModel("コメントの作者には名前が必要です") }
+        guard !author.name.isEmpty else { throw SlideError.invalidModel(detail: "コメントの作者には名前が必要です") }
         if let node = nodes.first(where: { Self.value($0) == author }), let id = node.attr("id") { return id }
         let used = Set(nodes.compactMap { $0.attr("id") }), id: String
         if style == .threaded {
@@ -88,9 +88,9 @@ final class CommentAuthors {
     }
     /// 従来形式の、作者ごとの次の番号。
     func nextIndex(_ author: String, after used: Set<UInt32>) throws -> String {
-        guard let node = nodes.first(where: { $0.attr("id") == author }) else { throw SlideError.unsafeEdit("コメントの作者がありません") }
+        guard let node = nodes.first(where: { $0.attr("id") == author }) else { throw SlideError.unsafeEdit(detail: "コメントの作者がありません") }
         let last = max(node.attr("lastIdx").flatMap(UInt32.init) ?? 0, used.max() ?? 0)
-        guard last < UInt32.max else { throw SlideError.limitExceeded("コメントの番号") }
+        guard last < UInt32.max else { throw SlideError.limitExceeded(detail: "コメントの番号") }
         node.set("lastIdx", String(last + 1)); isChanged = true; return String(last + 1)
     }
 }
@@ -109,7 +109,7 @@ extension PPTXWriter {
         let main = presentation.storage?.mainPart ?? "ppt/presentation.xml"
         let result: CommentAuthors
         if let node = try relationships(main).children.first(where: { style == .threaded ? $0.attr("Type") == CommentXML.authorsRelationship : $0.attr("Type")?.hasSuffix("/relationships/commentAuthors") == true }) {
-            guard node.attr("TargetMode") != "External", let target = node.attr("Target") else { throw SlideError.unsafeEdit("コメントの作者の参照が不正です") }
+            guard node.attr("TargetMode") != "External", let target = node.attr("Target") else { throw SlideError.unsafeEdit(detail: "コメントの作者の参照が不正です") }
             let path = try OPCPackage.resolve(target, from: main); result = .init(style: style, path: path, root: try parse(path), isNew: false)
         } else if style == .threaded { result = .init(style: style, path: unique("ppt", "xml"), root: CommentXML.node("authorLst"), isNew: true) }
         else { result = .init(style: style, path: unique("ppt", "xml"), root: PPTXXML(strict: strict).p("cmAuthorLst"), isNew: true) }
@@ -172,9 +172,9 @@ private final class SlideComments {
         }
         for (style, nodes) in [(CommentStyle.classic, found(.classic)), (.threaded, found(.threaded))] {
             for node in nodes {
-                guard node.attr("TargetMode") != "External", let target = node.attr("Target") else { throw SlideError.unsafeEdit("外部のコメントは編集できません") }
+                guard node.attr("TargetMode") != "External", let target = node.attr("Target") else { throw SlideError.unsafeEdit(detail: "外部のコメントは編集できません") }
                 let part = try OPCPackage.resolve(target, from: path), root = try writer.parse(part)
-                guard root.name == "cmLst", style == .threaded ? root.namespace == CommentXML.threaded : root.isP else { throw SlideError.unsafeEdit("このコメント形式は編集できません") }
+                guard root.name == "cmLst", style == .threaded ? root.namespace == CommentXML.threaded : root.isP else { throw SlideError.unsafeEdit(detail: "このコメント形式は編集できません") }
                 parts.append(.init(part, style, root, isNew: false, editor: try PartEditor(writer, path: part, root: root, slideID: slide.id)))
             }
         }
@@ -188,10 +188,10 @@ private final class SlideComments {
         var discarded: [Part] = []
         if clone != nil, parts.contains(where: { $0.style != target }) { discarded = parts; parts = []; originals = [] }
         let slots = parts.flatMap { part in part.root.children.filter(part.isComment).map { (part, $0) } }
-        guard slots.count == originals.count else { throw SlideError.unsafeEdit("コメントと原本の対応が不明です") }
+        guard slots.count == originals.count else { throw SlideError.unsafeEdit(detail: "コメントと原本の対応が不明です") }
         for (part, node) in slots where part.style == .threaded { for item in [node] + replies(of: node) { if let id = item.attr("id") { usedIDs.insert(id) } } }
         let old = Dictionary(zip(originals.map(\.id), zip(originals, slots)).map { ($0, ($1.0, $1.1.0, $1.1.1)) }, uniquingKeysWith: { first, _ in first })
-        guard Set(slide.comments.map(\.id)).count == slide.comments.count else { throw SlideError.invalidModel("コメントのIDが重複しています") }
+        guard Set(slide.comments.map(\.id)).count == slide.comments.count else { throw SlideError.invalidModel(detail: "コメントのIDが重複しています") }
         if clone != nil { for (index, slot) in slots.enumerated() { try adopt(slot.1, originals[index], in: slot.0) } }
         for comment in slide.comments {
             try OperationCancellation.check()
@@ -209,7 +209,7 @@ private final class SlideComments {
         try writer.saveRelationships(path, slideRels)
     }
     private func addPart(_ style: CommentStyle) throws -> Part {
-        guard style == .classic || !strict else { throw SlideError.unsafeEdit("Strict文書への新形式のコメントの追加は未対応です。commentStyleに.classicを指定してください") }
+        guard style == .classic || !strict else { throw SlideError.unsafeEdit(detail: "Strict文書への新形式のコメントの追加は未対応です。commentStyleに.classicを指定してください") }
         let path = writer.unique("ppt/comments", "xml"), root = style == .threaded ? CommentXML.node("cmLst") : PPTXXML(strict: strict).p("cmLst")
         writer.put(path, root.xml, type: style == .threaded ? CommentXML.threadedType : CommentXML.classicType)
         let part = Part(path, style, root, isNew: true, editor: try PartEditor(writer, path: path, root: root, slideID: slide.id)); parts.append(part); return part
@@ -243,7 +243,7 @@ private final class SlideComments {
     private func replies(of node: MarkupNode) -> [MarkupNode] { node.child("replyLst", ns: CommentXML.threaded)?.children.filter { $0.namespace == CommentXML.threaded && $0.name == "reply" } ?? [] }
     private func authorID(_ author: SlideComment.Author, _ part: Part) throws -> String { try writer.commentAuthors(part.style, strict: strict).id(of: author) }
     private func created(_ date: Date?) throws -> String {
-        guard let date else { throw SlideError.invalidModel("新形式のコメントには日時が必要です") }
+        guard let date else { throw SlideError.invalidModel(detail: "新形式のコメントには日時が必要です") }
         return try CommentXML.time(date)
     }
     private func newID(_ values: [String]) throws -> String {
@@ -273,7 +273,7 @@ private final class SlideComments {
         try refreshAnchor(node, comment, from: old)
         guard comment.replies != old.replies else { return }
         let nodes = replies(of: node)
-        guard nodes.count == old.replies.count else { throw SlideError.unsafeEdit("返信と原本の対応が不明です") }
+        guard nodes.count == old.replies.count else { throw SlideError.unsafeEdit(detail: "返信と原本の対応が不明です") }
         let known = Dictionary(zip(old.replies.map(\.id), zip(old.replies, nodes)), uniquingKeysWith: { first, _ in first })
         let updated = try comment.replies.map { reply -> MarkupNode in
             guard let (previous, node) = known[reply.id] else { return try make(reply, in: part) }
@@ -287,12 +287,12 @@ private final class SlideComments {
         if author.0 != author.1 { node.set("authorId", try authorID(author.1, part)) }
         if created.0 != created.1 { node.set("created", try self.created(created.1)) }
         guard text.0 != text.1 else { return }
-        guard let body = node.child("txBody", ns: CommentXML.threaded) else { throw SlideError.unsafeEdit("コメントの本文がありません") }
+        guard let body = node.child("txBody", ns: CommentXML.threaded) else { throw SlideError.unsafeEdit(detail: "コメントの本文がありません") }
         try part.editor.text().patch(body, from: text.0, to: text.1)
     }
     private func point(_ point: Point, scale: Double, _ node: MarkupNode) throws -> MarkupNode {
         for (key, value) in [("x", point.x), ("y", point.y)] {
-            guard value.isFinite, abs(value * scale) < Double(Int32.max) else { throw SlideError.invalidModel("コメントの位置が範囲外です") }
+            guard value.isFinite, abs(value * scale) < Double(Int32.max) else { throw SlideError.invalidModel(detail: "コメントの位置が範囲外です") }
             node.set(key, String(Int64((value * scale).rounded())))
         }
         return node
@@ -304,8 +304,8 @@ private final class SlideComments {
         let creation = slideRoot.child("cSld")?.descendants("creationId", ns: "http://schemas.microsoft.com/office/powerpoint/2010/main").first?.attr("val")
         let head = [CommentXML.node("docMk", CommentXML.slideMoniker), CommentXML.node("sldMk", CommentXML.slideMoniker, ["cId": creation, "sldId": number])]
         func shape(_ id: String) throws -> MarkupNode {
-            guard elements[id] != nil else { throw SlideError.invalidModel("コメントの固定先の要素がスライドにありません") }
-            guard let number = writer.shapeNumbers[slide.id]?[id] ?? (UInt32(id) == nil ? nil : id), let shape = shapes[number] else { throw SlideError.unsafeEdit("この要素にはコメントを固定できません") }
+            guard elements[id] != nil else { throw SlideError.invalidModel(detail: "コメントの固定先の要素がスライドにありません") }
+            guard let number = writer.shapeNumbers[slide.id]?[id] ?? (UInt32(id) == nil ? nil : id), let shape = shapes[number] else { throw SlideError.unsafeEdit(detail: "この要素にはコメントを固定できません") }
             return CommentXML.node(shape.name, CommentXML.drawingMoniker, ["id": number, "creationId": shape.creation])
         }
         switch value {
@@ -313,7 +313,7 @@ private final class SlideComments {
         case .element(let id): return CommentXML.node("deMkLst", CommentXML.drawingMoniker, [:], head + [try shape(id)])
         case .text(let range, let id):
             let node = try shape(id)
-            guard let text = elements[id]?.text else { throw SlideError.invalidModel("文字の範囲へのコメントは、文字のある図形だけに付けられます") }
+            guard let text = elements[id]?.text else { throw SlideError.invalidModel(detail: "文字の範囲へのコメントは、文字のある図形だけに付けられます") }
             let units = try text.utf16Range(of: range)
             return CommentXML.node("txMkLst", CommentXML.drawingMoniker, [:], head + [node, CommentXML.node("txMk", CommentXML.drawingMoniker, ["cp": String(units.lowerBound), "len": String(units.count)])])
         }
@@ -325,7 +325,7 @@ private final class SlideComments {
     /// 固定先が変わったか、固定先の図形や文字が変わったときだけ書き直す。
     private func refreshAnchor(_ node: MarkupNode, _ comment: SlideComment, from old: SlideComment) throws {
         guard let existing = node.children.first(where: { CommentXML.anchors.contains($0.name) }) else {
-            if comment.anchor != old.anchor { throw SlideError.unsafeEdit("このコメントの固定先は変更できません") }
+            if comment.anchor != old.anchor { throw SlideError.unsafeEdit(detail: "このコメントの固定先は変更できません") }
             return
         }
         var value = comment.anchor
@@ -383,7 +383,7 @@ private final class SlideComments {
         if comment.author != old.author { try setClassicAuthor(node, comment.author, part) }
         if comment.created != old.created { node.set("dt", try comment.created.map(CommentXML.time)) }
         if comment.text != old.text {
-            guard let text = node.child("text") else { throw SlideError.unsafeEdit("コメントの本文がありません") }
+            guard let text = node.child("text") else { throw SlideError.unsafeEdit(detail: "コメントの本文がありません") }
             text.content = [.text(comment.text.plainText)]
         }
         if comment.position != old.position { node.put(try point(comment.position ?? .init(x: 0, y: 0), scale: 8, PPTXXML(strict: strict).p("pos")), named: "pos", order: ["pos", "text", "extLst"]) }

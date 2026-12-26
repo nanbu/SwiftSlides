@@ -260,7 +260,7 @@ package struct ModelConversion {
         func dense<T>(_ data: NativeDetails.ChartData?, _ value: (NativeDetails.ChartPoint) -> T) throws -> [T?] {
             guard let data else { return [] }
             let points = points(data), count = max(data.pointCount ?? 0, (points.map(\.index).max() ?? -1) + 1)
-            guard count <= chartValues else { throw SlideError.limitExceeded("チャートの値の数") }
+            guard count <= chartValues else { throw SlideError.limitExceeded(detail: "チャートの値の数") }
             chartValues -= count
             var result = [T?](repeating: nil, count: count)
             for point in points where result.indices.contains(point.index) { result[point.index] = value(point) }
@@ -273,7 +273,7 @@ package struct ModelConversion {
             if let levels = data.levels, levels.count > 1 {
                 // 原本は内側の段から並ぶ。外側の段は変わる位置だけを持つので、直前の名前を引き継ぐ。
                 let count = max(data.pointCount ?? 0, (levels.joined().map(\.index).max() ?? -1) + 1)
-                guard count * levels.count <= chartValues, count <= 1 << 24 else { throw SlideError.limitExceeded("チャートの値の数") }
+                guard count * levels.count <= chartValues, count <= 1 << 24 else { throw SlideError.limitExceeded(detail: "チャートの値の数") }
                 chartValues -= count * levels.count
                 let columns = levels.reversed().enumerated().map { depth, level -> [String] in
                     let names = Dictionary(level.map { ($0.index, $0.text) }, uniquingKeysWith: { _, new in new }); var last = ""
@@ -349,9 +349,9 @@ package struct ModelConversion {
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let parts = DateComponents(year: date.year, month: date.month, day: date.day), start = DateComponents(year: uses1904 ? 1904 : 1899, month: uses1904 ? 1 : 12, day: uses1904 ? 1 : 30)
         guard let value = calendar.date(from: parts), let epoch = calendar.date(from: start), calendar.dateComponents([.year, .month, .day], from: value) == parts,
-              let days = calendar.dateComponents([.day], from: epoch, to: value).day else { throw SlideError.invalidModel("チャート: 日付が不正です") }
+              let days = calendar.dateComponents([.day], from: epoch, to: value).day else { throw SlideError.invalidModel(detail: "チャート: 日付が不正です") }
         let serial = !uses1904 && days < 61 ? days - 1 : days
-        guard serial >= (uses1904 ? 0 : 1) else { throw SlideError.invalidModel("チャート: 1900年より前の日付は保存できません") }
+        guard serial >= (uses1904 ? 0 : 1) else { throw SlideError.invalidModel(detail: "チャート: 1900年より前の日付は保存できません") }
         return Double(serial)
     }
     private static func dates(_ serials: [Double], uses1904: Bool) -> [Chart.CalendarDate]? {

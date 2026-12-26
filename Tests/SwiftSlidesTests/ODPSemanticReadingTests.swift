@@ -140,16 +140,16 @@ private func semanticMutation(_ part: String = "content.xml", _ edit: (MarkupNod
     var limits = PackageLimits(); limits.maxExpandedBytes = try PackageArchive(large, limits: .init()).entries.values.reduce(0) { $0 + $1.expandedSize }
     let bounded = try SlideReader(data: large, format: .odp, options: .init(limits: limits))
     #expect(try bounded.nativeDetails(ofSlide: "semantic-page")?.elements.first { $0.id == "package-math" }?.equation?.lexicalText.count == 20_000)
-    #expect(throws: SlideError.limitExceeded("ODP数式表示文字の展開予算")) { try Presentation(data: large, options: .init(limits: limits)) }
+    #expect(throws: SlideError.limitExceeded(detail: "ODP数式表示文字の展開予算")) { try Presentation(data: large, options: .init(limits: limits)) }
     let manyOperands = try semanticMutation { root in
         try #require(root.descendants("enhanced-geometry", ns: odpDraw).first).attributes[odpDraw + "|enhanced-path"] = "M " + Array(repeating: "0", count: 202).joined(separator: " ")
     }
     limits = .init(); limits.maxXMLNodes = 200
-    #expect(throws: SlideError.limitExceeded("ODP geometry token予算")) { try Presentation(data: manyOperands, options: .init(limits: limits)) }
+    #expect(throws: SlideError.limitExceeded(detail: "ODP geometry token予算")) { try Presentation(data: manyOperands, options: .init(limits: limits)) }
     let manyModifiers = try semanticMutation { root in
         try #require(root.descendants("enhanced-geometry", ns: odpDraw).first).attributes[odpDraw + "|modifiers"] = Array(repeating: "0", count: 201).joined(separator: " ")
     }
-    #expect(throws: SlideError.limitExceeded("ODP modifier予算")) { try Presentation(data: manyModifiers, options: .init(limits: limits)) }
+    #expect(throws: SlideError.limitExceeded(detail: "ODP modifier予算")) { try Presentation(data: manyModifiers, options: .init(limits: limits)) }
     // 読み取った数式は文字のrunに入る。新しい文書への保存は拒否する。
     let equation = try #require(p.slides[0].elements.first { $0.id == "text-math" }?.text)
     #expect(throws: SlideError.self) { try Presentation(slides: [Slide(elements: [.init(content: .shape(.init(text: equation)), frame: .init(x: 0, y: 0, width: 10, height: 10))])]).write().data }

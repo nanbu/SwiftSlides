@@ -13,18 +13,18 @@ package struct PPTXCodec: PreservationInspectingCodec, SlideImportingCodec {
     }
     package func read(_ data: Data, options: ReadOptions = .init()) throws -> ReadResult {
         let reader = try PPTXReader(data, options: options)
-        guard reader.package.format == format else { throw SlideError.unknownFormat }
+        guard reader.package.format == format else { throw SlideError.unrecognizedFormat }
         return try reader.read()
     }
     package func inspect(_ data: Data, options: InspectOptions = .init()) throws -> PresentationSummary {
         let reader = try PPTXReader(data, options: .init(limits: options.limits, includesNotes: false))
-        guard reader.package.format == format else { throw SlideError.unknownFormat }
+        guard reader.package.format == format else { throw SlideError.unrecognizedFormat }
         return try reader.inspect()
     }
     package func write(_ presentation: Presentation, options: WriteOptions = .init()) throws -> WriteResult { try PPTXWriter(presentation, format: format, options: options).write() }
     package func inspectPreservation(_ presentation: Presentation) throws -> PackageGraph {
         guard let storage = presentation.storage else { return .init() }
-        guard presentation.sourceFormat == format else { throw SlideError.unknownFormat }
+        guard presentation.sourceFormat == format else { throw SlideError.unrecognizedFormat }
         return try PPTXInventory.build(storage)
     }
     @discardableResult package func importSlide(id: String, from source: Presentation, into destination: inout Presentation,
@@ -119,12 +119,12 @@ struct PPTXReader {
     }
     func header() throws -> (MarkupNode, Size, [(String,String)], [String: Relationship]) {
         let root = try tree(package.mainPart)
-        guard root.isP, root.name == "presentation", let size = root.child("sldSz"), let width = size.attr("cx").flatMap(Double.init), let height = size.attr("cy").flatMap(Double.init), width.isFinite, height.isFinite, width > 0, height > 0 else { throw SlideError.corruptedPackage("不正なpresentationまたはスライド寸法") }
+        guard root.isP, root.name == "presentation", let size = root.child("sldSz"), let width = size.attr("cx").flatMap(Double.init), let height = size.attr("cy").flatMap(Double.init), width.isFinite, height.isFinite, width > 0, height > 0 else { throw SlideError.corruptedContainer(detail: "不正なpresentationまたはスライド寸法") }
         let rels = try relationships(from: package.mainPart)
         var ids: Set<String> = [], paths: Set<String> = [], result: [(String,String)] = []
         for node in root.child("sldIdLst")?.named("sldId") ?? [] {
             guard let id = node.attr("id"), let n = UInt32(id), n >= 256, n < 2_147_483_648, ids.insert(id).inserted,
-                  let rid = node.rel("id"), let rel = rels[rid], rel.type == "slide", let path = rel.path, paths.insert(path).inserted else { throw SlideError.corruptedPackage("スライドID・参照が不正または重複しています") }
+                  let rid = node.rel("id"), let rel = rels[rid], rel.type == "slide", let path = rel.path, paths.insert(path).inserted else { throw SlideError.corruptedContainer(detail: "スライドID・参照が不正または重複しています") }
             result.append((id,path))
         }
         return (root,.init(width: width / 12_700, height: height / 12_700),result,rels)
@@ -133,7 +133,7 @@ struct PPTXReader {
         let roots = try relationships(from: "")
         guard let part = roots.values.first(where: { $0.type == "core-properties" })?.path else { return .init() }
         let root = try tree(part)
-        guard root.namespace == NS.core, root.name == "coreProperties" else { throw SlideError.corruptedPackage("不正なcore metadata") }
+        guard root.namespace == NS.core, root.name == "coreProperties" else { throw SlideError.corruptedContainer(detail: "不正なcore metadata") }
         var result = Metadata()
         for property in CoreProperty.all { property.read(root.children.first { $0.namespace == property.namespace && $0.name == property.name }?.text, into: &result) }
         return result
@@ -163,7 +163,7 @@ struct PPTXReader {
         }
         var presentation = Presentation(size: size, slides: slides, metadata: metadata)
         presentation.masters = try masters(root, relationships: try relationships(from: package.mainPart), conversion: &conversion)
-        if let raw = root.attr("firstSlideNum"), Int(raw) == nil { throw SlideError.corruptedPackage("最初のスライド番号が不正です") }
+        if let raw = root.attr("firstSlideNum"), Int(raw) == nil { throw SlideError.corruptedContainer(detail: "最初のスライド番号が不正です") }
         presentation.firstSlideNumber = root.attr("firstSlideNum").flatMap(Int.init)
         // 別の文書へそのまま代入できるよう、bytesを持つ値にする。
         if let macros = package.parts.first(where: { Self.isMacroProject($0.path) }) { presentation.macroProject = .init(data: try package.archive.read(macros.path), contentType: PPTXWriter.macroType) }
@@ -176,7 +176,7 @@ struct PPTXReader {
     static func isMacroProject(_ path: String) -> Bool { (path as NSString).lastPathComponent.lowercased() == "vbaproject.bin" }
     func readSlide(id: String, path: String, root: MarkupNode? = nil) throws -> Slide {
         let node = try root ?? tree(path)
-        guard node.isP, node.name == "sld", let c = node.child("cSld"), let sp = c.child("spTree") else { throw SlideError.corruptedPackage("スライド本体がありません: \(path)") }
+        guard node.isP, node.name == "sld", let c = node.child("cSld"), let sp = c.child("spTree") else { throw SlideError.corruptedContainer(detail: "スライド本体がありません: \(path)") }
         let rels = try relationships(from: path)
         var ids: Set<String> = []
         var slide = Slide(id: id, name: c.attr("name") ?? "", elements: try elements(sp, rels: rels, part: path, slideID: id, ids: &ids), background: try fill(c.child("bg")?.child("bgPr"), part: path))
@@ -190,7 +190,7 @@ struct PPTXReader {
         if let notes = rels.values.first(where: { $0.type == "notesSlide" })?.path {
             if options.includesNotes {
                 let n = try tree(notes)
-                guard n.isP, n.name == "notes" else { throw SlideError.corruptedPackage("不正なnotes: \(notes)") }
+                guard n.isP, n.name == "notes" else { throw SlideError.corruptedContainer(detail: "不正なnotes: \(notes)") }
                 let paragraphs = try (n.child("cSld")?.child("spTree")?.named("sp") ?? []).filter { shape in
                     let kind = shape.child("nvSpPr")?.child("nvPr")?.child("ph")?.attr("type")
                     return kind == "body" || kind == nil
@@ -232,7 +232,7 @@ struct PPTXReader {
     func theme(at path: String) throws -> ThemePart {
         let root = try tree(path)
         let isOverride = root.name == "themeOverride"
-        guard root.isA, root.name == "theme" || isOverride, let elements = isOverride ? root : root.child("themeElements") else { throw SlideError.corruptedPackage("不正なテーマ") }
+        guard root.isA, root.name == "theme" || isOverride, let elements = isOverride ? root : root.child("themeElements") else { throw SlideError.corruptedContainer(detail: "不正なテーマ") }
         func font(_ node: MarkupNode?) -> Font {
             var supplemental: [String:String] = [:]
             for f in node?.named("font") ?? [] { if let script = f.attr("script"), let face = f.attr("typeface") { supplemental[script] = face } }
@@ -263,8 +263,8 @@ struct PPTXReader {
             }
             let cnv = node.child(nvName)?.child("cNvPr")
             let id: String
-            if let raw = cnv?.attr("id") { guard UInt32(raw) != nil, ids.insert(raw).inserted else { throw SlideError.corruptedPackage("図形IDが不正または重複: \(part)") }; id = raw }
-            else { id = "opaque-\(result.count)-\(ids.count)"; guard ids.insert(id).inserted else { throw SlideError.corruptedPackage("opaque IDの重複") } }
+            if let raw = cnv?.attr("id") { guard UInt32(raw) != nil, ids.insert(raw).inserted else { throw SlideError.corruptedContainer(detail: "図形IDが不正または重複: \(part)") }; id = raw }
+            else { id = "opaque-\(result.count)-\(ids.count)"; guard ids.insert(id).inserted else { throw SlideError.corruptedContainer(detail: "opaque IDの重複") } }
             let props = node.child(kind == .group ? "grpSpPr" : "spPr")
             let xfrm = props?.child("xfrm") ?? node.child("xfrm")
             var e = Element(id: id, name: cnv?.attr("name") ?? "", kind: kind, frame: rect(xfrm), geometry: props?.child("prstGeom").flatMap { $0.attr("prst") }.map { ShapeGeometry($0, adjustments: adjustments(props?.child("prstGeom")?.child("avLst"))) }, fill: try fill(props, part: part), stroke: try stroke(props?.child("ln"), part: part))
@@ -291,13 +291,13 @@ struct PPTXReader {
             if let ph = node.child(nvName)?.child("nvPr")?.child("ph") { e.placeholder = .init(kind: ph.attr("type") ?? "obj", index: ph.attr("idx").flatMap(Int.init)); if slideID != nil { warnings.add(.uninterpretedFormatting, part: part, element: "ph", message: "プレースホルダーのmaster/layout継承値は計算しません") } }
             if let body = node.child("txBody") { e.text = try text(body, rels: rels, part: part) }
             if kind == .image {
-                guard let blip = node.child("blipFill")?.child("blip") else { throw SlideError.corruptedPackage("画像参照がありません") }
+                guard let blip = node.child("blipFill")?.child("blip") else { throw SlideError.corruptedContainer(detail: "画像参照がありません") }
                 if let embed = blip.rel("embed"), let imageRel = rels[embed], imageRel.type == "image", let path = imageRel.path { e.image = .init(path: path, contentType: contentType(path), alternativeText: cnv?.attr("descr") ?? "") }
                 else if let link = blip.rel("link"), let rel = rels[link], rel.isExternal { e.image = .init(externalTarget: rel.target); warn(part, blip, .unsupportedContent, "外部画像の参照を保持し、取得しません") }
                 else if blip.rel("embed") == nil, blip.rel("link") == nil, let id = blip.descendants("svgBlip", ns: "http://schemas.microsoft.com/office/drawing/2016/SVG/main").first?.rel("embed"), let path = rels[id]?.path {
                     // 代替画像のないSVG。
                     e.image = .init(path: path, contentType: contentType(path), alternativeText: cnv?.attr("descr") ?? "")
-                } else { throw SlideError.corruptedPackage("画像relationshipが不正です") }
+                } else { throw SlideError.corruptedContainer(detail: "画像relationshipが不正です") }
                 e.image?.adjustments = imageAdjustments(blip, part: part)
                 if let vector = blip.descendants("svgBlip", ns: "http://schemas.microsoft.com/office/drawing/2016/SVG/main").first, let id = vector.rel("embed"), let path = rels[id]?.path, path != e.image?.path { e.image?.vectorPath = path }
                 e.image?.crop = try imageCrop(drawingChild(node.child("blipFill"),"srcRect"), part: part)
@@ -476,7 +476,7 @@ struct PPTXReader {
             }
             rows.append(cells)
         }
-        guard !widths.isEmpty, rows.allSatisfy({ $0.count == widths.count }) else { throw SlideError.corruptedPackage("表の列数が不整合です") }
+        guard !widths.isEmpty, rows.allSatisfy({ $0.count == widths.count }) else { throw SlideError.corruptedContainer(detail: "表の列数が不整合です") }
         var result = Table(columnWidths:widths,rowHeights:heights,rows:rows,styleID:node.child("tblPr")?.child("tableStyleId")?.text)
         let flags = ["firstRow","lastRow","firstCol","lastCol","bandRow","bandCol"]
         if let pr = node.child("tblPr") {
@@ -491,7 +491,7 @@ struct PPTXReader {
 extension PPTXCodec: SlideReadingCodec {
     package func openSlides(_ data: Data, options: ReadOptions) throws -> any PresentationSlideSource {
         let reader = try PPTXReader(data,options:options)
-        guard reader.package.format == format else { throw SlideError.unknownFormat }
+        guard reader.package.format == format else { throw SlideError.unrecognizedFormat }
         let (_,size,list,_) = try reader.header()
         return PPTXSlideSource(data:data,package:reader.package,options:options,
             summary:.init(format:format,size:size,slideCount:list.count,metadata:try reader.metadata(),parts:reader.package.parts),list:list)
@@ -506,14 +506,14 @@ private struct PPTXSlideSource: PresentationSlideSource {
     let list: [(String,String)]
     var slideDescriptors: [SlideDescriptor] { list.enumerated().map { .init(id:$0.element.0,index:$0.offset) } }
     func slide(at index: Int) throws -> SlideReadResult {
-        guard list.indices.contains(index) else { throw SlideError.invalidModel("reader index範囲外") }
+        guard list.indices.contains(index) else { throw SlideError.invalidModel(detail: "reader index範囲外") }
         let reader = try PPTXReader(data,options:options,package:package)
         var conversion = reader.conversion
         let slide = try reader.modelSlide(id:list[index].0,path:list[index].1,conversion:&conversion)
         return .init(slide:slide,warnings:reader.warnings.result)
     }
     func nativeDetails(at index: Int) throws -> NativeDetails.Slide? {
-        guard list.indices.contains(index) else { throw SlideError.invalidModel("reader index範囲外") }
+        guard list.indices.contains(index) else { throw SlideError.invalidModel(detail: "reader index範囲外") }
         return try PPTXReader(data,options:options,package:package,collectsDetails:true).readSlide(id:list[index].0,path:list[index].1)
     }
     func asset(at path: String) throws -> Data { try package.archive.read(path) }
@@ -523,7 +523,7 @@ private struct PPTXSlideSource: PresentationSlideSource {
 extension PPTXCodec: FileSlideReadingCodec {
     package func openSlides(contentsOf url: URL, options: ReadOptions, cacheBytes: Int) throws -> any PresentationSlideSource {
         let package = try OPCPackage(archive: PackageArchive(contentsOf: url, limits: options.limits, cacheBytes: cacheBytes), limits: options.limits)
-        guard package.format == format else { throw SlideError.unknownFormat }
+        guard package.format == format else { throw SlideError.unrecognizedFormat }
         let reader = try PPTXReader(Data(), options: options, package: package)
         let (_, size, list, _) = try reader.header()
         return try PPTXSlideSource(data: Data(), package: package, options: options, summary: .init(format: format, size: size, slideCount: list.count, metadata: reader.metadata(), parts: package.parts), list: list)

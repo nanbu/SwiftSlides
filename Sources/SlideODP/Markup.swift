@@ -121,7 +121,7 @@ final class ODFStyles {
 /// 書き出しに使う字句。
 enum ODFValue {
     static func number(_ value: Double) throws -> String {
-        guard value.isFinite, abs(value) < 1e12 else { throw SlideError.invalidModel("ODPに書けない数値です") }
+        guard value.isFinite, abs(value) < 1e12 else { throw SlideError.invalidModel(detail: "ODPに書けない数値です") }
         let rounded = (value * 100_000).rounded() / 100_000
         if rounded == rounded.rounded() { return String(Int64(rounded)) }
         var text = String(format: "%.5f", locale: Locale(identifier: "en_US_POSIX"), rounded)

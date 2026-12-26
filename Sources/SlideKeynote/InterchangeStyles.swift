@@ -48,7 +48,7 @@ final class KIFContext {
     // MARK: 色と塗り
 
     func color(_ value: Color, opacity: Double = 1) throws -> KIFValue {
-        guard let c = palette.resolve(value) else { throw SlideError.invalidModel("色を決められません") }
+        guard let c = palette.resolve(value) else { throw SlideError.invalidModel(detail: "色を決められません") }
         if !value.isPlainRGB { note("テーマの色と色の変換を、RGBの値にします", feature: "PNT-002") }
         func unit(_ v: Double) -> KIFValue { .number(max(0, min(1, v))) }
         return .one("rgba", .object(["red": unit(c.red), "green": unit(c.green), "blue": unit(c.blue), "alpha": unit(c.alpha * opacity), "color_space": "srgb"]))
@@ -62,7 +62,7 @@ final class KIFContext {
         case .group: lose("PNT-003", "親のグループの塗りを引き継げません", element: element); return Self.clear
         case .solid(let color): return .one("color", try self.color(color))
         case .gradient(let gradient):
-            guard gradient.stops.count >= 2, gradient.stops.allSatisfy({ (0...1).contains($0.position) }) else { throw SlideError.invalidModel("グラデーションには、0〜1の位置の色が2つ以上必要です") }
+            guard gradient.stops.count >= 2, gradient.stops.allSatisfy({ (0...1).contains($0.position) }) else { throw SlideError.invalidModel(detail: "グラデーションには、0〜1の位置の色が2つ以上必要です") }
             let stops = try gradient.stops.sorted { $0.position < $1.position }.map { KIFValue.object(["fraction": .number($0.position), "color": try color($0.color)]) }
             let flavor: KIFValue
             switch gradient.kind {
@@ -76,7 +76,7 @@ final class KIFContext {
             return .one("gradient", .object(["stops": .array(stops), "flavor": flavor, "opacity": 1]))
         case .pattern(let pattern):
             lose("PNT-005", "模様の塗りを、前景と背景を混ぜた単色にします", element: element, substituted: true)
-            guard let a = palette.resolve(pattern.foreground), let b = palette.resolve(pattern.background) else { throw SlideError.invalidModel("色を決められません") }
+            guard let a = palette.resolve(pattern.foreground), let b = palette.resolve(pattern.background) else { throw SlideError.invalidModel(detail: "色を決められません") }
             func mix(_ x: Double, _ y: Double) -> KIFValue { .number(max(0, min(1, (x + y) / 2))) }
             return .one("color", .one("rgba", .object(["red": mix(a.red, b.red), "green": mix(a.green, b.green), "blue": mix(a.blue, b.blue), "alpha": mix(a.alpha, b.alpha), "color_space": "srgb"])))
         case .image(let fill):
@@ -114,16 +114,16 @@ final class KIFContext {
         }
         if case .solid = value.fill {} else { lose("PNT-007", "単色でない線を、単色にします", element: element, substituted: true) }
         let width = value.width ?? 0.75
-        guard width >= 0, width.isFinite else { throw SlideError.invalidModel("線の太さが不正です") }
+        guard width >= 0, width.isFinite else { throw SlideError.invalidModel(detail: "線の太さが不正です") }
         if width > 100 { lose("PNT-007", "線の太さを、上限の100ポイントにします", element: element, substituted: true) }
         let pattern: KIFValue
         switch value.dash {
         case .solid: pattern = "solid"
-        case .dot, .sysDot: pattern = "round_dash"
-        case .sysDash: pattern = "short_dash"
+        case .dot, .systemDot: pattern = "round_dash"
+        case .systemDash: pattern = "short_dash"
         case .dash: pattern = "medium_dash"
-        case .lgDash: pattern = "long_dash"
-        case .dashDot, .lgDashDot, .lgDashDotDot, .sysDashDot, .sysDashDotDot: pattern = "medium_dash"; lose("PNT-007", "一点鎖線と二点鎖線を、破線にします", element: element, substituted: true)
+        case .longDash: pattern = "long_dash"
+        case .dashDot, .longDashDot, .longDashDotDot, .systemDashDot, .systemDashDotDot: pattern = "medium_dash"; lose("PNT-007", "一点鎖線と二点鎖線を、破線にします", element: element, substituted: true)
         }
         if value.cap != nil || value.join != nil { note("線の端と角の形は残りません", feature: "PNT-007", element: element) }
         return .one("line", .object(["color": try color(line), "width": .number(max(0.25, min(100, width))), "pattern": pattern]))
@@ -133,8 +133,8 @@ final class KIFContext {
     }
     func shadow(_ value: Shadow?, feature: FeatureID, element: String) throws -> KIFValue {
         guard let value else { return "none" }
-        guard let c = palette.resolve(value.color) else { throw SlideError.invalidModel("色を決められません") }
-        guard value.distance.isFinite, value.blurRadius.isFinite, value.distance >= 0, value.blurRadius >= 0 else { throw SlideError.invalidModel("影の値が不正です") }
+        guard let c = palette.resolve(value.color) else { throw SlideError.invalidModel(detail: "色を決められません") }
+        guard value.distance.isFinite, value.blurRadius.isFinite, value.distance >= 0, value.blurRadius >= 0 else { throw SlideError.invalidModel(detail: "影の値が不正です") }
         if value.scaleX != 1 || value.scaleY != 1 || value.distance > 50 || value.blurRadius > 100 { lose(feature, "影の拡大と、50ポイントを超える距離・100ポイントを超えるぼかしは残りません", element: element, substituted: true) }
         var opaque = value.color; if c.alpha > 0 { opaque = value.color.opacity(1) }
         return .one("dropShadow", .object(["angle": try Self.counterclockwise(value.angle), "offset": .number(min(50, value.distance)), "radius": .number(min(100, value.blurRadius)), "opacity": .number(max(0, min(1, c.alpha))), "color": try color(opaque)]))
@@ -162,7 +162,7 @@ final class KIFContext {
         return .object(["position": .point(.init(x: center.x - w / 2, y: center.y - h / 2)), "size": .size(size), "angle": try counterclockwise(turn), "flip_horizontally": .bool(flipH != flipV)])
     }
     func geometry(_ element: Element) throws -> KIFValue {
-        guard let f = element.frame else { throw SlideError.invalidModel("要素の位置がありません: \(element.id)") }
+        guard let f = element.frame else { throw SlideError.invalidModel(detail: "要素の位置がありません: \(element.id)") }
         return try Self.geometry(center: .init(x: f.midX, y: f.midY), size: f.size, rotation: element.rotation, flipH: element.isFlippedHorizontally, flipV: element.isFlippedVertically)
     }
 }

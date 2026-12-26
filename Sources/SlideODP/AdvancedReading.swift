@@ -8,7 +8,7 @@ extension ODPPageParser {
         let path=try OPCPackage.resolve(href,from:"content.xml")
         if archive.entries[path] != nil { return .init(relationshipID:href,path:path) }
         let object=path.hasSuffix("/") ? path+"content.xml" : path+"/content.xml"
-        guard archive.entries[object] != nil else { throw SlideError.missingPart(path) }
+        guard archive.entries[object] != nil else { throw SlideError.missingPart(path: path) }
         return .init(relationshipID:href,path:object)
     }
     func nativeFeature(_ node: MarkupNode) throws -> NativeFeatureDescriptor {
@@ -29,7 +29,7 @@ extension ODPPageParser {
                 guard let href=node.odf(ODF.xlink,"href") else {
                     // 時間指定の音は、対象の要素が持つ資源を鳴らすことがある。
                     if node.namespace == ODF.anim { return }
-                    throw SlideError.corruptedPackage("ODP media参照なし")
+                    throw SlideError.corruptedContainer(detail: "ODP media参照なし")
                 }
                 let ref=try reference(href),mime=node.odf(ODF.draw,"mime-type") ?? ref.path.flatMap { contentTypes[$0] }
                 let kind:MediaReference.Kind = node.name == "audio" || node.name == "sound" || mime?.hasPrefix("audio/") == true ? .audio : mime?.hasPrefix("video/") == true ? .video : .media

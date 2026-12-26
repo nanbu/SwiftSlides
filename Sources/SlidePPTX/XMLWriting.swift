@@ -65,7 +65,7 @@ struct PPTXXML {
 
     static func emu(_ value: Double) -> String { String(Int64((value * 12_700).rounded())) }
     static func scaled(_ value: Double, _ scale: Double, _ range: ClosedRange<Double>, _ name: String) throws -> String {
-        guard value.isFinite, range.contains(value) else { throw SlideError.invalidModel("\(name)が範囲外です") }
+        guard value.isFinite, range.contains(value) else { throw SlideError.invalidModel(detail: "\(name)が範囲外です") }
         return String(Int64((value * scale).rounded()))
     }
     private static let lengths = 0.0...1e10
@@ -78,10 +78,10 @@ struct PPTXXML {
         let value = color.colorValue, node: MarkupNode
         switch value.base {
         case .sRGB(let hex):
-            guard hex.utf8.count == 6, hex.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }) else { throw SlideError.invalidModel("RGBは6桁の16進数です") }
+            guard hex.utf8.count == 6, hex.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }) else { throw SlideError.invalidModel(detail: "RGBは6桁の16進数です") }
             node = a("srgbClr", ["val": hex])
         case .scheme(let name):
-            guard ThemeColors.slots.contains(where: { $0.0 == name }) || ["bg1", "bg2", "tx1", "tx2", "phClr"].contains(name) else { throw SlideError.invalidModel("未知のテーマ色") }
+            guard ThemeColors.slots.contains(where: { $0.0 == name }) || ["bg1", "bg2", "tx1", "tx2", "phClr"].contains(name) else { throw SlideError.invalidModel(detail: "未知のテーマ色") }
             node = a("schemeClr", ["val": name])
         case .system(let name, let fallback): try ModelValidation.string(name); node = a("sysClr", ["val": name, "lastClr": fallback])
         case .preset(let name): try ModelValidation.string(name); node = a("prstClr", ["val": name])
@@ -89,7 +89,7 @@ struct PPTXXML {
         case .hsl(let hue, let saturation, let luminance): node = try a("hslClr", ["hue": Self.scaled(hue, 60_000, 0...360, "色相"), "sat": percent(saturation), "lum": percent(luminance)])
         }
         for transform in value.transforms {
-            guard [NS.a, NS.strictA].contains(transform.namespace), transform.name.wholeMatch(of: /[A-Za-z]+/) != nil, transform.value?.wholeMatch(of: /-?\d+(\.\d+)?%?/) != nil || transform.value == nil else { throw SlideError.invalidModel("色変換が不正です") }
+            guard [NS.a, NS.strictA].contains(transform.namespace), transform.name.wholeMatch(of: /[A-Za-z]+/) != nil, transform.value?.wholeMatch(of: /-?\d+(\.\d+)?%?/) != nil || transform.value == nil else { throw SlideError.invalidModel(detail: "色変換が不正です") }
             node.content.append(.node(a(transform.name, ["val": transform.value])))
         }
         return node
@@ -99,8 +99,8 @@ struct PPTXXML {
         if new.fill == .none {
             node.content = [.node(a("noFill"))]; node.set("w", try new.width.map { try Self.scaled($0, 12_700, Self.lengths, "線の幅") }); return
         }
-        guard new.fill != .group else { throw SlideError.invalidModel("線にグループの塗りは使えません") }
-        if case .image = new.fill { throw SlideError.invalidModel("線に画像の塗りは使えません") }
+        guard new.fill != .group else { throw SlideError.invalidModel(detail: "線にグループの塗りは使えません") }
+        if case .image = new.fill { throw SlideError.invalidModel(detail: "線に画像の塗りは使えません") }
         let old = old.flatMap { $0.fill == .none ? nil : $0 }
         if old?.fill != new.fill { try patchFill(node, from: old?.fill, to: new.fill, order: Self.lineOrder) }
         if old == nil || old?.width != new.width { node.set("w", try new.width.map { try Self.scaled($0, 12_700, Self.lengths, "線の幅") }) }
@@ -140,7 +140,7 @@ struct PPTXXML {
         switch value.kind {
         case .path(let path): return try pathGeometry(path)
         case .preset(let name, let adjustments):
-            guard Self.validPresets.contains(name) else { throw SlideError.invalidModel(name.isEmpty ? "新しい図形には形の指定が必要です" : "未知の図形プリセット: \(name)") }
+            guard Self.validPresets.contains(name) else { throw SlideError.invalidModel(detail: name.isEmpty ? "新しい図形には形の指定が必要です" : "未知の図形プリセット: \(name)") }
             let list = a("avLst"); try patchAdjustments(list, from: [:], to: adjustments)
             return a("prstGeom", ["prst": name], [list])
         }
@@ -148,7 +148,7 @@ struct PPTXXML {
     func patchAdjustments(_ list: MarkupNode, from old: [String: Double], to new: [String: Double]) throws {
         list.content.removeAll { if case .node(let node) = $0, let name = node.attr("name") { old[name] != nil && new[name] == nil } else { false } }
         for (name, value) in new.sorted(by: { $0.key < $1.key }) where old[name] != value {
-            guard name.wholeMatch(of: /[A-Za-z][A-Za-z0-9]*/) != nil else { throw SlideError.invalidModel("調整値の名前が不正です") }
+            guard name.wholeMatch(of: /[A-Za-z][A-Za-z0-9]*/) != nil else { throw SlideError.invalidModel(detail: "調整値の名前が不正です") }
             let formula = "val " + (try Self.scaled(value, 1, -2_147_483_648...2_147_483_647, "図形の調整値"))
             if let guide = list.named("gd").first(where: { $0.attr("name") == name }) { guide.set("fmla", formula) } else { list.content.append(.node(a("gd", ["name": name, "fmla": formula]))) }
         }
@@ -164,7 +164,7 @@ struct PPTXXML {
         if old.italic != new.italic { node.set("i", new.italic.map(Self.flag)) }
         if old.underline != new.underline {
             let names: Set<String> = ["none", "words", "sng", "dbl", "heavy", "dotted", "dottedHeavy", "dash", "dashHeavy", "dashLong", "dashLongHeavy", "dotDash", "dotDashHeavy", "dotDotDash", "dotDotDashHeavy", "wavy", "wavyHeavy", "wavyDbl"]
-            guard new.underline.map({ names.contains($0.rawValue) }) ?? true else { throw SlideError.invalidModel("未知の下線です") }
+            guard new.underline.map({ names.contains($0.rawValue) }) ?? true else { throw SlideError.invalidModel(detail: "未知の下線です") }
             node.set("u", new.underline?.rawValue)
         }
         if old.strikethrough != new.strikethrough { node.set("strike", new.strikethrough.map { switch $0 { case .none: "noStrike"; case .single: "sngStrike"; case .double: "dblStrike" } }) }

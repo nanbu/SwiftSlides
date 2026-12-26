@@ -5,7 +5,7 @@ import SlideCore
 enum WorkbookValue: Equatable {
     case text(String), number(Double), date(Double)
     static func number(_ value: Double) throws -> String {
-        guard value.isFinite else { throw SlideError.invalidModel("チャート: 数値が有限ではありません") }
+        guard value.isFinite else { throw SlideError.invalidModel(detail: "チャート: 数値が有限ではありません") }
         return value == value.rounded() && abs(value) < 1e15 ? String(Int64(value)) : "\(value)"
     }
     /// キャッシュに書く字句。
@@ -44,7 +44,7 @@ struct WorkbookBuilder {
     func data() throws -> Data {
         var strings: [String] = [], indices: [String: Int] = [:], rows = "", references = 0
         for (row, columns) in cells.sorted(by: { $0.key < $1.key }) {
-            guard row <= 1_048_576, columns.keys.allSatisfy({ $0 <= 16_384 }) else { throw SlideError.limitExceeded("埋込ブックの行数・列数") }
+            guard row <= 1_048_576, columns.keys.allSatisfy({ $0 <= 16_384 }) else { throw SlideError.limitExceeded(detail: "埋込ブックの行数・列数") }
             rows += "<row r=\"\(row)\">"
             for (column, value) in columns.sorted(by: { $0.key < $1.key }) {
                 let address = WorkbookData.address(row: row, column: column)
@@ -133,7 +133,7 @@ final class WorkbookEditor {
     }
     /// 一列または一行の範囲へ、同じ数の値を書く。表の列名が重複するときは書けず、falseを返す。
     func set(_ values: [WorkbookValue?], in range: WorkbookRange) throws -> Bool {
-        guard let path = path(range.sheet), let data = try tree(path).child("sheetData", ns: namespace) else { throw SlideError.unsafeEdit("埋込ブックのシートがありません") }
+        guard let path = path(range.sheet), let data = try tree(path).child("sheetData", ns: namespace) else { throw SlideError.unsafeEdit(detail: "埋込ブックのシートがありません") }
         let existing = try cells(path); changed.insert(path)
         for (address, value) in zip(range.addresses, values) {
             if let cell = existing[address] { try write(value, to: cell) } else if let value { let cell = make("c", ["r": address]); try write(value, to: cell); insert(cell, address, in: data) }

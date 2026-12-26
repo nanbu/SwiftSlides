@@ -99,7 +99,7 @@ func parallelReadingAPI(_ reader: SlideReader) async throws -> [SlideReadResult]
     return try await reader.readSlides(selection:.all,maxConcurrentReads:2)
 }
 func cacheBudgetAPI(_ url: URL, _ codecs: CodecSet) async throws -> SlideReader {
-    try await codecs.fileSlideReader(contentsOf:url,format:.pptx,cacheBudget:.init(totalBytes:8 << 20))
+    try await codecs.slideReader(contentsOf:url,format:.pptx,access:.fileBacked(cacheBudget:.init(totalBytes:8 << 20)))
 }
 func originalXMLNames(_ node: SourceXMLNode) -> (String, [String: String], [String: String]) {
     (node.qualifiedName, node.namespaceBindings, node.attributeNames)
@@ -138,7 +138,7 @@ precondition(saved.warnings.isEmpty)
 precondition(try codecs.slideReader(contentsOf: url, format: .pptx).summary.slideCount == 1)
 precondition(try codecs.read(contentsOf: url, format: .pptx).presentation.plainText == "consumer")
 precondition(try codecs.inspect(contentsOf: url, format: .pptx).slideCount == 1)
-precondition(try codecs.fileSlideReader(contentsOf: url, cacheBytes: 65536).slide(id: reader.slideDescriptors[0].id).slide.plainText == "consumer")
+precondition(try codecs.slideReader(contentsOf: url, access: .fileBacked(cacheBudget: .init(totalBytes: 65536))).slide(id: reader.slideDescriptors[0].id).slide.plainText == "consumer")
 '''
 
 ODP = '''

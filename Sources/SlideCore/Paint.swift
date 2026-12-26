@@ -123,7 +123,18 @@ public struct ImageFill: Sendable, Hashable, Codable {
 public enum Arrowhead: String, Sendable, Codable { case none, triangle, stealth, diamond, oval, arrow }
 /// 塗りを持つ線。幅はpt。
 public struct Stroke: Sendable, Hashable, Codable {
-    public enum Dash: String, Sendable, Codable { case solid, dot, dash, lgDash, dashDot, lgDashDot, lgDashDotDot, sysDash, sysDot, sysDashDot, sysDashDotDot }
+    /// 線種。`rawValue`はOOXMLの語。`system`の付く線種は、間隔の詰まった線になる。
+    public enum Dash: String, Sendable, Codable {
+        case solid, dot, dash
+        case longDash = "lgDash"
+        case dashDot
+        case longDashDot = "lgDashDot"
+        case longDashDotDot = "lgDashDotDot"
+        case systemDash = "sysDash"
+        case systemDot = "sysDot"
+        case systemDashDot = "sysDashDot"
+        case systemDashDotDot = "sysDashDotDot"
+    }
     public enum Cap: String, Sendable, Codable { case flat, round, square }
     public enum Join: Sendable, Hashable, Codable { case round, bevel, miter(limit: Double?) }
     public var fill: Fill

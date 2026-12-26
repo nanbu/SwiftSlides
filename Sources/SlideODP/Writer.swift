@@ -22,7 +22,7 @@ struct ODPWriter {
 
     private func create(_ source: PortableDocument, _ context: ODPWritingContext) throws {
         let p = source.presentation
-        guard !p.slides.isEmpty else { throw SlideError.invalidModel("ODPには、スライドが1枚以上必要です") }
+        guard !p.slides.isEmpty else { throw SlideError.invalidModel(detail: "ODPには、スライドが1枚以上必要です") }
         context.namePages(p.slides)
         // マスター。使うレイアウトを一つずつマスターページにする。
         var pages: [String: ODPMasterPage] = [:], order: [ODPMasterPage] = [], masterNodes: [ODFNode] = [], names: Set<String> = []
@@ -195,12 +195,12 @@ extension ODPWritingContext {
             default: properties["smil:type"] = "fade"; properties["smil:subtype"] = "crossfade"; lose("ANI-001", "画面切り替え\(effect.name)を、フェードにします", substituted: true)
             }
             if let after = transition.advancesAfter {
-                guard after >= .zero else { throw SlideError.invalidModel("画面切り替えの時間が負です") }
+                guard after >= .zero else { throw SlideError.invalidModel(detail: "画面切り替えの時間が負です") }
                 properties["presentation:transition-type"] = "automatic"; properties["presentation:duration"] = "PT\(try ODFValue.duration(after))S"
             }
             if !transition.advancesOnClick { lose("ANI-002", "クリックで進まない指定は残りません", substituted: true) }
             if let duration = transition.duration {
-                guard duration >= .zero else { throw SlideError.invalidModel("画面切り替えの時間が負です") }
+                guard duration >= .zero else { throw SlideError.invalidModel(detail: "画面切り替えの時間が負です") }
                 properties["presentation:transition-speed"] = duration < .seconds(1) ? "fast" : duration < .seconds(3) ? "medium" : "slow"
             }
             if let sound = transition.sound { children.append(ODFNode("presentation:sound", ["xlink:href": try reference(sound, folder: "Media"), "xlink:type": "simple", "xlink:show": "new", "xlink:actuate": "onRequest"])) }

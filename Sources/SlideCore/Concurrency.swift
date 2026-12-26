@@ -3,7 +3,7 @@
     _ inputs: [Input], maxConcurrent: Int,
     operation: @escaping @Sendable (Input) async throws -> Output
 ) async throws -> [Output] {
-    guard maxConcurrent > 0 else { throw SlideError.invalidModel("同時読取数は正の整数が必要です") }
+    guard maxConcurrent > 0 else { throw SlideError.invalidModel(detail: "同時読取数は正の整数が必要です") }
     try Task.checkCancellation()
     return try await withThrowingTaskGroup(of: (Int, Output).self) { group in
         defer { group.cancelAll() }

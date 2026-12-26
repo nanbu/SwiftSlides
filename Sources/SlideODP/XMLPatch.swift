@@ -15,7 +15,7 @@ struct XMLPatch {
     var isChanged: Bool { !edits.isEmpty }
     func ranges(_ nodes: [MarkupNode]) throws -> [Range<Int>] {
         let found = try XMLSubtreeIndex.ranges(bytes, selected: Set(nodes.compactMap(\.sourceElementIndex)))
-        return try nodes.map { guard let i = $0.sourceElementIndex, let range = found[i] else { throw SlideError.corruptedPackage("XML要素の位置がありません") }; return range }
+        return try nodes.map { guard let i = $0.sourceElementIndex, let range = found[i] else { throw SlideError.corruptedContainer(detail: "XML要素の位置がありません") }; return range }
     }
     func slice(_ range: Range<Int>) -> Data { bytes.subdata(in: range) }
     mutating func replace(_ range: Range<Int>, with data: Data) { edits.append((range, data)) }
@@ -25,7 +25,7 @@ struct XMLPatch {
         let range = try ranges([node])[0]
         if bytes[range.upperBound - 2] == UInt8(ascii: "/") { replace(range.upperBound - 2 ..< range.upperBound, with: Data(">\(children)</\(node.qualifiedName)>".utf8)) }
         else {
-            guard let end = bytes.range(of: Data("</".utf8), options: .backwards, in: range) else { throw SlideError.corruptedPackage("XML要素の終わりがありません") }
+            guard let end = bytes.range(of: Data("</".utf8), options: .backwards, in: range) else { throw SlideError.corruptedContainer(detail: "XML要素の終わりがありません") }
             replace(end.lowerBound..<end.lowerBound, with: Data(children.utf8))
         }
     }

@@ -45,7 +45,7 @@ package enum OOXMLEncryption {
     package static func decrypt(_ compound: Data, password: String, limits: PackageLimits) throws -> Data {
         let file = try CompoundFile(data: compound, limits: limits)
         let info = try file.stream("EncryptionInfo")
-        guard info.count >= 8 else { throw SlideError.corruptedPackage("EncryptionInfoが切断されています") }
+        guard info.count >= 8 else { throw SlideError.corruptedContainer(detail: "EncryptionInfoが切断されています") }
         let b = [UInt8](info.prefix(8))
         let major = LE.u16(b, 0), minor = LE.u16(b, 2)
         if [2,3,4].contains(major),minor == 2 { return try standard(info,package:file.stream("EncryptedPackage"),password:password,limits:limits) }
@@ -63,13 +63,13 @@ package enum OOXMLEncryption {
         let root = try MarkupNode.parse(xml, part: "EncryptionInfo", limits: limits)
         guard root.namespace == encryptionNamespace, root.name == "encryption",
               let kdNode = root.child("keyData", ns: encryptionNamespace),
-              let keys = root.child("keyEncryptors", ns: encryptionNamespace) else { throw SlideError.corruptedPackage("EncryptionInfoのroot/必須値が不正") }
+              let keys = root.child("keyEncryptors", ns: encryptionNamespace) else { throw SlideError.corruptedContainer(detail: "EncryptionInfoのroot/必須値が不正") }
         let candidates = keys.children.filter { $0.namespace == encryptionNamespace && $0.name == "keyEncryptor" && $0.attr("uri") == passwordKeyEncryptor }
         guard candidates.count == 1, let ekNode = candidates[0].child("encryptedKey", ns: passwordKeyEncryptor) else { throw SlideError.unsupportedEncryption(detail: "パスワード以外のkey encryptor") }
         let kd = kdNode.attributes, ek = ekNode.attributes
         let integrity = root.child("dataIntegrity", ns: encryptionNamespace)?.attributes
         func base64(_ s: String?, _ what: String) throws -> Data {
-            guard let s, let d = Data(base64Encoded: s) else { throw SlideError.corruptedPackage("EncryptionInfoの\(what)がbase64ではありません") }
+            guard let s, let d = Data(base64Encoded: s) else { throw SlideError.corruptedContainer(detail: "EncryptionInfoの\(what)がbase64ではありません") }
             return d
         }
         func hash(_ s: String?) throws -> Hash {
@@ -77,7 +77,7 @@ package enum OOXMLEncryption {
             return h
         }
         func integer(_ attrs:[String:String],_ key:String) throws -> Int {
-            guard let raw=attrs[key],let value=Int(raw),value >= 0 else { throw SlideError.corruptedPackage("EncryptionInfoの\(key)が不正です") };return value
+            guard let raw=attrs[key],let value=Int(raw),value >= 0 else { throw SlideError.corruptedContainer(detail: "EncryptionInfoの\(key)が不正です") };return value
         }
         var p = Parameters()
         guard kd["cipherAlgorithm"]?.uppercased() == "AES", ek["cipherAlgorithm"]?.uppercased() == "AES" else { throw SlideError.unsupportedEncryption(detail: "暗号cipher方式\(kd["cipherAlgorithm"] ?? "?")") }
@@ -91,7 +91,7 @@ package enum OOXMLEncryption {
             p.encryptedHmacValue = try base64(i["encryptedHmacValue"], "encryptedHmacValue")
         }
         p.spinCount = try integer(ek,"spinCount")
-        guard p.spinCount <= 1_000_000 else { throw SlideError.limitExceeded("EncryptionInfoのhash反復回数") }
+        guard p.spinCount <= 1_000_000 else { throw SlideError.limitExceeded(detail: "EncryptionInfoのhash反復回数") }
         p.passwordSalt = try base64(ek["saltValue"], "password salt")
         p.passwordHash = try hash(ek["hashAlgorithm"])
         p.passwordKeyBits = try integer(ek,"keyBits")
@@ -110,7 +110,7 @@ package enum OOXMLEncryption {
               p.encryptedVerifierHashValue.count == rounded(p.passwordHash.size),
               p.encryptedKeyValue.count == rounded(p.keyBits / 8),
               p.encryptedHmacKey == nil || p.encryptedHmacKey?.count == rounded(p.keyDataHash.size),
-              p.encryptedHmacValue == nil || p.encryptedHmacValue?.count == rounded(p.keyDataHash.size) else { throw SlideError.corruptedPackage("EncryptionInfoのsalt/hash/暗号値の長さが不正") }
+              p.encryptedHmacValue == nil || p.encryptedHmacValue?.count == rounded(p.keyDataHash.size) else { throw SlideError.corruptedContainer(detail: "EncryptionInfoのsalt/hash/暗号値の長さが不正") }
         return p
     }
 
@@ -157,16 +157,16 @@ package enum OOXMLEncryption {
         let hmacKey = try aes.decryptCBC(encryptedHmacKey, iv: iv(params.keyDataHash.hash(params.keyDataSalt + Data(hmacKeyKey)), blockSize: params.blockSize)).prefix(params.keyDataHash.size)
         let stored = try aes.decryptCBC(encryptedHmacValue, iv: iv(params.keyDataHash.hash(params.keyDataSalt + Data(hmacValueKey)), blockSize: params.blockSize)).prefix(params.keyDataHash.size)
         let computed = params.keyDataHash.hmac(package, key: hmacKey)
-        guard computed == stored else { throw SlideError.corruptedPackage("暗号packageの整合性検査に失敗しました") }
+        guard computed == stored else { throw SlideError.corruptedContainer(detail: "暗号packageの整合性検査に失敗しました") }
     }
 
     static func decryptPackage(_ package: Data, key: Data, params: Parameters, limit: Int) throws -> Data {
-        guard package.count >= 8 else { throw SlideError.corruptedPackage("EncryptedPackageが切断されています") }
+        guard package.count >= 8 else { throw SlideError.corruptedContainer(detail: "EncryptedPackageが切断されています") }
         let declared = LE.u64([UInt8](package.prefix(8)), 0)
-        guard limit >= 0, declared <= UInt64(min(limit,Int.max-15)) else { throw SlideError.limitExceeded("復号packageサイズ") }
+        guard limit >= 0, declared <= UInt64(min(limit,Int.max-15)) else { throw SlideError.limitExceeded(detail: "復号packageサイズ") }
         let size = Int(declared)
         let body = package.dropFirst(8)
-        guard body.count == (size+15)/16*16 else { throw SlideError.corruptedPackage("EncryptedPackageの宣言長と暗号長が一致しません") }
+        guard body.count == (size+15)/16*16 else { throw SlideError.corruptedContainer(detail: "EncryptedPackageの宣言長と暗号長が一致しません") }
         let aes = try AES(key: key)
         var out = Data(capacity: size)
         var segment = 0

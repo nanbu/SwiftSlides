@@ -41,7 +41,7 @@ extension Slide {
         let comment = SlideComment(text, author: author, created: created, anchor: anchor); comments.append(comment); return comment.id
     }
     @discardableResult public mutating func editComment<R>(id: String, _ body: (inout SlideComment) throws -> R) throws -> R {
-        guard let index = comments.firstIndex(where: { $0.id == id }) else { throw SlideError.invalidModel("コメントがありません: \(id)") }
+        guard let index = comments.firstIndex(where: { $0.id == id }) else { throw SlideError.invalidModel(detail: "コメントがありません: \(id)") }
         var comment = comments[index]; let result = try body(&comment); comments[index] = comment; return result
     }
 }

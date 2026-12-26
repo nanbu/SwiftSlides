@@ -40,10 +40,10 @@ extension GeometryEvaluator {
     /// guideは宣言順で解決し、前方参照・循環・未知演算を拒否する。
     public static func evaluate(_ geometry: CustomGeometry, width: Double, height: Double,
                                 adjustments overrides: [String: Double] = [:], maxOperations: Int = 100_000) throws -> CustomGeometryEvaluation {
-        guard width.isFinite, height.isFinite, width >= 0, height >= 0, maxOperations > 0 else { throw SlideError.invalidModel("DrawingML geometryの寸法/予算") }
+        guard width.isFinite, height.isFinite, width >= 0, height >= 0, maxOperations > 0 else { throw SlideError.invalidModel(detail: "DrawingML geometryの寸法/予算") }
         var remaining = maxOperations
-        func charge() throws { try OperationCancellation.check(); remaining -= 1; guard remaining >= 0 else { throw SlideError.limitExceeded("DrawingML geometry評価予算") } }
-        func finite(_ n: Double) throws -> Double { guard n.isFinite else { throw SlideError.invalidModel("非有限DrawingML geometry結果") }; return n }
+        func charge() throws { try OperationCancellation.check(); remaining -= 1; guard remaining >= 0 else { throw SlideError.limitExceeded(detail: "DrawingML geometry評価予算") } }
+        func finite(_ n: Double) throws -> Double { guard n.isFinite else { throw SlideError.invalidModel(detail: "非有限DrawingML geometry結果") }; return n }
         let ss = min(width, height), ls = max(width, height), circle = 21_600_000.0
         var values: [String: Double] = ["l": 0, "t": 0, "r": width, "b": height, "w": width, "h": height, "hc": width / 2, "vc": height / 2, "ss": ss, "ls": ls]
         for divisor in [2, 3, 4, 5, 6, 8, 10, 12, 16, 32] {
@@ -54,7 +54,7 @@ extension GeometryEvaluator {
         for (name, n) in ["3cd4": 3 * circle / 4, "3cd8": 3 * circle / 8, "5cd8": 5 * circle / 8, "7cd8": 7 * circle / 8] { values[name] = n }
         func operand(_ text: String) throws -> Double {
             try charge()
-            guard let n = Double(text) ?? values[text] else { throw SlideError.invalidModel("未解決DrawingML guide: \(text)") }
+            guard let n = Double(text) ?? values[text] else { throw SlideError.invalidModel(detail: "未解決DrawingML guide: \(text)") }
             return try finite(n)
         }
         let arity = ["*/": 3, "+-": 3, "+/": 3, "?:": 3, "abs": 1, "at2": 2, "cat2": 3, "cos": 2, "max": 2, "min": 2, "mod": 3, "pin": 3, "sat2": 3, "sin": 2, "sqrt": 1, "tan": 2, "val": 1]
@@ -62,13 +62,13 @@ extension GeometryEvaluator {
         func formula(_ text: String) throws -> Double {
             try charge()
             let parts = text.split(whereSeparator: \.isWhitespace).map(String.init)
-            guard let op = parts.first, let n = arity[op], parts.count == n + 1 else { throw SlideError.invalidModel("DrawingML guide演算/引数数") }
+            guard let op = parts.first, let n = arity[op], parts.count == n + 1 else { throw SlideError.invalidModel(detail: "DrawingML guide演算/引数数") }
             let a = try parts.dropFirst().map(operand), x = a[0], y = n > 1 ? a[1] : 0, z = n > 2 ? a[2] : 0
             let result: Double
             switch op {
-            case "*/": guard z != 0 else { throw SlideError.invalidModel("DrawingML guideの0除算") }; result = x * y / z
+            case "*/": guard z != 0 else { throw SlideError.invalidModel(detail: "DrawingML guideの0除算") }; result = x * y / z
             case "+-": result = x + y - z
-            case "+/": guard z != 0 else { throw SlideError.invalidModel("DrawingML guideの0除算") }; result = (x + y) / z
+            case "+/": guard z != 0 else { throw SlideError.invalidModel(detail: "DrawingML guideの0除算") }; result = (x + y) / z
             case "?:": result = x > 0 ? y : z
             case "abs": result = abs(x)
             case "at2": result = atan2(y, x) / toRadians
@@ -87,9 +87,9 @@ extension GeometryEvaluator {
             return try finite(result)
         }
         var seen = Set(values.keys), adjustmentValues: [String: Double] = [:], guides: [String: Double] = [:]
-        guard Set(overrides.keys).isSubset(of: Set(geometry.adjustments.map(\.name))) else { throw SlideError.invalidModel("未知の調整値上書き") }
+        guard Set(overrides.keys).isSubset(of: Set(geometry.adjustments.map(\.name))) else { throw SlideError.invalidModel(detail: "未知の調整値上書き") }
         for guide in geometry.adjustments + geometry.guides {
-            guard !guide.name.isEmpty, seen.insert(guide.name).inserted else { throw SlideError.invalidModel("重複DrawingML guide") }
+            guard !guide.name.isEmpty, seen.insert(guide.name).inserted else { throw SlideError.invalidModel(detail: "重複DrawingML guide") }
             let adjustment = geometry.adjustments.contains { $0.name == guide.name }
             let n = try finite(adjustment ? overrides[guide.name] ?? formula(guide.formula) : formula(guide.formula))
             values[guide.name] = n
@@ -103,25 +103,25 @@ extension GeometryEvaluator {
         }
         var paths: [EvaluatedGeometryPath] = []
         for path in geometry.paths {
-            for dimension in [path.width, path.height].compactMap({ $0 }) { guard dimension.isFinite, dimension >= 0 else { throw SlideError.invalidModel("geometry path寸法") } }
+            for dimension in [path.width, path.height].compactMap({ $0 }) { guard dimension.isFinite, dimension >= 0 else { throw SlideError.invalidModel(detail: "geometry path寸法") } }
             var commands: [EvaluatedPathCommand] = [], current: PathPoint?, start: PathPoint?
             for command in path.commands {
                 try charge()
                 switch command {
                 case .move(let p): let p = try point(p); commands.append(.move(p)); current = p; start = p
-                case .line(let p): guard current != nil else { throw SlideError.invalidModel("move前のline") }; let p = try point(p); commands.append(.line(p)); current = p
-                case .quadratic(let c, let e): guard current != nil else { throw SlideError.invalidModel("move前のcurve") }; let e = try point(e); commands.append(try .quadratic(control: point(c), end: e)); current = e
-                case .cubic(let c1, let c2, let e): guard current != nil else { throw SlideError.invalidModel("move前のcurve") }; let e = try point(e); commands.append(try .cubic(control1: point(c1), control2: point(c2), end: e)); current = e
+                case .line(let p): guard current != nil else { throw SlideError.invalidModel(detail: "move前のline") }; let p = try point(p); commands.append(.line(p)); current = p
+                case .quadratic(let c, let e): guard current != nil else { throw SlideError.invalidModel(detail: "move前のcurve") }; let e = try point(e); commands.append(try .quadratic(control: point(c), end: e)); current = e
+                case .cubic(let c1, let c2, let e): guard current != nil else { throw SlideError.invalidModel(detail: "move前のcurve") }; let e = try point(e); commands.append(try .cubic(control1: point(c1), control2: point(c2), end: e)); current = e
                 case .arc(let wr, let hr, let st, let sw):
-                    guard let p = current else { throw SlideError.invalidModel("move前のarc") }
+                    guard let p = current else { throw SlideError.invalidModel(detail: "move前のarc") }
                     let rx = try operand(wr), ry = try operand(hr), a = try operand(st), sweep = try operand(sw)
-                    guard rx >= 0, ry >= 0 else { throw SlideError.invalidModel("負のarc半径") }
+                    guard rx >= 0, ry >= 0 else { throw SlideError.invalidModel(detail: "負のarc半径") }
                     let offset = ellipseOffset(rx: rx, ry: ry, angle: a), center = PathPoint(x: p.x - offset.x, y: p.y - offset.y)
                     let endOffset = ellipseOffset(rx: rx, ry: ry, angle: try finite(a + sweep))
                     let end = try PathPoint(x: finite(center.x + endOffset.x), y: finite(center.y + endOffset.y))
                     commands.append(.arc(.init(center: center, widthRadius: rx, heightRadius: ry, startAngle: a / 60_000, sweepAngle: sweep / 60_000, end: end))); current = end
-                case .close: guard let start else { throw SlideError.invalidModel("move前のclose") }; commands.append(.close); current = start
-                case .unsupported(let name): throw SlideError.unsupportedContainer("未対応path命令: \(name)")
+                case .close: guard let start else { throw SlideError.invalidModel(detail: "move前のclose") }; commands.append(.close); current = start
+                case .unsupported(let name): throw SlideError.unsupportedContainer(detail: "未対応path命令: \(name)")
                 }
             }
             paths.append(.init(width: path.width, height: path.height, fillMode: path.fillMode, stroke: path.stroke, extrusionOK: path.extrusionOK, commands: commands))

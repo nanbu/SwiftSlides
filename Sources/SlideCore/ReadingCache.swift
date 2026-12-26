@@ -14,7 +14,8 @@ public struct ReadingCacheStatistics: Sendable, Equatable {
 /// 返却モデルは呼出側が所有し、assetはcacheへ複製しない。RSS制限とは区別する。
 public struct ReaderCacheBudget: Sendable, Equatable {
     public let totalBytes: Int
-    public init(totalBytes: Int) { self.totalBytes = totalBytes }
+    /// 半分を圧縮されたbytes、残りを展開したパーツに使う。
+    public init(totalBytes: Int = 16 << 20) { self.totalBytes = totalBytes }
 }
 /// Lockは所有者が取る。辞書でslotを引き、配列内のリンクだけでLRU順を更新する。
 package struct LRUDataCache<Key: Hashable> {

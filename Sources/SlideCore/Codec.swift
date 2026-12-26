@@ -23,33 +23,48 @@ public enum PresentationFormat: String, Sendable, Codable, CaseIterable {
 }
 /// 解析・保存が成功できない理由。
 public enum SlideError: Error, Sendable, Equatable, CustomStringConvertible, LocalizedError {
-    case unknownFormat
+    /// 形式を判定できない。
+    case unrecognizedFormat
+    /// 使うcodecの組に、その形式が登録されていない。
     case noCodec(for: PresentationFormat)
-    case unsupportedContainer(String)
-    case corruptedPackage(String)
-    case invalidXML(part: String, detail: String)
-    case missingPart(String)
+    /// 形式は分かるが、この入れ物は開けない。
+    case unsupportedContainer(detail: String)
+    /// ZIPなどの入れ物、またはその中の構造が壊れている。
+    case corruptedContainer(detail: String)
+    /// パーツはあるが、XMLとして読めない。
+    case malformedPart(path: String, detail: String)
+    /// 必要なパーツがない。
+    case missingPart(path: String)
+    /// パーツどうしの参照が正しくない。
     case invalidRelationship(part: String, detail: String)
-    case limitExceeded(String)
-    case invalidModel(String)
+    /// `PackageLimits`などの上限を超えた。
+    case limitExceeded(detail: String)
+    /// 値やモデルが正しくない。
+    case invalidModel(detail: String)
+    /// 指定したIDのスライドがない。
     case slideNotFound(id: String)
+    /// 指定したIDの要素がない。
     case elementNotFound(id: String)
     /// 要素の種類が、編集しようとした種類と違う。
     case contentMismatch(expected: String, actual: String)
+    /// 保存する形式と、保存先の拡張子が合わない。
     case outputFormatMismatch(format: PresentationFormat, fileExtension: String)
-    case unsafeEdit(String)
+    /// 原本を保ったまま安全に保存できない編集。
+    case unsafeEdit(detail: String)
     /// 保存すると失う内容がある。すべての箇所を含む。
     case lossyWrite([SlideDiagnostic])
+    /// 保存計画を作った後に、原本・モデル・保存条件・codecが変わった。
     case stalePlan
     case wrongPassword
+    /// 対応していない暗号方式。
     case unsupportedEncryption(detail: String)
     public var description: String {
         switch self {
-        case .unknownFormat: "プレゼンテーションの形式を判定できません。"
+        case .unrecognizedFormat: "プレゼンテーションの形式を判定できません。"
         case .noCodec(let f): "\(f.rawValue) のコーデックは登録されていません。"
         case .unsupportedContainer(let s): "未対応のコンテナ: \(s)"
-        case .corruptedPackage(let s): "破損したパッケージ: \(s)"
-        case .invalidXML(let p,let s): "XMLの解析失敗 (\(p)): \(s)"
+        case .corruptedContainer(let s): "破損したパッケージ: \(s)"
+        case .malformedPart(let p,let s): "XMLの解析失敗 (\(p)): \(s)"
         case .missingPart(let p): "パーツがありません: \(p)"
         case .invalidRelationship(let p,let s): "不正な参照 (\(p)): \(s)"
         case .limitExceeded(let s): "制限を超えました: \(s)"

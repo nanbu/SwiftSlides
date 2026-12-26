@@ -5,7 +5,7 @@ private let chartNS = "urn:oasis:names:tc:opendocument:xmlns:chart:1.0"
 extension ODPPageParser {
     func chartObject(_ node:MarkupNode) throws -> Chart? {
         guard let href=node.odf(ODF.xlink,"href") else {
-            guard !node.children.isEmpty else { throw SlideError.corruptedPackage("ODP object参照なし") }
+            guard !node.children.isEmpty else { throw SlideError.corruptedContainer(detail: "ODP object参照なし") }
             return nil
         }
         let ref=try reference(href)
@@ -14,7 +14,7 @@ extension ODPPageParser {
         let root=try MarkupNode.parse(archive.read(path),part:path,limits:options.limits)
         guard let chart=root.child("body",ns:ODF.office)?.child("chart",ns:ODF.office)?.child("chart",ns:chartNS) else { return nil }
         let plot=chart.child("plot-area",ns:chartNS)
-        guard let plot else { throw SlideError.corruptedPackage("ODP chart plot-area不在") }
+        guard let plot else { throw SlideError.corruptedContainer(detail: "ODP chart plot-area不在") }
         let stylePath = (path as NSString).deletingLastPathComponent + "/styles.xml"
         let styleRoot = try archive.entries[stylePath].map { _ in try MarkupNode.parse(archive.read(stylePath), part: stylePath, limits: options.limits) } ?? root
         let chartStyles = try ODPStyleIndex(content: root, styles: styleRoot === root ? MarkupNode(name: "document-styles", namespace: ODF.office, qualifiedName: "office:document-styles") : styleRoot, limits: options.limits)
@@ -25,10 +25,10 @@ extension ODPPageParser {
         }
         func numeric(_ props: [String: String], _ name: String) throws -> Double? {
             guard let raw = props[ODF.key(chartNS, name)] else { return nil }
-            guard let n = Double(raw), n.isFinite else { throw SlideError.corruptedPackage("ODP chart数値: \(name)") }; return n
+            guard let n = Double(raw), n.isFinite else { throw SlideError.corruptedContainer(detail: "ODP chart数値: \(name)") }; return n
         }
         func chartFlag(_ props: [String: String], _ name: String) throws -> Bool? {
-            guard let raw = props[ODF.key(chartNS, name)] else { return nil }; guard ["true", "false", "1", "0"].contains(raw) else { throw SlideError.corruptedPackage("ODP chart真偽値") }; return raw == "true" || raw == "1"
+            guard let raw = props[ODF.key(chartNS, name)] else { return nil }; guard ["true", "false", "1", "0"].contains(raw) else { throw SlideError.corruptedContainer(detail: "ODP chart真偽値") }; return raw == "true" || raw == "1"
         }
         /// 直接の書式。軸・系列の塗り、線、文字に使う。
         func own(_ node: MarkupNode?) -> ODPProperties {
@@ -150,9 +150,9 @@ extension ODPPageParser {
             let props = try properties(axis), dimension = axis.odf(chartNS, "dimension") ?? "", isDateAxis = isDate && dimension == "x"
             var value = try ChartAxis(kind: isDateAxis ? "dateAx" : dimension, id: axis.odf(chartNS, "name"), crossAxisID: nil, position: props[ODF.key(chartNS, "axis-position")], minimum: numeric(props, "minimum"), maximum: numeric(props, "maximum"), logarithmicBase: chartFlag(props, "logarithmic") == true ? 10 : nil,
                 numberFormat: nil, isDeleted: !isRound && chartFlag(props, "visible") == false ? true : nil, rawXML: axis.xml)
-            if let min = value.minimum, let max = value.maximum, min > max { throw SlideError.corruptedPackage("ODP chart軸min/max") }
+            if let min = value.minimum, let max = value.maximum, min > max { throw SlideError.corruptedContainer(detail: "ODP chart軸min/max") }
             let major = try numeric(props, "interval-major"), divisor = try numeric(props, "interval-minor-divisor")
-            if let major, major <= 0 { throw SlideError.corruptedPackage("ODP chart major unit") }; if let divisor, divisor <= 0 { throw SlideError.corruptedPackage("ODP chart minor divisor") }
+            if let major, major <= 0 { throw SlideError.corruptedContainer(detail: "ODP chart major unit") }; if let divisor, divisor <= 0 { throw SlideError.corruptedContainer(detail: "ODP chart minor divisor") }
             let position = props[ODF.key(chartNS, "axis-label-position")].flatMap { ["outside-start": "low", "outside-end": "high"][$0] }
             let labelPosition = try chartFlag(props, "display-label") == false && value.isDeleted != true ? "none" : position
             var isReversed = try chartFlag(props, "reverse-direction")
@@ -223,18 +223,18 @@ extension ODPPageParser {
             try OperationCancellation.check()
             var cells: [ODPChartCell?] = []
             for cell in row.children where cell.namespace == ODF.table && ["table-cell", "covered-table-cell"].contains(cell.name) {
-                let n = try repeated(cell, "number-columns-repeated"); guard n <= options.limits.maxTableCells - cells.count else { throw SlideError.limitExceeded("ODP tableセル数") }
+                let n = try repeated(cell, "number-columns-repeated"); guard n <= options.limits.maxTableCells - cells.count else { throw SlideError.limitExceeded(detail: "ODP tableセル数") }
                 let words = cell.children(ODF.text, "p").map(\.text).joined(separator: "\n"), type = cell.odf(ODF.office, "value-type")
                 let value = ["float", "percentage", "currency"].contains(type) ? cell.odf(ODF.office, "value") : type == "string" ? cell.odf(ODF.office, "string-value") : cell.odf(ODF.office, "date-value") ?? cell.odf(ODF.office, "boolean-value") ?? cell.odf(ODF.office, "time-value")
                 let text = value ?? words, levels = cell.children(ODF.text, "list").flatMap { $0.children(ODF.text, "list-item") }.map { $0.children(ODF.text, "p").map(\.text).joined(separator: "\n") }
                 let isNumber = type.map { $0 != "string" } ?? false
                 let bytes = text.utf8.count + levels.reduce(0) { $0 + $1.utf8.count }, remaining = min(options.limits.maxPartBytes, options.limits.maxExpandedBytes) - textBytes
-                guard bytes == 0 || n <= remaining / bytes else { throw SlideError.limitExceeded("ODP反復セル文字の展開予算") }
+                guard bytes == 0 || n <= remaining / bytes else { throw SlideError.limitExceeded(detail: "ODP反復セル文字の展開予算") }
                 textBytes += n * bytes
                 cells += Array(repeating: text.isEmpty || isNumber && Double(text)?.isFinite == false ? nil : .init(text: text, levels: levels), count: n)
             }
             let n = try repeated(row, "number-rows-repeated")
-            guard !cells.isEmpty, n <= (options.limits.maxTableCells - tableCells) / cells.count else { throw SlideError.limitExceeded("ODP table反復展開予算") }
+            guard !cells.isEmpty, n <= (options.limits.maxTableCells - tableCells) / cells.count else { throw SlideError.limitExceeded(detail: "ODP table反復展開予算") }
             tableCells += n * cells.count; rows += Array(repeating: cells, count: n)
         }
         return rows

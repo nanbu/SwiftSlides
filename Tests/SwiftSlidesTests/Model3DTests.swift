@@ -26,7 +26,7 @@ private func number(_ data: Data, _ path: [String], _ key: String) throws -> Dou
     return try #require(value.attr(key).flatMap(Double.init))
 }
 private func edit(_ p: inout Presentation, _ change: (inout Model3D) -> Void) throws {
-    guard case .model3D(var value) = p.slides[0].elements[0].content else { throw SlideError.invalidModel("3Dモデルではありません") }
+    guard case .model3D(var value) = p.slides[0].elements[0].content else { throw SlideError.invalidModel(detail: "3Dモデルではありません") }
     change(&value); p.slides[0].elements[0].content = .model3D(value)
 }
 

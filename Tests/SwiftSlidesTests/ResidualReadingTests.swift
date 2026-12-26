@@ -175,7 +175,7 @@ import SwiftSlides
         parts[themePath]=Data(theme.xml.utf8)
     }
     let p=try Presentation(data:data),slide=p.native.slides[0],element=slide.elements[0]
-    let read=try p.resolveElement(slideID:slide.id,elementID:element.id)
+    let read=try p.resolveElement(id: element.id, onSlide: slide.id)
     #expect(element.frame == nil)
     #expect(read.details.frame == .init(x:10,y:20,width:100,height:50))
     #expect(read.origins["frame"]?.kind == .layout)
@@ -198,7 +198,7 @@ import SwiftSlides
     root.descendants("sp").first?.child("spPr")?.content.append(.node(try MarkupNode.fragment("<a:effectLst/>")))
     directParts[path]=Data(root.xml.utf8)
     let cleared=try Presentation(data:ZIPWriter.write(directParts,compress:false))
-    let empty=try cleared.resolveElement(slideID:cleared.native.slides[0].id,elementID:cleared.native.slides[0].elements[0].id)
+    let empty=try cleared.resolveElement(id: cleared.native.slides[0].elements[0].id, onSlide: cleared.native.slides[0].id)
     #expect(empty.details.effects?.direct == [] && empty.origins["effects"]?.kind == .direct)
     // 解決不能な上位参照を継承元の値へ置き換えて成功扱いしない。
     let invalidShape=try #require(root.descendants("sp").first)
@@ -206,7 +206,7 @@ import SwiftSlides
     invalidShape.replace("style",with:try MarkupNode.fragment("<p:style><a:fillRef idx=\"999\"/><a:lnRef idx=\"999\"/><a:effectRef idx=\"999\"/></p:style>"))
     directParts[path]=Data(root.xml.utf8)
     let invalid=try Presentation(data:ZIPWriter.write(directParts,compress:false))
-    let unresolved=try invalid.resolveElement(slideID:invalid.native.slides[0].id,elementID:invalid.native.slides[0].elements[0].id)
+    let unresolved=try invalid.resolveElement(id: invalid.native.slides[0].elements[0].id, onSlide: invalid.native.slides[0].id)
     #expect(unresolved.details.fill == nil && unresolved.details.stroke == nil && unresolved.details.effects == nil)
     #expect(unresolved.origins["fill"] == nil && unresolved.origins["stroke"] == nil && unresolved.origins["effects"] == nil)
     #expect(unresolved.diagnostics.filter { $0.code == "styleUnresolved" && $0.message.contains("999") }.count == 3)
@@ -302,7 +302,7 @@ import SwiftSlides
         let masterPath="ppt/slideMasters/slideMaster1.xml",master=try MarkupNode.parse(parts[masterPath]!,part:masterPath,limits:.init())
         master.child("cSld")?.replace("bg",with:try MarkupNode.fragment("<p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></p:bgPr></p:bg>"));parts[masterPath]=Data(master.xml.utf8)
     }
-    let p=try Presentation(data:data),slide=p.native.slides[0],resolved=try p.resolveElement(slideID:slide.id,elementID:slide.elements[0].id)
+    let p=try Presentation(data:data),slide=p.native.slides[0],resolved=try p.resolveElement(id: slide.elements[0].id, onSlide: slide.id)
     #expect(resolved.element.stroke == Stroke.none && resolved.origins["stroke"]?.kind == .direct)
     #expect(resolved.background == Fill.none)
 }

@@ -94,7 +94,7 @@ extension Slide {
     @discardableResult public mutating func setContent(_ content: Element.Content, in placeholder: PlaceholderSelector) throws -> String {
         let id = try placeholderID(placeholder)
         try editElement(id: id) { element in
-            guard element.placeholder?.accepts(content) == true else { throw SlideError.invalidModel("この種類のプレースホルダーに\(content.name)は入れられません") }
+            guard element.placeholder?.accepts(content) == true else { throw SlideError.invalidModel(detail: "この種類のプレースホルダーに\(content.name)は入れられません") }
             element.content = content
             // 表とチャートは、枠の塗りと線を持てない。
             switch content { case .shape, .image, .media: break; default: element.fill = nil; element.stroke = nil; element.effects = nil }
@@ -108,7 +108,7 @@ extension Presentation {
     /// 日付・フッター・スライド番号の枠は、bodyの中で文字を入れたときだけ残す。
     @discardableResult public mutating func addSlide(layout selector: LayoutSelector = .blank, at index: Int? = nil, _ body: (inout Slide) throws -> Void = { _ in }) throws -> String {
         let layout = try layout(selector), position = index ?? slides.count
-        guard (0...slides.count).contains(position) else { throw SlideError.invalidModel("スライドを加える位置が範囲外です") }
+        guard (0...slides.count).contains(position) else { throw SlideError.invalidModel(detail: "スライドを加える位置が範囲外です") }
         var slide = Slide(elements: layout.elements.compactMap(\.emptyPlaceholder))
         try body(&slide)
         slide.layoutID = layout.id
@@ -126,7 +126,7 @@ extension Presentation {
         let position = try layoutPosition(selector)
         var candidate = masters[position.master].layouts[position.layout]; let id = candidate.id
         let result = try body(&candidate)
-        guard candidate.id == id else { throw SlideError.invalidModel("編集中のレイアウトのIDは変更できません") }
+        guard candidate.id == id else { throw SlideError.invalidModel(detail: "編集中のレイアウトのIDは変更できません") }
         masters[position.master].layouts[position.layout] = candidate
         return result
     }
@@ -138,8 +138,8 @@ extension Presentation {
                 if isMatch { matches.append((m, l)) }
             }
         }
-        guard let first = matches.first else { throw SlideError.invalidModel("該当するレイアウトがありません") }
-        if case .named = selector, matches.count > 1 { throw SlideError.invalidModel("同じ名前のレイアウトが複数あります。.idで指定してください") }
+        guard let first = matches.first else { throw SlideError.invalidModel(detail: "該当するレイアウトがありません") }
+        if case .named = selector, matches.count > 1 { throw SlideError.invalidModel(detail: "同じ名前のレイアウトが複数あります。.idで指定してください") }
         return first
     }
     /// 種類と番号が合うプレースホルダーを移す。移せない要素は、いまの位置と文字の書式を固定して残す。
@@ -176,7 +176,7 @@ extension Presentation {
             if original?.layoutID == id, originals?.contains(id) != true { return id }
             let isPlaceholder = { (element: Element) in element.placeholder != nil }
             if original != nil || (originals ?? Array(SlideMaster.standardLayoutIDs)).contains(id) || slide.elements.contains(where: isPlaceholder) {
-                throw SlideError.invalidModel("スライドが使うレイアウトが文書にありません")
+                throw SlideError.invalidModel(detail: "スライドが使うレイアウトが文書にありません")
             }
         } else if original != nil { return nil }
         if let blank = layouts.first(where: { $0.kind == .blank }) { return blank.id }
@@ -216,7 +216,7 @@ extension Element {
             if ratio > 1 { image.crop.left = inset; image.crop.right = inset } else { image.crop.top = inset; image.crop.bottom = inset }
             result.content = .image(image)
         case .table, .chart, .diagram:
-            guard let frame = inheritance.frame(of: placeholder) else { throw SlideError.invalidModel("プレースホルダーの位置がレイアウトにありません") }
+            guard let frame = inheritance.frame(of: placeholder) else { throw SlideError.invalidModel(detail: "プレースホルダーの位置がレイアウトにありません") }
             result.frame = frame
         default: break
         }
@@ -228,7 +228,7 @@ extension Element {
         var result = try placed(in: inheritance), sources = inheritance.sources(of: placeholder)
         result.placeholder = nil
         if result.frame == nil {
-            guard let source = sources.first(where: { $0.frame != nil }) else { throw SlideError.invalidModel("プレースホルダーの位置がレイアウトにありません") }
+            guard let source = sources.first(where: { $0.frame != nil }) else { throw SlideError.invalidModel(detail: "プレースホルダーの位置がレイアウトにありません") }
             result.frame = source.frame; result.rotation = source.rotation
             result.isFlippedHorizontally = source.isFlippedHorizontally; result.isFlippedVertically = source.isFlippedVertically
         }

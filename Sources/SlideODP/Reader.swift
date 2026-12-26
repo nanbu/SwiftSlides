@@ -34,32 +34,32 @@ struct ODPDocument: Sendable {
     init(_ data: Data, options: ReadOptions, archive supplied: PackageArchive? = nil) throws {
         self.data = data; self.options = options
         let archive = try supplied ?? (data.starts(with:[0x50,0x4b]) ? PackageArchive(data,limits:options.limits) : FlatODP.archive(data,limits:options.limits)); self.archive = archive
-        guard String(data:try archive.read("mimetype"),encoding:.utf8) == ODF.mime else { throw SlideError.unknownFormat }
+        guard String(data:try archive.read("mimetype"),encoding:.utf8) == ODF.mime else { throw SlideError.unrecognizedFormat }
         func tree(_ part: String, rootName: String) throws -> MarkupNode {
             let node = try MarkupNode.parse(archive.read(part),part:part,limits:options.limits)
             guard node.namespace == ODF.office, node.name == rootName,
-                  let version = node.odf(ODF.office,"version"), ["1.2","1.3","1.4"].contains(version) else { throw SlideError.unsupportedContainer("ODP root/version: \(part)") }
+                  let version = node.odf(ODF.office,"version"), ["1.2","1.3","1.4"].contains(version) else { throw SlideError.unsupportedContainer(detail: "ODP root/version: \(part)") }
             return node
         }
         let manifest = try MarkupNode.parse(archive.read("META-INF/manifest.xml"),part:"META-INF/manifest.xml",limits:options.limits)
-        guard manifest.namespace == ODF.manifest, manifest.name == "manifest" else { throw SlideError.corruptedPackage("不正なODF manifest") }
-        guard let mv = manifest.odf(ODF.manifest,"version"), ["1.2","1.3","1.4"].contains(mv) else { throw SlideError.unsupportedContainer("ODF manifest version") }
+        guard manifest.namespace == ODF.manifest, manifest.name == "manifest" else { throw SlideError.corruptedContainer(detail: "不正なODF manifest") }
+        guard let mv = manifest.odf(ODF.manifest,"version"), ["1.2","1.3","1.4"].contains(mv) else { throw SlideError.unsupportedContainer(detail: "ODF manifest version") }
         var types: [String:String] = [:]
         for entry in manifest.children(ODF.manifest,"file-entry") {
-            guard let path = entry.odf(ODF.manifest,"full-path"), let type = entry.odf(ODF.manifest,"media-type"), types[path] == nil else { throw SlideError.corruptedPackage("不正または重複ODF manifest entry") }
-            if !entry.descendants("encryption-data",ns:ODF.manifest).isEmpty { throw SlideError.unsupportedContainer("暗号化ODP") }
-            if path != "/", !path.hasSuffix("/"), archive.entries[path] == nil { throw SlideError.missingPart(path) }
+            guard let path = entry.odf(ODF.manifest,"full-path"), let type = entry.odf(ODF.manifest,"media-type"), types[path] == nil else { throw SlideError.corruptedContainer(detail: "不正または重複ODF manifest entry") }
+            if !entry.descendants("encryption-data",ns:ODF.manifest).isEmpty { throw SlideError.unsupportedContainer(detail: "暗号化ODP") }
+            if path != "/", !path.hasSuffix("/"), archive.entries[path] == nil { throw SlideError.missingPart(path: path) }
             types[path] = type
         }
-        guard types["/"] == ODF.mime, types["content.xml"] == "text/xml", types["styles.xml"] == "text/xml" else { throw SlideError.corruptedPackage("必須ODP manifest entryがありません") }
+        guard types["/"] == ODF.mime, types["content.xml"] == "text/xml", types["styles.xml"] == "text/xml" else { throw SlideError.corruptedContainer(detail: "必須ODP manifest entryがありません") }
         let contentBytes = try archive.read("content.xml")
         let content = try MarkupNode.parse(contentBytes,part:"content.xml",limits:options.limits,pruning:[ODF.draw+"|page"]), styleRoot = try tree("styles.xml",rootName:"document-styles")
-        guard content.namespace == ODF.office, content.name == "document-content" else { throw SlideError.corruptedPackage("ODP content root") }
-        guard content.odf(ODF.office,"version") == styleRoot.odf(ODF.office,"version"), content.odf(ODF.office,"version") == mv else { throw SlideError.corruptedPackage("ODF version不一致") }
+        guard content.namespace == ODF.office, content.name == "document-content" else { throw SlideError.corruptedContainer(detail: "ODP content root") }
+        guard content.odf(ODF.office,"version") == styleRoot.odf(ODF.office,"version"), content.odf(ODF.office,"version") == mv else { throw SlideError.corruptedContainer(detail: "ODF version不一致") }
         let styles = try ODPStyleIndex(content:content,styles:styleRoot,limits:options.limits); self.styles = styles
-        guard let body = content.child("body",ns:ODF.office), let presentation = body.child("presentation",ns:ODF.office) else { throw SlideError.corruptedPackage("ODP presentation本体がありません") }
+        guard let body = content.child("body",ns:ODF.office), let presentation = body.child("presentation",ns:ODF.office) else { throw SlideError.corruptedContainer(detail: "ODP presentation本体がありません") }
         let pageNodes = presentation.children(ODF.draw,"page")
-        guard let first = pageNodes.first else { throw SlideError.corruptedPackage("ODPページがありません") }
+        guard let first = pageNodes.first else { throw SlideError.corruptedContainer(detail: "ODPページがありません") }
         firstMaster = first.odf(ODF.draw,"master-page-name"); let size = try styles.pageSize(master:firstMaster)
         let indexedBytes = try XMLSubtreeIndex.utf8(contentBytes)
         let ranges = try XMLSubtreeIndex.ranges(indexedBytes,selected:Set(pageNodes.compactMap(\.sourceElementIndex)))
@@ -74,10 +74,10 @@ struct ODPDocument: Sendable {
                 id = "odf-page-\(i+1)"
                 while reservedPageIDs.contains(id) || ids.contains(id) { id += "-generated" }
             }
-            guard ids.insert(id).inserted else { throw SlideError.corruptedPackage("重複ODP page ID") }
+            guard ids.insert(id).inserted else { throw SlideError.corruptedContainer(detail: "重複ODP page ID") }
             let pageSize = try styles.pageSize(master:page.odf(ODF.draw,"master-page-name"))
             _ = pageSize
-            guard let ordinal = page.sourceElementIndex, let range = ranges[ordinal] else { throw SlideError.corruptedPackage("ODP page位置なし") }
+            guard let ordinal = page.sourceElementIndex, let range = ranges[ordinal] else { throw SlideError.corruptedContainer(detail: "ODP page位置なし") }
             pages.append(.init(range:range,namespaces:page.namespaces)); descriptors.append(.init(id:id,name:page.odf(ODF.draw,"name") ?? "",index:i))
         }
         self.pages = pages; self.descriptors = descriptors
@@ -119,13 +119,13 @@ struct ODPDocument: Sendable {
         initialWarnings = warnings; self.declarations = declarations
     }
     func nativeSlide(at index: Int) throws -> (slide: NativeDetails.Slide, warnings: [SlideDiagnostic]) {
-        guard pages.indices.contains(index) else { throw SlideError.invalidModel("reader index範囲外") }
+        guard pages.indices.contains(index) else { throw SlideError.invalidModel(detail: "reader index範囲外") }
         return try decode(index,options:options).0
     }
     func contentType(of path: String) -> String? { summary.parts.first { $0.path == path }?.contentType }
     /// 共通モデルの値。元形式の型に置き場所のない値も補う。
     func slide(at index: Int) throws -> SlideReadResult {
-        guard pages.indices.contains(index) else { throw SlideError.invalidModel("reader index範囲外") }
+        guard pages.indices.contains(index) else { throw SlideError.invalidModel(detail: "reader index範囲外") }
         let (native,parser) = try decode(index,options:options); var conversion = conversion, slide = try conversion.slide(native.slide)
         parser.finish(&slide); return .init(slide:slide,warnings:native.warnings)
     }

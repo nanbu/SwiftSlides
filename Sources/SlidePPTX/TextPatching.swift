@@ -54,7 +54,7 @@ struct TextPatcher {
         guard old.paragraphs != new.paragraphs || node.child("p") == nil else { return }
         let nodes = node.named("p")
         // 原本の空の領域は、段落なしのモデルとして渡されることがある。
-        guard nodes.count == old.paragraphs.count else { throw SlideError.unsafeEdit("段落と原本の対応が不明です") }
+        guard nodes.count == old.paragraphs.count else { throw SlideError.unsafeEdit(detail: "段落と原本の対応が不明です") }
         let before = old.paragraphs, after = new.paragraphs.isEmpty ? [Paragraph()] : new.paragraphs
         let oldText = before.map(\.plainText), newText = after.map(\.plainText)
         var map = alignSequence(before.count, after.count) { i, j in
@@ -118,7 +118,7 @@ struct TextPatcher {
         for child in node.children where !(child.isA && ["pPr", "endParaRPr"].contains(child.name)) {
             if Self.isRun(child) { nodes.append(child) } else { attached[nodes.count - 1, default: []].append(child) }
         }
-        guard nodes.count == old.count else { throw SlideError.unsafeEdit("文字と原本の対応が不明です") }
+        guard nodes.count == old.count else { throw SlideError.unsafeEdit(detail: "文字と原本の対応が不明です") }
         let runs = new.flatMap { old.contains($0) ? [$0] : Self.split($0) }
         var map = alignSequence(old.count, runs.count) { i, j in
             let a = old[i], b = runs[j]
@@ -206,7 +206,7 @@ struct TextPatcher {
     }
     private static func text(_ xml: PPTXXML, _ value: String) -> MarkupNode { let node = xml.a("t"); node.content = [.text(value)]; return node }
     private static func type(_ field: TextField) throws -> String {
-        guard !field.kind.rawValue.isEmpty else { throw SlideError.invalidModel("フィールドの種類がありません") }
+        guard !field.kind.rawValue.isEmpty else { throw SlideError.invalidModel(detail: "フィールドの種類がありません") }
         return field.kind.rawValue
     }
 }

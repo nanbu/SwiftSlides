@@ -16,10 +16,10 @@ public struct KeynoteMessageSchema: Sendable {
 public enum KeynoteSchemaReader {
     /// registryは追加版・独自extensionの明示解釈にも使える。未知版を既知版と見なさない。
     public static func read(_ data: Data, schema: String, registry: [String: KeynoteMessageSchema], limits: PackageLimits = .init()) throws -> [String: NativeValue] {
-        guard data.count <= limits.maxPartBytes else { throw SlideError.limitExceeded("Keynote schema入力予算") }
+        guard data.count <= limits.maxPartBytes else { throw SlideError.limitExceeded(detail: "Keynote schema入力予算") }
         var budget = limits.maxXMLNodes
         func decode(_ data: Data, _ name: String, _ depth: Int) throws -> [String: NativeValue] {
-            guard depth < limits.maxXMLDepth, let schema = registry[name] else { throw SlideError.unsupportedContainer("Keynote schema不在/深さ: \(name)") }
+            guard depth < limits.maxXMLDepth, let schema = registry[name] else { throw SlideError.unsupportedContainer(detail: "Keynote schema不在/深さ: \(name)") }
             let fields = try Wire.fields(data,limit:budget); budget -= fields.count
             var output: [String: NativeValue] = [:], repeated: [String: [NativeValue]] = [:]
             for field in fields {
@@ -28,24 +28,24 @@ public enum KeynoteSchemaReader {
                 let value: NativeValue
                 switch definition.type {
                 case .uint, .int32, .sint32, .bool:
-                    guard field.wireType == 0, let n = field.integer else { throw SlideError.corruptedPackage("Keynote整数wire: \(definition.name)") }
+                    guard field.wireType == 0, let n = field.integer else { throw SlideError.corruptedContainer(detail: "Keynote整数wire: \(definition.name)") }
                     switch definition.type {
                     case .int32: value = .signed(Int64(Int32(truncatingIfNeeded:n)))
-                    case .sint32: guard n <= UInt32.max else { throw SlideError.corruptedPackage("Keynote sint32範囲") }; value = .signed(Int64(n >> 1) ^ -Int64(n & 1))
-                    case .bool: guard n <= 1 else { throw SlideError.corruptedPackage("Keynote bool範囲") }; value = .boolean(n == 1)
+                    case .sint32: guard n <= UInt32.max else { throw SlideError.corruptedContainer(detail: "Keynote sint32範囲") }; value = .signed(Int64(n >> 1) ^ -Int64(n & 1))
+                    case .bool: guard n <= 1 else { throw SlideError.corruptedContainer(detail: "Keynote bool範囲") }; value = .boolean(n == 1)
                     default: value = .unsigned(n)
                     }
                 case .float, .double:
                     let number: Double? = { if case .float = definition.type { return field.float32.map(Double.init) }; return field.float64 }()
-                    guard let number, number.isFinite else { throw SlideError.corruptedPackage("Keynote数値wire: \(definition.name)") }; value = .number(number)
-                case .string: guard field.wireType == 2, let text = field.utf8 else { throw SlideError.corruptedPackage("Keynote文字列wire") }; value = .string(text)
-                case .bytes: guard field.wireType == 2, let bytes = field.bytes else { throw SlideError.corruptedPackage("Keynote bytes wire") }; value = .bytes(bytes)
-                case .message(let child): guard field.wireType == 2, let bytes = field.bytes else { throw SlideError.corruptedPackage("Keynote message wire") }; value = try .object(decode(bytes,child,depth+1))
+                    guard let number, number.isFinite else { throw SlideError.corruptedContainer(detail: "Keynote数値wire: \(definition.name)") }; value = .number(number)
+                case .string: guard field.wireType == 2, let text = field.utf8 else { throw SlideError.corruptedContainer(detail: "Keynote文字列wire") }; value = .string(text)
+                case .bytes: guard field.wireType == 2, let bytes = field.bytes else { throw SlideError.corruptedContainer(detail: "Keynote bytes wire") }; value = .bytes(bytes)
+                case .message(let child): guard field.wireType == 2, let bytes = field.bytes else { throw SlideError.corruptedContainer(detail: "Keynote message wire") }; value = try .object(decode(bytes,child,depth+1))
                 }
                 if definition.repeated { repeated[definition.name,default:[]].append(value) }
-                else { guard output.updateValue(value,forKey:definition.name) == nil else { throw SlideError.corruptedPackage("Keynote単一field重複: \(definition.name)") } }
+                else { guard output.updateValue(value,forKey:definition.name) == nil else { throw SlideError.corruptedContainer(detail: "Keynote単一field重複: \(definition.name)") } }
             }
-            for (name, values) in repeated { guard output[name] == nil else { throw SlideError.invalidModel("Keynote schemaの名前重複") }; output[name] = .array(values) }
+            for (name, values) in repeated { guard output[name] == nil else { throw SlideError.invalidModel(detail: "Keynote schemaの名前重複") }; output[name] = .array(values) }
             return output
         }
         return try decode(data,schema,0)

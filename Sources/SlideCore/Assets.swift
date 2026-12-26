@@ -17,11 +17,11 @@ public struct Asset: Sendable, Hashable, Codable {
     public init(data: Data, contentType: String) { location = .data(data); self.contentType = contentType; stamp = nil }
     /// 形式は先頭のbytes、次に拡張子から判定する。判定できなければ`contentType`が必要。
     public init(contentsOf url: URL, contentType: String? = nil) throws {
-        guard url.isFileURL else { throw SlideError.invalidModel("ファイルのURLが必要です。外部参照にはAsset(link:)を使います") }
+        guard url.isFileURL else { throw SlideError.invalidModel(detail: "ファイルのURLが必要です。外部参照にはAsset(link:)を使います") }
         let handle = try FileHandle(forReadingFrom: url); defer { try? handle.close() }
         let header = try handle.read(upToCount: 64) ?? Data()
         guard let type = contentType ?? ImageFormat.detect(header)?.contentType ?? Self.contentType(forExtension: url.pathExtension) else {
-            throw SlideError.invalidModel("資源の種類を判定できません。contentTypeを指定してください")
+            throw SlideError.invalidModel(detail: "資源の種類を判定できません。contentTypeを指定してください")
         }
         location = .file(url); self.contentType = type; stamp = try Self.stamp(url)
     }
@@ -43,9 +43,9 @@ public struct Asset: Sendable, Hashable, Codable {
         switch location {
         case .data(let data): return data
         case .file(let url):
-            guard try Self.stamp(url) == stamp else { throw SlideError.invalidModel("資源のファイルが指定後に変更されています") }
+            guard try Self.stamp(url) == stamp else { throw SlideError.invalidModel(detail: "資源のファイルが指定後に変更されています") }
             let data = try Data(contentsOf: url)
-            guard data.count == stamp?.size else { throw SlideError.invalidModel("資源のファイルが読み取り中に変更されました") }
+            guard data.count == stamp?.size else { throw SlideError.invalidModel(detail: "資源のファイルが読み取り中に変更されました") }
             return data
         case .external, .part: return nil
         }
@@ -85,19 +85,19 @@ public struct Image: Sendable, Hashable, Codable {
     package let vector: Asset?
     /// PNG・JPEG・GIF・TIFF・BMP・EMF・WMFを先頭のbytesから判定する。
     public init(data: Data) throws {
-        guard let format = ImageFormat.detect(data) else { throw SlideError.invalidModel("画像の形式を判定できません") }
+        guard let format = ImageFormat.detect(data) else { throw SlideError.invalidModel(detail: "画像の形式を判定できません") }
         self.init(asset: .init(data: data, contentType: format.contentType), pixels: format.pixelSize(data))
     }
     public init(contentsOf url: URL) throws {
         let data = try Data(contentsOf: url)
-        guard let format = ImageFormat.detect(data) else { throw SlideError.invalidModel("画像の形式を判定できません") }
+        guard let format = ImageFormat.detect(data) else { throw SlideError.invalidModel(detail: "画像の形式を判定できません") }
         self.init(asset: try .init(contentsOf: url, contentType: format.contentType), pixels: format.pixelSize(data))
     }
     /// SVGは、SVGを表示できないアプリのための代替画像と組にする。
     public init(svg: Data, fallback: Data) throws {
         let root = try MarkupNode.parse(svg, part: "SVG", limits: .init())
-        guard root.name == "svg" else { throw SlideError.invalidModel("SVGのルート要素がありません") }
-        guard let format = ImageFormat.detect(fallback) else { throw SlideError.invalidModel("代替画像の形式を判定できません") }
+        guard root.name == "svg" else { throw SlideError.invalidModel(detail: "SVGのルート要素がありません") }
+        guard let format = ImageFormat.detect(fallback) else { throw SlideError.invalidModel(detail: "代替画像の形式を判定できません") }
         self.init(asset: .init(data: fallback, contentType: format.contentType), pixels: format.pixelSize(fallback), vector: .init(data: svg, contentType: "image/svg+xml"))
     }
     package init(asset: Asset, pixels: (Int, Int)? = nil, crop: Insets = .zero, mask: ShapeGeometry = .rectangle, adjustments: Adjustments = .init(), vector: Asset? = nil) {

@@ -28,7 +28,7 @@ package enum ODF {
             return n * scale
         }
         if value == "0" { return 0 }
-        throw SlideError.corruptedPackage("不正または未対応のODF長さ: \(value)")
+        throw SlideError.corruptedContainer(detail: "不正または未対応のODF長さ: \(value)")
     }
 }
 package extension MarkupNode {
@@ -101,7 +101,7 @@ public struct ODPStyleIndex: Sendable {
                 }
                 for node in container.children where node.namespace == ODF.style {
                     if node.name == "page-layout", let name = node.odf(ODF.style,"name") {
-                        guard layouts[name] == nil else { throw SlideError.corruptedPackage("重複page-layout: \(name)") }
+                        guard layouts[name] == nil else { throw SlideError.corruptedContainer(detail: "重複page-layout: \(name)") }
                         layouts[name] = Self.properties(node).values
                         continue
                     }
@@ -112,18 +112,18 @@ public struct ODPStyleIndex: Sendable {
                     let key = Self.key(family,name)
                     switch kind {
                     case .defaultStyle:
-                        guard defaults[family] == nil else { throw SlideError.corruptedPackage("重複default style") }; defaults[family] = record
+                        guard defaults[family] == nil else { throw SlideError.corruptedContainer(detail: "重複default style") }; defaults[family] = record
                     case .named:
-                        guard !name.isEmpty, named[key] == nil else { throw SlideError.corruptedPackage("重複named style") }; named[key] = record
+                        guard !name.isEmpty, named[key] == nil else { throw SlideError.corruptedContainer(detail: "重複named style") }; named[key] = record
                     default:
                         let scoped = "\(part)|\(key)"
-                        guard !name.isEmpty, automatic[scoped] == nil else { throw SlideError.corruptedPackage("重複automatic style") }; automatic[scoped] = record
+                        guard !name.isEmpty, automatic[scoped] == nil else { throw SlideError.corruptedContainer(detail: "重複automatic style") }; automatic[scoped] = record
                     }
                 }
             }
         }
         for node in styles.child("master-styles",ns:ODF.office)?.children(ODF.style,"master-page") ?? [] {
-            guard let name = node.odf(ODF.style,"name"), masters[name] == nil else { throw SlideError.corruptedPackage("不正または重複master-page") }
+            guard let name = node.odf(ODF.style,"name"), masters[name] == nil else { throw SlideError.corruptedContainer(detail: "不正または重複master-page") }
             masterNodes[name] = ODFNode(node)
             masters[name] = .init(style:node.odf(ODF.draw,"style-name"),layout:node.odf(ODF.style,"page-layout-name"))
         }
@@ -193,8 +193,8 @@ public struct ODPStyleIndex: Sendable {
             var seen = visited, records: [Record] = [], current: Record? = record
             while let value = current {
                 let key = "\(value.origin.part)|\(value.origin.kind.rawValue)|\(value.family)|\(value.name)"
-                guard seen.insert(key).inserted else { throw SlideError.corruptedPackage("ODP styleの循環: \(value.name)") }
-                guard records.count < inheritanceLimit else { throw SlideError.limitExceeded("ODP style継承の深さ") }
+                guard seen.insert(key).inserted else { throw SlideError.corruptedContainer(detail: "ODP styleの循環: \(value.name)") }
+                guard records.count < inheritanceLimit else { throw SlideError.limitExceeded(detail: "ODP style継承の深さ") }
                 records.append(value)
                 if let parent = value.parent {
                     current = named[Self.key(family,parent)]
@@ -225,10 +225,10 @@ public struct ODPStyleIndex: Sendable {
     package func pageSize(master: String?) throws -> Size {
         guard let master, let layoutName = masters[master]?.layout, let props = layouts[layoutName],
               let w = props[ODF.key(ODF.fo,"page-width")], let h = props[ODF.key(ODF.fo,"page-height")] else {
-            throw SlideError.corruptedPackage("ODPのmaster/page-layout寸法が解決できません")
+            throw SlideError.corruptedContainer(detail: "ODPのmaster/page-layout寸法が解決できません")
         }
         let width = try ODF.length(w), height = try ODF.length(h)
-        guard width > 0, height > 0 else { throw SlideError.corruptedPackage("不正なODPページ寸法") }
+        guard width > 0, height > 0 else { throw SlideError.corruptedContainer(detail: "不正なODPページ寸法") }
         return .init(width:width,height:height)
     }
 }

@@ -14,7 +14,7 @@ extension PPTXReader {
             let mode = child.attr("TargetMode")
             guard mode == nil || mode == "Internal" || mode == "External" else { throw SlideError.invalidRelationship(part:path,detail:"不正なTargetMode") }
             let targetPath = mode == "External" ? nil : try OPCPackage.resolve(target, from: source)
-            if let targetPath, extraParts[targetPath] == nil, package.archive.entries[targetPath] == nil { throw SlideError.missingPart(targetPath) }
+            if let targetPath, extraParts[targetPath] == nil, package.archive.entries[targetPath] == nil { throw SlideError.missingPart(path: targetPath) }
             let known = uri.hasPrefix(NS.r + "/") || uri.hasPrefix(NS.strictR + "/") || uri.hasPrefix(NS.rels + "/")
             result[id] = .init(id:id,type:known ? String(uri.split(separator:"/").last!) : uri,target:target,path:targetPath)
         }
@@ -22,7 +22,7 @@ extension PPTXReader {
     }
     func layout(at path: String) throws -> SlideLayoutPart {
         let root = try tree(path)
-        guard root.isP, root.name == "sldLayout", let c = root.child("cSld"), let sp = c.child("spTree") else { throw SlideError.corruptedPackage("不正なlayout: \(path)") }
+        guard root.isP, root.name == "sldLayout", let c = root.child("cSld"), let sp = c.child("spTree") else { throw SlideError.corruptedContainer(detail: "不正なlayout: \(path)") }
         let rels = try relationships(from: path); var ids: Set<String> = []
         for child in root.children where !["cSld","clrMapOvr"].contains(child.name) { warn(path,child) }
         return .init(path:path,name:c.attr("name") ?? "",masterPath:rels.values.first { $0.type == "slideMaster" }?.path,
@@ -33,7 +33,7 @@ extension PPTXReader {
     }
     func master(at path: String) throws -> SlideMasterPart {
         let root = try tree(path)
-        guard root.isP, root.name == "sldMaster", let c = root.child("cSld"), let sp = c.child("spTree") else { throw SlideError.corruptedPackage("不正なmaster: \(path)") }
+        guard root.isP, root.name == "sldMaster", let c = root.child("cSld"), let sp = c.child("spTree") else { throw SlideError.corruptedContainer(detail: "不正なmaster: \(path)") }
         let rels = try relationships(from:path); var ids: Set<String> = [], textStyles: [String:TextListStyle] = [:]
         for name in ["titleStyle","bodyStyle","otherStyle"] { if let value = listStyle(root.child("txStyles")?.child(name),part:path) { textStyles[name] = value } }
         var layouts: [String] = []
@@ -50,13 +50,13 @@ extension PPTXReader {
 extension Presentation {
     func sourcePartReader(collectsDetails: Bool = false) throws -> PPTXReader {
         try OperationCancellation.check()
-        guard sourceFormat == nil || sourceFormat == .pptx || sourceFormat == .pptm else { throw SlideError.unsafeEdit("この形式のmaster/layout読取は未対応です") }
+        guard sourceFormat == nil || sourceFormat == .pptx || sourceFormat == .pptm else { throw SlideError.unsafeEdit(detail: "この形式のmaster/layout読取は未対応です") }
         if let storage {
             var extra: [String:Data] = [:], types: [String:String] = [:]
             for clone in slideClones.values { extra.merge(clone.parts,uniquingKeysWith:{ a,_ in a }); types.merge(clone.contentTypes,uniquingKeysWith:{ a,_ in a }) }
             return try PPTXReader(storage.data,options:.init(limits:storage.limits,workbookProvider:storage.workbookProvider),extraParts:extra,extraTypes:types,collectsDetails:collectsDetails)
         }
-        guard !slideClones.isEmpty else { throw SlideError.missingPart("原本master/layout") }
+        guard !slideClones.isEmpty else { throw SlideError.missingPart(path: "原本master/layout") }
         return try PPTXReader(CodecSet([.pptx]).write(self).data,options:.init(),collectsDetails:collectsDetails)
     }
 }

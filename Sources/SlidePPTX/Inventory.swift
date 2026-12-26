@@ -105,7 +105,7 @@ enum PPTXInventory {
             var owners: [ObjectIdentifier: String] = [:]
             func bind(_ elements: [Element], to parent: MarkupNode) throws {
                 let nodes = parent.children.filter { !($0.isP && ["nvGrpSpPr", "grpSpPr"].contains($0.name)) }
-                guard nodes.count == elements.count else { throw SlideError.unsafeEdit("原本要素の位置対応が不明です") }
+                guard nodes.count == elements.count else { throw SlideError.unsafeEdit(detail: "原本要素の位置対応が不明です") }
                 for (element, node) in zip(elements, nodes) {
                     owners[ObjectIdentifier(node)] = element.id
                     if case .group(let group) = element.content { try bind(group.children, to: node) }
@@ -168,14 +168,14 @@ enum PPTXInventory {
             // 書き直す時間構造の参照は、書いた後に調べる。
             if reference.kind == .timing, rewritesTiming { continue }
             if reference.location.elementID.map(removed.contains) != true {
-                throw SlideError.unsafeEdit("削除要素を参照しています: \(reference.location.path)")
+                throw SlideError.unsafeEdit(detail: "削除要素を参照しています: \(reference.location.path)")
             }
         }
         for reference in graph.references where reference.knowledge == .unknown && reference.targetPart == part {
-            if reference.location.elementID.map(removed.contains) != true { throw SlideError.unsafeEdit("削除要素への未知参照を判断できません: \(reference.location.path)") }
+            if reference.location.elementID.map(removed.contains) != true { throw SlideError.unsafeEdit(detail: "削除要素への未知参照を判断できません: \(reference.location.path)") }
         }
         for scope in ambiguousScopes(graph, part: part, owners: Set(graph.identities.filter { $0.elementID == nil }.map(\.part)).subtracting([part])) where (scope.part == part || scope.slideID == nil) && scope.elementID.map(removed.contains) != true {
-            throw SlideError.unsafeEdit("削除要素への未知参照を判断できません: \(scope.path)")
+            throw SlideError.unsafeEdit(detail: "削除要素への未知参照を判断できません: \(scope.path)")
         }
     }
 }

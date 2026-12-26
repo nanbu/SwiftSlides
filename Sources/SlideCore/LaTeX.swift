@@ -42,7 +42,7 @@ private struct LaTeXParser {
 
     // MARK: 字句
 
-    private func failure(_ message: String, at position: Int? = nil) -> SlideError { .invalidModel("LaTeXの\((position ?? index) + 1)文字目: \(message)") }
+    private func failure(_ message: String, at position: Int? = nil) -> SlideError { .invalidModel(detail: "LaTeXの\((position ?? index) + 1)文字目: \(message)") }
     private mutating func skipSpace() { while index < source.count, source[index].isWhitespace { index += 1 } }
     private mutating func peek() -> Token { let start = index; defer { index = start }; return next() }
     private mutating func next() -> Token {

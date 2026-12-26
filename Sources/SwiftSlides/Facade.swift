@@ -64,13 +64,7 @@ extension SlideReader {
     public init(data: Data, format: PresentationFormat? = nil, options: ReadOptions = .init()) throws {
         try self.init(data: data, codecs: .all, format: format, options: options)
     }
-    public init(contentsOf url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init()) throws {
-        try self.init(contentsOf: url, codecs: .all, format: format, options: options)
+    public init(contentsOf url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init(), access: Access = .inMemory) throws {
+        try self.init(contentsOf: url, codecs: .all, format: format, options: options, access: access)
     }
-}
-
-
-extension SlideReader {
-    public init(fileBackedURL url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init(), cacheBytes: Int = 8 << 20) throws { try self.init(fileBackedURL: url, codecs: .all, format: format, options: options, cacheBytes: cacheBytes) }
-    public init(fileBackedURL url: URL, format: PresentationFormat? = nil, options: ReadOptions = .init(), cacheBudget: ReaderCacheBudget) throws { try self.init(fileBackedURL: url, codecs: .all, format: format, options: options, cacheBudget: cacheBudget) }
 }

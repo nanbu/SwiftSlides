@@ -13,7 +13,7 @@ extension PPTXReader {
         let reference = try partReference(rid,rels:rels,part:part,expected:"chart")
         guard let path = reference.path else { warn(part,node,.unsupportedContent,"外部chartを取得しません",feature:"CHT-001"); return .init(part:reference,groups:[],axes:[],title:nil,legendPosition:nil,externalData:nil,rawXML:xml(node)) }
         let root = try tree(path)
-        guard chartNamespaces.contains(root.namespace), root.name == "chartSpace" else { throw SlideError.corruptedPackage("不正なchart: \(path)") }
+        guard chartNamespaces.contains(root.namespace), root.name == "chartSpace" else { throw SlideError.corruptedContainer(detail: "不正なchart: \(path)") }
         let ns = root.namespace
         func child(_ n: MarkupNode?, _ name: String) -> MarkupNode? { n?.child(name,ns:ns) }
         func val(_ n: MarkupNode?, _ name: String) -> String? { child(n,name)?.attr("val") }
@@ -32,7 +32,7 @@ extension PPTXReader {
                 var points: [ChartPoint] = [], indices = Set<Int>()
                 for point in node.children where point.namespace == ns && point.name == "pt" {
                     try OperationCancellation.check()
-                    guard let index = point.attr("idx").flatMap(Int.init), index >= 0, indices.insert(index).inserted, let value = child(point,"v") else { throw SlideError.corruptedPackage("chartのcache pointが不正または重複しています") }
+                    guard let index = point.attr("idx").flatMap(Int.init), index >= 0, indices.insert(index).inserted, let value = child(point,"v") else { throw SlideError.corruptedContainer(detail: "chartのcache pointが不正または重複しています") }
                     points.append(.init(index:index,text:value.text))
                     if source == .numberCache || source == .numberLiteral, points.last?.number == nil { warn(path,point,.unsupportedContent,"不正なchart数値を字句のまま保持します",feature:"CHT-004") }
                 }
@@ -42,7 +42,7 @@ extension PPTXReader {
             var result = ChartData(source:source,formula:child(ref,"f")?.text,pointCount:val(cache,"ptCount").flatMap(Int.init),formatCode:child(cache,"formatCode")?.text,points:values,rawXML:xml(container))
             if source == .multiLevelStringCache { result.levels = try cache.children.filter { $0.namespace == ns && $0.name == "lvl" }.map(points) }
             if let raw = val(cache,"ptCount") {
-                guard let count = Int(raw), count >= 0 else { throw SlideError.corruptedPackage("chart pointCount不正") }
+                guard let count = Int(raw), count >= 0 else { throw SlideError.corruptedContainer(detail: "chart pointCount不正") }
                 if (values + (result.levels ?? []).flatMap { $0 }).contains(where: { $0.index >= count }) { warn(path,cache,.unsupportedContent,"chartのpointCountとindexが不整合です",feature:"CHT-004") }
             }
             return result
@@ -118,7 +118,7 @@ extension PPTXReader {
             return group == nil ? nil : .init(showsValue:false)
         }
         func ratio(_ node: MarkupNode, _ name: String) throws -> Double? { try finite(val(node,name).map { $0.replacingOccurrences(of:"%",with:"") },part:path,name:name).map { $0 / 100 } }
-        guard chartNode != nil, plot != nil else { throw SlideError.corruptedPackage("chartのplotAreaがありません") }
+        guard chartNode != nil, plot != nil else { throw SlideError.corruptedContainer(detail: "chartのplotAreaがありません") }
         var groups: [ChartGroup] = [], axes: [ChartAxis] = []
         for group in plot?.children ?? [] where group.namespace == ns {
             try OperationCancellation.check()
@@ -196,7 +196,7 @@ extension PPTXReader {
                         if !value.points.isEmpty && !equal { warn(path, root, .unsupportedContent, "chart cacheとworkbookの保存済み値が不一致です", feature: "CHT-004") }
                         data = value
                     } catch is CancellationError { throw CancellationError() }
-                    catch SlideError.limitExceeded(let message) { throw SlideError.limitExceeded(message) }
+                    catch SlideError.limitExceeded(let message) { throw SlideError.limitExceeded(detail: message) }
                     catch { warn(path, root, .unsupportedContent, "workbook参照を解決できません: \(error)", feature: "CHT-004") }
                 }
                 for g in result.groups.indices { for s in result.groups[g].series.indices {

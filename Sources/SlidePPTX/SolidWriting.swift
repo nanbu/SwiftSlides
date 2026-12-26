@@ -11,7 +11,7 @@ extension PPTXXML {
     private func length(_ value: Double, _ name: String) throws -> String { try Self.scaled(value, 12_700, 0...1e6, name) }
     private func rotation(_ value: Scene3D.Rotation) throws -> MarkupNode {
         func angle(_ value: Double) throws -> String {
-            guard value.isFinite, value >= 0, value < 360, (value * 60_000).rounded() < 21_600_000 else { throw SlideError.invalidModel("立体の回転は0以上360未満です") }
+            guard value.isFinite, value >= 0, value < 360, (value * 60_000).rounded() < 21_600_000 else { throw SlideError.invalidModel(detail: "立体の回転は0以上360未満です") }
             return try Self.scaled(value, 60_000, 0...360, "立体の回転")
         }
         return a("rot", ["lat": try angle(value.x), "lon": try angle(value.y), "rev": try angle(value.z)])
@@ -24,9 +24,9 @@ extension PPTXXML {
     }
     private func patchScene(in parent: MarkupNode, from old: Scene3D?, to new: Scene3D?, order: [String]) throws {
         guard let new else { parent.remove(["scene3d"]); return }
-        guard Self.cameras.contains(new.camera.rawValue), Self.lightRigs.contains(new.lightRig.rawValue) else { throw SlideError.invalidModel("未知のカメラか照明です") }
+        guard Self.cameras.contains(new.camera.rawValue), Self.lightRigs.contains(new.lightRig.rawValue) else { throw SlideError.invalidModel(detail: "未知のカメラか照明です") }
         let node = parent.child("scene3d") ?? a("scene3d", [:], [a("camera"), a("lightRig", ["dir": "t"])])
-        guard let camera = node.child("camera"), let light = node.child("lightRig") else { throw SlideError.unsafeEdit("立体の原本構造がありません") }
+        guard let camera = node.child("camera"), let light = node.child("lightRig") else { throw SlideError.unsafeEdit(detail: "立体の原本構造がありません") }
         if old?.camera != new.camera { camera.set("prst", new.camera.rawValue) }
         if old?.lightRig != new.lightRig { light.set("rig", new.lightRig.rawValue) }
         if old?.fieldOfView != new.fieldOfView { camera.set("fov", try new.fieldOfView.map { try Self.scaled($0, 60_000, 0...180, "視野角") }) }
@@ -38,7 +38,7 @@ extension PPTXXML {
         let node = parent.child("sp3d") ?? a("sp3d"), children = ["bevelT", "bevelB", "extrusionClr", "contourClr", "extLst"]
         for (name, before, after) in [("bevelT", old?.topBevel, new.topBevel), ("bevelB", old?.bottomBevel, new.bottomBevel)] where before != after {
             guard let after else { node.remove([name]); continue }
-            guard Self.bevels.contains(after.preset.rawValue) else { throw SlideError.invalidModel("未知の面取りです") }
+            guard Self.bevels.contains(after.preset.rawValue) else { throw SlideError.invalidModel(detail: "未知の面取りです") }
             node.put(a(name, ["w": try length(after.width, "面取りの幅"), "h": try length(after.height, "面取りの高さ"), "prst": after.preset.rawValue]), named: name, order: children)
         }
         for (name, before, after) in [("extrusionH", old?.depth ?? 0, new.depth), ("contourW", old?.contourWidth ?? 0, new.contourWidth)] where before != after { node.set(name, after == 0 ? nil : try length(after, "立体の長さ")) }
@@ -46,7 +46,7 @@ extension PPTXXML {
             node.put(try after.map { a(name, [:], [try color($0)]) }, named: name, order: children)
         }
         if old?.material != new.material {
-            guard new.material.map({ Self.materials.contains($0.rawValue) }) ?? true else { throw SlideError.invalidModel("未知の素材です") }
+            guard new.material.map({ Self.materials.contains($0.rawValue) }) ?? true else { throw SlideError.invalidModel(detail: "未知の素材です") }
             node.set("prstMaterial", new.material?.rawValue)
         }
         if parent.child("sp3d") == nil { parent.insert(node, order: order) }
@@ -61,7 +61,7 @@ extension PartEditor {
     func patchCommon(_ common: MarkupNode, _ e: Element, from o: Element?) throws {
         if e.link != o?.link {
             // 音声と動画は、クリックを再生に使う。
-            if case .media = e.content { throw SlideError.unsafeEdit("音声・動画にはリンクを付けられません") }
+            if case .media = e.content { throw SlideError.unsafeEdit(detail: "音声・動画にはリンクを付けられません") }
             if let link = e.link {
                 let click = common.child("hlinkClick") ?? xml().a("hlinkClick")
                 click.setRel("id", try writer.linkID(link, from: self.path, rels: rels, strict: strict), strict: strict)

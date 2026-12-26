@@ -6,30 +6,30 @@ private enum EnhancedToken { case command(String), operand(GeometryOperand) }
 extension ODPPageParser {
     func enhancedGeometry(_ node: MarkupNode, elementID: String) throws -> EnhancedGeometry {
         func number(_ raw: String) throws -> Double {
-            guard let value = Double(raw), value.isFinite else { throw SlideError.corruptedPackage("不正なODP geometry数値") }
+            guard let value = Double(raw), value.isFinite else { throw SlideError.corruptedContainer(detail: "不正なODP geometry数値") }
             return value
         }
         func boolean(_ name: String) throws -> Bool? {
             guard let raw = node.odf(ODF.draw, name) else { return nil }
             switch raw { case "true", "1": return true; case "false", "0": return false
-            default: throw SlideError.corruptedPackage("不正なODP geometry真偽値") }
+            default: throw SlideError.corruptedContainer(detail: "不正なODP geometry真偽値") }
         }
         var viewBox: Rect?
         if let raw = node.odf(ODF.svg, "viewBox") {
             let values = try raw.split(maxSplits: 4, whereSeparator: \.isWhitespace).map { try number(String($0)) }
-            guard values.count == 4, values[2] >= 0, values[3] >= 0 else { throw SlideError.corruptedPackage("不正なODP viewBox") }
+            guard values.count == 4, values[2] >= 0, values[3] >= 0 else { throw SlideError.corruptedContainer(detail: "不正なODP viewBox") }
             viewBox = .init(x: values[0], y: values[1], width: values[2], height: values[3])
         }
         let modifiers = try node.odf(ODF.draw, "modifiers").map { raw in
             let values = raw.split(maxSplits: options.limits.maxXMLNodes, whereSeparator: \.isWhitespace)
-            guard values.count <= options.limits.maxXMLNodes else { throw SlideError.limitExceeded("ODP modifier予算") }
+            guard values.count <= options.limits.maxXMLNodes else { throw SlideError.limitExceeded(detail: "ODP modifier予算") }
             return try values.map { try number(String($0)) }
         }
         var equations: [GeometryGuide] = [], names = Set<String>()
         for equation in node.children(ODF.draw, "equation") {
             guard let name = equation.odf(ODF.draw, "name"), !name.isEmpty, names.insert(name).inserted,
                   let formula = equation.odf(ODF.draw, "formula"), !formula.isEmpty else {
-                throw SlideError.corruptedPackage("ODP geometry guideが欠損または重複")
+                throw SlideError.corruptedContainer(detail: "ODP geometry guideが欠損または重複")
             }
             equations.append(.init(name: name, formula: formula))
         }
@@ -42,20 +42,20 @@ extension ODPPageParser {
                 try OperationCancellation.check()
                 let scalar = text.character(at: cursor)
                 if [9, 10, 13, 32, 44].contains(scalar) { cursor += 1; continue }
-                guard result.count < options.limits.maxXMLNodes else { throw SlideError.limitExceeded("ODP geometry token予算") }
+                guard result.count < options.limits.maxXMLNodes else { throw SlideError.limitExceeded(detail: "ODP geometry token予算") }
                 guard let match = lexer.firstMatch(in: raw, options: .anchored, range: NSRange(location: cursor, length: text.length - cursor)) else { return nil }
                 let token = text.substring(with: match.range); cursor = NSMaxRange(match.range)
                 if token.hasPrefix("$") {
-                    guard let index = Int(token.dropFirst()), let modifiers, modifiers.indices.contains(index) else { throw SlideError.corruptedPackage("欠損ODP modifier参照") }
+                    guard let index = Int(token.dropFirst()), let modifiers, modifiers.indices.contains(index) else { throw SlideError.corruptedContainer(detail: "欠損ODP modifier参照") }
                     result.append(.operand(.modifier(index)))
                 } else if token.hasPrefix("?") {
                     let name = String(token.dropFirst())
-                    guard names.contains(name) else { throw SlideError.corruptedPackage("欠損ODP guide参照: \(name)") }
+                    guard names.contains(name) else { throw SlideError.corruptedContainer(detail: "欠損ODP guide参照: \(name)") }
                     result.append(.operand(.formula(name)))
                 } else if token.first?.isLetter == true {
-                    if ["nan", "inf", "infinity"].contains(token.lowercased()) { throw SlideError.corruptedPackage("非有限ODP geometry数値") }
+                    if ["nan", "inf", "infinity"].contains(token.lowercased()) { throw SlideError.corruptedContainer(detail: "非有限ODP geometry数値") }
                     // 区切りなしのZNなども個別命令として読む。
-                    guard token.count <= options.limits.maxXMLNodes - result.count else { throw SlideError.limitExceeded("ODP geometry token予算") }
+                    guard token.count <= options.limits.maxXMLNodes - result.count else { throw SlideError.limitExceeded(detail: "ODP geometry token予算") }
                     result += token.map { .command(String($0)) }
                 } else { result.append(.operand(.number(try number(token)))) }
             }
@@ -70,11 +70,11 @@ extension ODPPageParser {
                     .clockwiseArc: 8, .clockwiseArcTo: 8, .ellipticalQuadrantX: 2, .ellipticalQuadrantY: 2]
                 func flush() throws {
                     guard let current else {
-                        guard arguments.isEmpty else { throw SlideError.corruptedPackage("ODP pathに先頭命令がありません") }; return
+                        guard arguments.isEmpty else { throw SlideError.corruptedContainer(detail: "ODP pathに先頭命令がありません") }; return
                     }
                     let arity = arities[current]!
                     guard arity == 0 ? arguments.isEmpty : !arguments.isEmpty && arguments.count.isMultiple(of: arity) else {
-                        throw SlideError.corruptedPackage("ODP path命令\(current.rawValue)の引数数が不正")
+                        throw SlideError.corruptedContainer(detail: "ODP path命令\(current.rawValue)の引数数が不正")
                     }
                     parsed.append(.init(kind: current, arguments: arguments)); arguments = []
                 }
@@ -94,9 +94,9 @@ extension ODPPageParser {
         }
         var areas: [EnhancedTextArea]?
         if let raw = node.odf(ODF.draw, "text-areas") {
-            guard let values = try tokens(raw) else { throw SlideError.corruptedPackage("不正なODP text area字句") }
+            guard let values = try tokens(raw) else { throw SlideError.corruptedContainer(detail: "不正なODP text area字句") }
             let operands = values.compactMap { if case .operand(let value) = $0 { value } else { nil } }
-            guard operands.count == values.count, [4, 8].contains(operands.count) else { throw SlideError.corruptedPackage("不正なODP text area引数") }
+            guard operands.count == values.count, [4, 8].contains(operands.count) else { throw SlideError.corruptedContainer(detail: "不正なODP text area引数") }
             areas = stride(from: 0, to: operands.count, by: 4).map {
                 .init(left: operands[$0], top: operands[$0 + 1], right: operands[$0 + 2], bottom: operands[$0 + 3])
             }

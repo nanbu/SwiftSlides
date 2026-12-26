@@ -105,7 +105,7 @@ import SwiftSlides
     let unresolved = try Presentation(data: external)
     #expect(unresolved.native.slides.flatMap(\.elements).first { $0.chart != nil }?.chart?.workbook == nil)
     var options = ReadOptions(); options.workbookProvider = { reference in
-        guard reference.externalTarget == "https://example.invalid/fictional.xlsx" else { throw SlideError.invalidModel("外部参照") }; return bytes
+        guard reference.externalTarget == "https://example.invalid/fictional.xlsx" else { throw SlideError.invalidModel(detail: "外部参照") }; return bytes
     }
     let resolved = try Presentation(data: external, options: options)
     #expect(resolved.native.slides.flatMap(\.elements).first { $0.chart != nil }?.chart?.workbook == chart.workbook)
@@ -166,7 +166,7 @@ func keynoteFormulaMergeAndAxes(_ name: String) throws {
 func fileBackedSelectionAndChangeDetection(_ name: String) throws {
     let bytes = try fixture(name), url = FileManager.default.temporaryDirectory.appendingPathComponent("fictional-\(UUID().uuidString)")
     try bytes.write(to: url); defer { try? FileManager.default.removeItem(at: url) }
-    let reader = try SlideReader(fileBackedURL: url, cacheBytes: 128 << 10)
+    let reader = try SlideReader(contentsOf: url, access: .fileBacked(cacheBudget: .init(totalBytes: 256 << 10)))
     let snapshot = try SlideReader(data: bytes)
     for descriptor in reader.slideDescriptors { #expect(try reader.slide(id: descriptor.id).slide == snapshot.slide(id: descriptor.id).slide) }
     // 同じpathでatomic置換しても、元descriptorへ読み続けない。
@@ -215,7 +215,7 @@ func legacyXMLReadOnlyCodecs(_ input: (String, PresentationFormat, String)) thro
     }
     let p = try Presentation(data: data), e = try #require(p.native.slides[0].elements.first { $0.id == "900" })
     #expect(e.scene3D == nil)
-    let resolved = try p.resolveElement(slideID: p.native.slides[0].id, elementID: e.id)
+    let resolved = try p.resolveElement(id: e.id, onSlide: p.native.slides[0].id)
     #expect(resolved.details.scene3D?.cameraPreset == "perspectiveFront" && resolved.details.shape3D?.extrusionHeight == 2)
     #expect(resolved.origins["scene3D"]?.kind == .layout && resolved.origins["shape3D"]?.kind == .layout)
     let modelBytes = Data("fictional 3D asset".utf8)

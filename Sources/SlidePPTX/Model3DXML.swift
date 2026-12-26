@@ -38,10 +38,10 @@ enum Model3DXML {
     }
 
     static func validate(_ model: Model3D) throws {
-        guard contentTypes.contains(model.asset.contentType) else { throw SlideError.invalidModel("3DモデルのContent-Typeはmodel/gltf-binaryです") }
-        guard [model.rotation.x, model.rotation.y, model.rotation.z].allSatisfy({ $0.isFinite && abs($0) < 360 }) else { throw SlideError.invalidModel("3Dモデルの回転は-360度より大きく360度より小さい値です") }
+        guard contentTypes.contains(model.asset.contentType) else { throw SlideError.invalidModel(detail: "3DモデルのContent-Typeはmodel/gltf-binaryです") }
+        guard [model.rotation.x, model.rotation.y, model.rotation.z].allSatisfy({ $0.isFinite && abs($0) < 360 }) else { throw SlideError.invalidModel(detail: "3Dモデルの回転は-360度より大きく360度より小さい値です") }
         let poster = model.poster
-        guard poster.crop == .init(), poster.mask == .rectangle, poster.adjustments == .init(), poster.vector == nil else { throw SlideError.unsafeEdit("3Dモデルの画像には切り抜きや調整を指定できません") }
+        guard poster.crop == .init(), poster.mask == .rectangle, poster.adjustments == .init(), poster.vector == nil else { throw SlideError.unsafeEdit(detail: "3Dモデルの画像には切り抜きや調整を指定できません") }
     }
 
     /// モデルの大きさと、枠に収めるための縮尺。
@@ -51,15 +51,15 @@ enum Model3DXML {
         var distance: Double { (half.reduce(0) { $0 + $1 * $1 }).squareRoot() / sin(fieldOfView / 2 * .pi / 180) }
 
         init(_ data: Data, limits: PackageLimits) throws {
-            guard data.starts(with: [0x67, 0x6c, 0x54, 0x46]) else { throw SlideError.invalidModel("3DモデルはGLBで渡します") }
+            guard data.starts(with: [0x67, 0x6c, 0x54, 0x46]) else { throw SlideError.invalidModel(detail: "3DモデルはGLBで渡します") }
             let document = try Model3DReader.read(data, limits: limits)
-            guard document.unresolvedResources.isEmpty else { throw SlideError.invalidModel("別のファイルを参照するGLBは埋め込めません") }
+            guard document.unresolvedResources.isEmpty else { throw SlideError.invalidModel(detail: "別のファイルを参照するGLBは埋め込めません") }
             var low = [Double](repeating: .infinity, count: 3), high = [Double](repeating: -.infinity, count: 3)
             func bounds(_ accessor: Int) throws -> (low: [Double], high: [Double]) {
                 func list(_ key: String) -> [Double]? { document.accessors[accessor].source[key]?.array?.compactMap(\.number) }
                 if let low = list("min"), let high = list("max"), low.count == 3, high.count == 3 { return (low, high) }
                 let values = try document.values(forAccessor: accessor)
-                guard values.allSatisfy({ $0.count == 3 }) else { throw SlideError.corruptedPackage("glTFの頂点の型") }
+                guard values.allSatisfy({ $0.count == 3 }) else { throw SlideError.corruptedContainer(detail: "glTFの頂点の型") }
                 return ((0..<3).map { axis in values.map { $0[axis] }.min() ?? 0 }, (0..<3).map { axis in values.map { $0[axis] }.max() ?? 0 })
             }
             func visit(_ index: Int, _ parent: [Double]) throws {
@@ -86,7 +86,7 @@ enum Model3DXML {
             let roots = document.scenes.isEmpty ? document.nodes.indices.filter { !children.contains($0) } : document.scenes[document.defaultScene ?? 0]
             for root in roots { try visit(root, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) }
             let longest = zip(low, high).map { $1 - $0 }.max() ?? 0
-            guard longest.isFinite, longest > 0 else { throw SlideError.invalidModel("3Dモデルに形がありません") }
+            guard longest.isFinite, longest > 0 else { throw SlideError.invalidModel(detail: "3Dモデルに形がありません") }
             scale = 1 / longest; center = zip(low, high).map { ($0 + $1) / 2 }; half = zip(low, high).map { ($1 - $0) / 2 / longest }
         }
         /// 正方形の視野の一辺。向きを変えたモデルの全体が枠に収まる、最も大きい表示になる。
@@ -105,11 +105,11 @@ enum Model3DXML {
         }
     }
     private static func coordinate(_ value: Double) throws -> String {
-        guard value.isFinite, abs(value) <= 27_273_042_316_900 else { throw SlideError.invalidModel("3Dモデルの寸法が範囲外です") }
+        guard value.isFinite, abs(value) <= 27_273_042_316_900 else { throw SlideError.invalidModel(detail: "3Dモデルの寸法が範囲外です") }
         return String(Int64(value.rounded()))
     }
     static func side(_ value: Double) throws -> String {
-        guard value.isFinite, value > 0, value * 12_700 <= Double(Int32.max) else { throw SlideError.invalidModel("3Dモデルの枠の大きさが範囲外です") }
+        guard value.isFinite, value > 0, value * 12_700 <= Double(Int32.max) else { throw SlideError.invalidModel(detail: "3Dモデルの枠の大きさが範囲外です") }
         return String(max(1, Int64((value * 12_700).rounded())))
     }
     static func angle(_ degrees: Double) -> String { String(Int64((degrees * 60_000).rounded())) }
@@ -123,7 +123,7 @@ enum Model3DXML {
     """
     static func node(_ view: View, rotation: Scene3D.Rotation, frame: Size, model: String, poster: String, strict: Bool) throws -> MarkupNode {
         var denominator = 1_000_000.0; while view.scale * denominator < 10_000, denominator < 1e15 { denominator *= 10 }
-        let ratio = view.scale * denominator; guard ratio >= 1, ratio < 1e18 else { throw SlideError.invalidModel("3Dモデルの寸法が範囲外です") }
+        let ratio = view.scale * denominator; guard ratio >= 1, ratio < 1e18 else { throw SlideError.invalidModel(detail: "3Dモデルの寸法が範囲外です") }
         let shift = try view.center.map { try coordinate(-$0 * view.scale * meter) }, one = "n=\"1000000\" d=\"1000000\""
         return try MarkupNode.fragment("""
         <am3d:model3d xmlns:am3d="\(namespace)" xmlns:a="\(strict ? NS.strictA : NS.a)" xmlns:r="\(strict ? NS.strictR : NS.r)" r:embed="\(model)">\
@@ -139,12 +139,12 @@ enum Model3DXML {
 extension PartEditor {
     private func view(_ asset: Asset) throws -> Model3DXML.View {
         let data = try asset.suppliedData()
-        guard data != nil || asset.partPath != nil else { throw SlideError.unsafeEdit("外部の3Dモデルへの参照の保存は未対応です") }
+        guard data != nil || asset.partPath != nil else { throw SlideError.unsafeEdit(detail: "外部の3Dモデルへの参照の保存は未対応です") }
         return try .init(data ?? writer.bytes(asset.partPath!), limits: writer.presentation.storage?.limits ?? .init())
     }
     func makeModel3D(_ model: Model3D, _ e: Element, common: MarkupNode, xml: PPTXXML) throws -> MarkupNode {
         try Model3DXML.validate(model); try checkPlacement(ofModel: e)
-        guard let frame = e.frame, e.fill == nil, e.stroke == nil, e.effects == nil else { throw SlideError.unsafeEdit("3Dモデルには塗り・線・効果を指定できません") }
+        guard let frame = e.frame, e.fill == nil, e.stroke == nil, e.effects == nil else { throw SlideError.unsafeEdit(detail: "3Dモデルには塗り・線・効果を指定できません") }
         let view = try view(model.asset), asset = model.asset.partPath == nil ? Asset(data: try model.asset.suppliedData() ?? .init(), contentType: Model3DXML.contentType) : model.asset
         let part = try writer.addRelationship(rels, type: Model3DXML.relationship, target: "/" + writer.assetPart(asset, extension: "glb"))
         let poster = try writer.assetID(model.poster.asset, rels: rels, strict: strict)
@@ -163,18 +163,18 @@ extension PartEditor {
         return mc("AlternateContent", [choice, mc("Fallback", [picture])])
     }
     private func checkPlacement(ofModel e: Element) throws {
-        guard e.rotation == 0, !e.isFlippedHorizontally, !e.isFlippedVertically else { throw SlideError.unsafeEdit("3Dモデルの向きは、要素ではなくモデルの回転で指定します") }
-        guard let frame = e.frame, frame.width > 0, frame.height > 0 else { throw SlideError.invalidModel("3Dモデルには正の大きさの枠が必要です") }
+        guard e.rotation == 0, !e.isFlippedHorizontally, !e.isFlippedVertically else { throw SlideError.unsafeEdit(detail: "3Dモデルの向きは、要素ではなくモデルの回転で指定します") }
+        guard let frame = e.frame, frame.width > 0, frame.height > 0 else { throw SlideError.invalidModel(detail: "3Dモデルには正の大きさの枠が必要です") }
     }
     /// 見える大きさは、枠と向きに合わせて変える。光・カメラ・アニメーションなどは原本のまま残す。
     func patchModel3D(_ new: Model3D, from old: Model3D, _ e: Element, original o: Element, node: MarkupNode, picture: MarkupNode?) throws {
         guard new != old || e.frame != o.frame else { return }
         try Model3DXML.validate(new); try checkPlacement(ofModel: e)
-        guard new.asset == old.asset else { throw SlideError.unsafeEdit("3Dモデルの資源は入れ替えられません。要素を作り直してください") }
-        guard let model = Model3DXML.model(in: node), let size = e.frame?.size else { throw SlideError.unsafeEdit("3Dモデルの原本構造がありません") }
+        guard new.asset == old.asset else { throw SlideError.unsafeEdit(detail: "3Dモデルの資源は入れ替えられません。要素を作り直してください") }
+        guard let model = Model3DXML.model(in: node), let size = e.frame?.size else { throw SlideError.unsafeEdit(detail: "3Dモデルの原本構造がありません") }
         let ns = Model3DXML.namespace, xml = xml(elementID: e.id)
         if new.rotation != old.rotation {
-            guard let rotation = model.child("trans", ns: ns)?.child("rot", ns: ns) else { throw SlideError.unsafeEdit("この3Dモデルの向きは変更できません") }
+            guard let rotation = model.child("trans", ns: ns)?.child("rot", ns: ns) else { throw SlideError.unsafeEdit(detail: "この3Dモデルの向きは変更できません") }
             rotation.set("ax", Model3DXML.angle(new.rotation.x)); rotation.set("ay", Model3DXML.angle(new.rotation.y)); rotation.set("az", Model3DXML.angle(new.rotation.z))
         }
         if let before = o.frame?.size, new.rotation != old.rotation || size != before {
@@ -189,7 +189,7 @@ extension PartEditor {
         }
         if new.poster != old.poster {
             let targets = [model.child("raster", ns: ns)?.child("blip", ns: ns), picture?.child("blipFill")?.child("blip")].compactMap { $0 }
-            guard !targets.isEmpty else { throw SlideError.unsafeEdit("3Dモデルの画像の原本構造がありません") }
+            guard !targets.isEmpty else { throw SlideError.unsafeEdit(detail: "3Dモデルの画像の原本構造がありません") }
             let id = try writer.assetID(new.poster.asset, rels: rels, strict: strict)
             for blip in targets { blip.setRel("embed", id, strict: strict) }
             writer.warnings.add(.orphanedParts, part: path, element: "model3d", message: "置き換えた画像の未参照パーツを残します", feature: "OBJ-007", slideID: slideID, elementID: e.id)

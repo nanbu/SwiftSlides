@@ -4,7 +4,7 @@ import SlideCore
 private let dr3d = "urn:oasis:names:tc:opendocument:xmlns:dr3d:1.0"
 extension ODPPageParser {
     func spatialGeometry(_ node: MarkupNode, extrusion: Bool = false) throws -> SpatialGeometry {
-        guard let kind = SpatialGeometry.Kind(rawValue: extrusion ? "extrusion" : node.name) else { throw SlideError.corruptedPackage("未知のODF 3D要素") }
+        guard let kind = SpatialGeometry.Kind(rawValue: extrusion ? "extrusion" : node.name) else { throw SlideError.corruptedContainer(detail: "未知のODF 3D要素") }
         var attrs = node.attributes
         if let style = node.odf(ODF.draw, "style-name") { let inherited = try styles.resolve(name: style, family: "graphic").properties; attrs.merge(inherited) { direct, _ in direct } }
         func scalar(_ raw: String) throws -> Double {
@@ -20,11 +20,11 @@ extension ODPPageParser {
         for (key, raw) in attrs where key.hasPrefix(dr3d + "|") || key.hasPrefix(ODF.draw + "|extrusion") {
             let name = String(key.split(separator: "|").last!)
             if vectorNames.contains(name) {
-                let parts = components(raw); guard parts.count == 3 else { throw SlideError.corruptedPackage("ODF 3D vector引数数: \(name)") }
+                let parts = components(raw); guard parts.count == 3 else { throw SlideError.corruptedContainer(detail: "ODF 3D vector引数数: \(name)") }
                 let n = try parts.map(scalar); vectors[name] = .init(x: n[0], y: n[1], z: n[2])
             } else if scalarNames.contains(name) { values[name] = try scalar(raw) }
             else if flagNames.contains(name) {
-                guard ["true", "false", "1", "0"].contains(raw) else { throw SlideError.corruptedPackage("ODF 3D真偽値: \(name)") }; flags[name] = raw == "true" || raw == "1"
+                guard ["true", "false", "1", "0"].contains(raw) else { throw SlideError.corruptedContainer(detail: "ODF 3D真偽値: \(name)") }; flags[name] = raw == "true" || raw == "1"
             }
             else if name == "transform" {
                 matrix = try ODPTransformReader.read3D(raw,maxOperations:options.limits.maxXMLNodes).values
