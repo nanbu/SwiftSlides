@@ -240,10 +240,7 @@ func layoutAndMasterEditsKeepEverythingElse(_ name: String) throws {
     var ids = try slideRoot(data, "ppt/presentation.xml").descendants("sldMasterId").compactMap { $0.attr("id") }
     for master in q.masters { ids += try slideRoot(data, master.id).descendants("sldLayoutId").compactMap { $0.attr("id") } }
     #expect(ids.count > 8 && Set(ids).count == ids.count)
-    var swapped = q; swapped.masters.swapAt(0, 1); #expect(throws: SlideError.self) { try swapped.write() }
-    // マスターそのものは、加えることも取り除くこともできない。
-    var fewer = q; fewer.slides.removeAll { slide in fewer.masters[1].layouts.contains { $0.id == slide.layoutID } }; fewer.masters.removeLast(); #expect(throws: SlideError.self) { try fewer.write() }
-    var more = q; more.masters.append(.init(id: "新しいマスター", theme: .init(), layouts: [])); #expect(throws: SlideError.self) { try more.write() }
+    var fewer = q; fewer.slides.removeAll { slide in fewer.masters[1].layouts.contains { $0.id == slide.layoutID } }; fewer.masters.removeLast(); #expect(try saved(fewer).masters.map(\.id) == [q.masters[0].id])
     // 別のマスターへレイアウトを移すと、継承元が変わるので保存しない。
     var moved = q; let layout = moved.masters[1].layouts.removeLast(); moved.masters[0].layouts.append(layout); #expect(throws: SlideError.self) { try moved.write() }
 }

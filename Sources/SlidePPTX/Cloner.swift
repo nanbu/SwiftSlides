@@ -60,6 +60,9 @@ enum PPTXCloner {
             let ext = (part as NSString).pathExtension
             return (directory.isEmpty ? "" : directory + "/") + "ssclone-\(newID.lowercased())-\(serial)" + (ext.isEmpty ? "" : "." + ext)
         }
+        // まだ保存していないレイアウトは写さず、保存するときに置き場所を決める。
+        var unsavedLayouts: [String: String] = [:]
+        if duplicate { for (written, model) in zip(snapshot.masters, source.masters) { for (layout, original) in zip(written.layouts, model.layouts) where layout.id != original.id { unsavedLayouts[layout.id] = original.id } } }
         var notesMasters = Set<String>()
         if let target = destination.storage {
             let targetPackage = try OPCPackage(target.data, limits: target.limits)
@@ -78,7 +81,7 @@ enum PPTXCloner {
                 if sameOriginal && destination.storage?.archive.entries[part] != nil || duplicate && existingCloneParts.contains(part) {
                     mapping[part] = part; return
                 }
-                if duplicate && destination.storage == nil && ["ppt/slideLayouts/slideLayout1.xml", "ppt/slideMasters/slideMaster1.xml", "ppt/theme/theme1.xml"].contains(part) {
+                if duplicate, unsavedLayouts[part] != nil || destination.storage == nil && part == "ppt/theme/theme1.xml" {
                     mapping[part] = part; return
                 }
                 if let existing = origins[origin] { mapping[part] = existing; return }
@@ -207,6 +210,7 @@ enum PPTXCloner {
         let clone = SlideClone(baseline: slide, masters: masters, slidePath: mapping[sourcePart]!,
             notesPath: storage.notesPaths[snapshot.slides[sourceIndex].id].flatMap { mapping[$0] }, notesOmitted: storage.notesOmitted,
             parts: data, contentTypes: types, links: links, graph: cloneGraph, origins: origins, commentAuthors: slide.comments.isEmpty ? nil : try reader.threadAuthors())
+        if let id = slide.layoutID.flatMap({ unsavedLayouts[$0] }) { slide.layoutID = id }
         var candidate = destination
         candidate.slides.insert(slide, at: insertion); candidate.masters += masters;
         if candidate.detailSource == nil { candidate.detailSource = .pptx }

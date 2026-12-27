@@ -13,11 +13,17 @@ SemVerに従う。1.0未満ではAPI変更をminorで示し、互換性を保証
 - 文字の列の変形（ワードアート風）を`TextBody.warp`で読み書きできる。PPTXだけに保存する。
 - 画像の箇条書き記号を`Bullet.image`で読み書きできる。
 - ふりがなを`TextRun.ruby`で読み書きできる。ODPだけに保存する。PPTXにはふりがなの仕組みがない。
+- マスターを`addMaster(theme:name:)`で加え、`removeMaster(id:)`で取り除ける。並べ替えも保存できる。
+- 図形を`Slide.mergeShapes(ids:_:)`で結合・分割できる。接合・型抜き/合成・重なり抽出・単純型抜き・切り出しに対応する。
 
 ### 動作の変更
 
 - `PresentationFormat`に`.potx`と`.ppsx`が加わった。すべてのcaseを並べた`switch`には、追加か`default`が要る。
 - `Bullet`に`.image`が加わった。
+
+### 修正
+
+- まだ保存していないレイアウトを使うスライドを複製すると、マスターの一覧に載らないレイアウトが余分にできた。
 
 ## [0.11.0] — 2026-12-26
 

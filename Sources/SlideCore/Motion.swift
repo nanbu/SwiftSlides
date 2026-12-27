@@ -174,32 +174,34 @@ extension Slide {
         }
         var kept = detached(elements)
         guard let removed else { throw SlideError.elementNotFound(id: id) }
-        func disconnect(_ elements: inout [Element]) {
-            for index in elements.indices {
-                switch elements[index].content {
-                case .group(var group):
-                    let before = group.children; disconnect(&group.children)
-                    if group.children != before { elements[index].content = .group(group) }
-                case .connector(var connector):
-                    let element = elements[index], frame = element.frame ?? .init(x: 0, y: 0, width: 0, height: 0)
-                    /// 線の見た目は変えず、端点だけを外す。
-                    func released(_ end: Connector.End, _ corner: Point) -> Connector.End? {
-                        switch end { case .edge(_, let target), .site(_, let target): removed.contains(target) ? .point(element.placed(corner, in: frame)) : nil; case .point: nil }
-                    }
-                    let start = released(connector.start, .init(x: 0, y: 0)), end = released(connector.end, .init(x: 1, y: 1))
-                    guard start != nil || end != nil else { continue }
-                    connector.start = start ?? connector.start; connector.end = end ?? connector.end
-                    elements[index].content = .connector(connector); elements[index].frame = element.frame
-                default: break
-                }
-            }
-        }
-        disconnect(&kept)
+        kept.disconnect { removed.contains($1) }
         let isKept = { (animation: SlideAnimation) -> Bool in
             if case .onClickOf(let trigger) = animation.start, removed.contains(trigger) { return false }
             switch animation.target { case .element(let target), .paragraphs(_, let target), .chart(_, let target): return !removed.contains(target) }
         }
         elements = kept; animations.removeAll { !isKept($0) }
         comments.removeAll { switch $0.anchor { case .element(let target), .text(_, let target): removed.contains(target); case .slide: false } }
+    }
+}
+extension [Element] {
+    /// 条件に合う接続を外す。線の見た目は変えない。
+    mutating func disconnect(where isReleased: (Connector.End, _ target: String) -> Bool) {
+        for index in indices {
+            switch self[index].content {
+            case .group(var group):
+                let before = group.children; group.children.disconnect(where: isReleased)
+                if group.children != before { self[index].content = .group(group) }
+            case .connector(var connector):
+                let element = self[index], frame = element.frame ?? .init(x: 0, y: 0, width: 0, height: 0)
+                func released(_ end: Connector.End, _ corner: Point) -> Connector.End? {
+                    switch end { case .edge(_, let target), .site(_, let target): isReleased(end, target) ? .point(element.placed(corner, in: frame)) : nil; case .point: nil }
+                }
+                let start = released(connector.start, .init(x: 0, y: 0)), end = released(connector.end, .init(x: 1, y: 1))
+                guard start != nil || end != nil else { continue }
+                connector.start = start ?? connector.start; connector.end = end ?? connector.end
+                self[index].content = .connector(connector); self[index].frame = element.frame
+            default: break
+            }
+        }
     }
 }

@@ -14,18 +14,33 @@ extension PPTXWriter {
         var expected = presentation.storage?.originalMasters ?? []
         for clone in presentation.slideClones.values { for master in clone.masters where !expected.contains(where: { $0.id == master.id }) { expected.append(master) } }
         baselines = Dictionary(expected.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let added = presentation.masters.filter { baselines[$0.id] == nil }.map(\.id), kept = presentation.masters.filter { baselines[$0.id] != nil }.map(\.id)
-        guard added == (presentation.storage == nil ? ["master"] : []), kept.count == baselines.count, Set(kept).count == kept.count else { throw SlideError.unsafeEdit(detail: "マスターの追加と削除は未対応です") }
-        let originals = presentation.storage?.originalMasters.map(\.id) ?? []
-        guard kept.filter(originals.contains) == originals else { throw SlideError.unsafeEdit(detail: "マスターの並べ替えは未対応です") }
+        let kept = Set(presentation.masters.map(\.id)), originals = Set(presentation.storage?.originalMasters.map(\.id) ?? [])
+        guard kept.count == presentation.masters.count, !kept.contains("") else { throw SlideError.invalidModel(detail: "マスターのIDが空か、重複しています") }
+        guard !kept.isEmpty || presentation.storage?.originalMasters.isEmpty == true else { throw SlideError.invalidModel(detail: "マスターは一つ以上必要です") }
+        // 指定を外したスライドは元のレイアウトを使い続けるので、消えるものなら断る。
+        let removed = Set(baselines.values.flatMap(\.layouts).map(\.id)).subtracting(presentation.masters.flatMap(\.layouts).map(\.id))
+        if !removed.isEmpty {
+            let before = Dictionary((presentation.storage?.originalSlides ?? []).map { ($0.id, $0.layoutID) }, uniquingKeysWith: { first, _ in first })
+            for slide in presentation.slides where slide.layoutID == nil {
+                if let id = before[slide.id] ?? presentation.slideClones[slide.id]?.baseline.layoutID, removed.contains(id) { throw SlideError.unsafeEdit(detail: "スライドが使うレイアウトは削除できません") }
+            }
+        }
+        if baselines.keys.contains(where: { !kept.contains($0) }) {
+            warnings.add(.orphanedParts, part: presentation.storage?.mainPart ?? "", element: "sldMasterIdLst", message: "削除マスターの未参照パーツを保全のため残します")
+        }
+        for master in presentation.masters {
+            if baselines[master.id] != nil { masterPaths[master.id] = master.id; continue }
+            guard !originals.contains(master.id) else { continue }
+            let path = free("ppt/slideMasters", "slideMaster"); masterPaths[master.id] = path; parts[path] = Data(); unchanged.remove(path)
+        }
         var ids: Set<String> = []
         for master in presentation.masters {
             let before = Set(baselines[master.id]?.layouts.map(\.id) ?? [])
-            for (index, layout) in master.layouts.enumerated() {
+            for layout in master.layouts {
                 guard !layout.id.isEmpty, ids.insert(layout.id).inserted else { throw SlideError.invalidModel(detail: "レイアウトのIDが空か、重複しています") }
                 if before.contains(layout.id) { layoutPaths[layout.id] = layout.id; continue }
                 guard !baselines.values.contains(where: { $0.layouts.contains { $0.id == layout.id } }) else { throw SlideError.unsafeEdit(detail: "レイアウトをほかのマスターへ移すことは未対応です") }
-                let path = presentation.storage == nil && baselines[master.id] == nil ? "ppt/slideLayouts/slideLayout\(index + 1).xml" : unique("ppt/slideLayouts", "xml")
+                let path = presentation.storage == nil && baselines[master.id] == nil ? free("ppt/slideLayouts", "slideLayout") : unique("ppt/slideLayouts", "xml")
                 layoutPaths[layout.id] = path; parts[path] = Data(); unchanged.remove(path)
             }
         }
@@ -54,6 +69,34 @@ extension PPTXWriter {
         return String(next)
     }
 
+    /// 使われていない連番のパーツ。
+    private func free(_ directory: String, _ name: String) -> String {
+        var number = 1; while parts["\(directory)/\(name)\(number).xml"] != nil { number += 1 }
+        return "\(directory)/\(name)\(number).xml"
+    }
+    private func isStrict() throws -> Bool { try presentation.storage.map { try parse($0.mainPart).namespace == NS.strictP } ?? false }
+
+    /// マスターの一覧を、文書の並びにそろえる。変わらなければ触れない。
+    func writeMasterList(_ main: MarkupNode, rels: MarkupNode, mainPart: String, strict: Bool) throws {
+        var entries: [String: MarkupNode] = [:], order: [String] = []
+        for node in main.child("sldMasterIdLst")?.named("sldMasterId") ?? [] {
+            guard let id = node.rel("id"), let target = rels.children.first(where: { $0.attr("Id") == id })?.attr("Target") else { throw SlideError.unsafeEdit(detail: "マスターの一覧と原本の対応が不明です") }
+            let path = try OPCPackage.resolve(target, from: mainPart); entries[path] = node; order.append(path)
+        }
+        let paths = presentation.masters.compactMap { masterPaths[$0.id] }
+        guard paths != order else { return }
+        let list: MarkupNode
+        if let existing = main.child("sldMasterIdLst") { list = existing } else { list = try MarkupNode.fragment("<p:sldMasterIdLst/>", strict: strict); main.insert(list, order: Self.presentationOrder) }
+        list.remove(["sldMasterId"])
+        for (index, path) in paths.enumerated() {
+            if let node = entries[path] { list.content.append(.node(node)); continue }
+            let rid = try addRelationship(rels, type: "slideMaster", target: "/" + path, strict: strict)
+            // 新しい文書の最初の番号は、先に取ってある。
+            let number = presentation.storage == nil && index == 0 ? "2147483648" : try nextMasterID()
+            list.content.append(.node(try MarkupNode.fragment("<p:sldMasterId id=\"\(number)\" r:id=\"\(rid)\"/>", strict: strict)))
+        }
+        removeRelationships(mainPart, rels, to: Set(order).subtracting(paths))
+    }
     func writeMasters() throws {
         var themes: [String: Theme] = [:]
         for master in presentation.masters {
@@ -73,12 +116,12 @@ extension PPTXWriter {
 
     // MARK: 作成
 
-    /// 新しい文書のマスター。
+    /// 加えたマスター。
     private func createMaster(_ master: SlideMaster) throws {
-        let path = "ppt/slideMasters/slideMaster1.xml", theme = "ppt/theme/theme1.xml"
-        put(theme, try PPTXXML().theme(master.theme), type: "application/vnd.openxmlformats-officedocument.theme+xml")
-        put(path, PPTXXML.envelope("sldMaster", "<p:cSld><p:spTree>\(PPTXXML.groupHeader())</p:spTree></p:cSld>\(PPTXXML.colorMap)<p:sldLayoutIdLst/><p:txStyles><p:titleStyle/><p:bodyStyle/><p:otherStyle/></p:txStyles>"), type: Self.masterType)
-        let rels = try relationships(path); try addRelationship(rels, type: "theme", target: "/" + theme); try saveRelationships(path, rels)
+        let path = masterPaths[master.id]!, theme = free("ppt/theme", "theme"), strict = try isStrict()
+        put(theme, try PPTXXML(strict: strict).theme(master.theme), type: "application/vnd.openxmlformats-officedocument.theme+xml")
+        put(path, PPTXXML.envelope("sldMaster", "<p:cSld><p:spTree>\(PPTXXML.groupHeader())</p:spTree></p:cSld>\(PPTXXML.colorMap)<p:sldLayoutIdLst/><p:txStyles><p:titleStyle/><p:bodyStyle/><p:otherStyle/></p:txStyles>", strict: strict), type: Self.masterType)
+        let rels = try relationships(path); try addRelationship(rels, type: "theme", target: "/" + theme, strict: strict); try saveRelationships(path, rels)
         try patchMaster(master, from: .init(id: master.id, theme: master.theme, layouts: []), path: path)
     }
     private func createLayout(_ layout: SlideLayout, master: String, strict: Bool) throws {

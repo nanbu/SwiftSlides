@@ -2,7 +2,7 @@ import Foundation
 
 extension SlideMaster {
     /// 新しい文書のマスター。標準の6レイアウトを持つ。位置はスライドの寸法に対する割合で決める。
-    package static func standard(theme: Theme, size: Size) -> SlideMaster {
+    package static func standard(theme: Theme, size: Size, name: String = "", uniqueID: String? = nil) -> SlideMaster {
         func rect(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> Rect {
             func scaled(_ value: Double, _ length: Double, _ base: Double) -> Double { (value * length / base * 100).rounded() / 100 }
             return .init(x: scaled(x, size.width, 960), y: scaled(y, size.height, 540), width: scaled(width, size.width, 960), height: scaled(height, size.height, 540))
@@ -27,7 +27,7 @@ extension SlideMaster {
         func footers(from id: Int) -> [Element] {
             [holder("\(id)", "Date Placeholder", .init(.date, index: 10)), holder("\(id + 1)", "Footer Placeholder", .init(.footer, index: 11)), holder("\(id + 2)", "Slide Number Placeholder", .init(.slideNumber, index: 12), text: number())]
         }
-        func layout(_ id: String, _ name: String, _ kind: SlideLayout.Kind, _ elements: [Element]) -> SlideLayout { .init(id: id, name: name, kind: kind, elements: elements + footers(from: elements.count + 2)) }
+        func layout(_ id: String, _ name: String, _ kind: SlideLayout.Kind, _ elements: [Element]) -> SlideLayout { .init(id: uniqueID.map { "\($0)-\(id)" } ?? id, name: name, kind: kind, elements: elements + footers(from: elements.count + 2)) }
 
         var big = TextBody(paragraphs: [.init()]); big.verticalAlignment = .bottom; big.levelStyles = [.init(text: .init(font: .init(size: 60)))]
         var cover = big; cover.levelStyles[0].paragraph.alignment = .center
@@ -37,7 +37,7 @@ extension SlideMaster {
         var body = TextBody(paragraphs: ["Click to edit Master text styles", "Second level", "Third level", "Fourth level", "Fifth level"].enumerated().map { .init($1, style: .init(level: $0)) }); body.autofit = .shrinkText()
 
         let heading = holder("2", "Title", .init(.title))
-        return .init(id: "master", theme: theme, background: .solid(.theme(.background1)), elements: [
+        return .init(id: uniqueID ?? "master", name: name, theme: theme, background: .solid(.theme(.background1)), elements: [
             holder("2", "Title Placeholder", .init(.title), rect(66, 28.75, 828, 104.37), geometry: .rectangle, text: title),
             holder("3", "Text Placeholder", .init(.body, index: 1), rect(66, 143.75, 828, 342.63), geometry: .rectangle, text: body),
             holder("4", "Date Placeholder", .init(.date, index: 2), rect(66, 500.5, 216, 28.75), geometry: .rectangle, text: small(.left)),
@@ -58,4 +58,19 @@ extension SlideMaster {
     }
     /// 新しい文書の標準のレイアウトのID。
     package static let standardLayoutIDs: Set<String> = ["title", "titleAndContent", "sectionHeader", "twoContent", "titleOnly", "blank"]
+}
+
+extension Presentation {
+    /// 標準の6レイアウトを持つマスターを末尾に加え、そのIDを返す。スライドには、そのレイアウトのIDで結び付ける。
+    @discardableResult public mutating func addMaster(theme: Theme, name: String = "") -> String {
+        let id = UUID().uuidString
+        masters.append(.standard(theme: theme, size: size, name: name, uniqueID: id)); return id
+    }
+    /// マスターとそのレイアウトを取り除く。スライドが使っているマスターと、最後の一つは取り除けない。
+    public mutating func removeMaster(id: String) throws {
+        guard let index = masters.firstIndex(where: { $0.id == id }) else { throw SlideError.invalidModel(detail: "該当するマスターがありません") }
+        guard masters.count > 1 else { throw SlideError.invalidModel(detail: "マスターは一つ以上必要です") }
+        if let slide = slides.first(where: { inheritance(of: $0).master?.id == id }) { throw SlideError.unsafeEdit(detail: "スライド\(slide.id)が使うマスターは削除できません") }
+        masters.remove(at: index)
+    }
 }

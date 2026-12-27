@@ -19,6 +19,8 @@ final class PPTXWriter {
     var removedParts: Set<String> = []
     /// 編集前のマスター。新しいマスターにはない。
     var baselines: [String: SlideMaster] = [:]
+    /// マスターのIDから、書くパーツを引く。
+    var masterPaths: [String: String] = [:]
     /// レイアウトのIDから、書くパーツを引く。
     var layoutPaths: [String: String] = [:]
     var usedMasterIDs: Set<UInt32>?
@@ -141,9 +143,16 @@ final class PPTXWriter {
         }
     }
     func validateCloneDependencies() throws {
-        for clone in presentation.slideClones.values {
+        let retained = Set(presentation.slides.map(\.id))
+        for (id, clone) in presentation.slideClones {
             for path in clone.parts.keys where path.hasSuffix(".rels") {
                 let root = try parse(path)
+                // 消した複製のレイアウトは、マスターと一緒に消えていることがある。
+                if !retained.contains(id), path == OPCPackage.relationshipPart(for: clone.slidePath) {
+                    let count = root.children.count
+                    root.content.removeAll { item in if case .node(let rel) = item, rel.attr("Type")?.hasSuffix("/slideLayout") == true, let target = rel.attr("Target") { (try? OPCPackage.resolve(target, from: clone.slidePath)).map { parts[$0] == nil } ?? false } else { false } }
+                    if root.children.count != count { put(path, root.xml) }
+                }
                 guard let source = PPTXInventory.relationshipSource(path) else { throw SlideError.invalidRelationship(part: path, detail: "取り込みrelationshipの位置が不正です") }
                 for rel in root.children where rel.attr("TargetMode") != "External" {
                     guard let target = rel.attr("Target"), parts[try OPCPackage.resolve(target, from: source)] != nil else {
@@ -151,18 +160,6 @@ final class PPTXWriter {
                     }
                 }
             }
-        }
-    }
-    func registerClonedMasters(_ main: MarkupNode, rels: MarkupNode, strict: Bool) throws {
-        let masters = overrides.filter { $0.value == "application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml" }.keys.sorted()
-        guard !masters.isEmpty else { return }
-        let list: MarkupNode
-        if let existing = main.child("sldMasterIdLst") { list = existing }
-        else { list = try MarkupNode.fragment("<p:sldMasterIdLst/>", strict: strict); main.insert(list, order: Self.presentationOrder) }
-        for path in masters {
-            let rid = try addRelationship(rels, type: "slideMaster", target: "/" + path, strict: strict)
-            if list.children.contains(where: { $0.rel("id") == rid }) { continue }
-            list.content.append(.node(try MarkupNode.fragment("<p:sldMasterId id=\"\(try nextMasterID())\" r:id=\"\(rid)\"/>", strict: strict)))
         }
     }
     func normalizeClonedLayoutIDs() throws {
@@ -352,10 +349,11 @@ final class PPTXWriter {
         try addRelationship(rels, type: Self.macroRelationship, target: "/" + path)
     }
     func create() throws {
-        let main = "ppt/presentation.xml", master = "ppt/slideMasters/slideMaster1.xml"
+        let main = "ppt/presentation.xml"
         // 新しいマスターの番号を先に取る。取り込んだマスターとレイアウトは、その後の番号を使う。
         usedMasterIDs = [2_147_483_648]
-        let mainRels = try relationships(main); let masterID = try addRelationship(mainRels,type:"slideMaster",target:"/"+master)
+        let mainRels = try relationships(main)
+        for master in presentation.masters where baselines[master.id] == nil { try addRelationship(mainRels,type:"slideMaster",target:"/"+masterPaths[master.id]!) }
         for (i,slide) in presentation.slides.enumerated() { slidePaths[slide.id] = presentation.slideClones[slide.id]?.slidePath ?? "ppt/slides/slide\(i+1).xml" }
         try writeMasters()
         try resolveCloneLinks()
@@ -372,10 +370,10 @@ final class PPTXWriter {
         // PowerPoint discovers notes masters through relationships. The optional ID list is omitted.
         for path in overrides.keys.sorted() where overrides[path] == "application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml" { let rid = try addRelationship(mainRels,type:"notesMaster",target:"/"+path); _ = rid }
         let defaults = (1...9).map { "<a:lvl\($0)pPr><a:defRPr sz=\"1800\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl\($0)pPr>" }.joined()
-        put(main,PPTXXML.envelope("presentation","<p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"\(masterID)\"/></p:sldMasterIdLst><p:sldIdLst>\(list)</p:sldIdLst><p:sldSz cx=\"\(PPTXXML.emu(presentation.size.width))\" cy=\"\(PPTXXML.emu(presentation.size.height))\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle>\(defaults)</p:defaultTextStyle>"),type:format.powerPointMainType)
+        put(main,PPTXXML.envelope("presentation","<p:sldMasterIdLst/><p:sldIdLst>\(list)</p:sldIdLst><p:sldSz cx=\"\(PPTXXML.emu(presentation.size.width))\" cy=\"\(PPTXXML.emu(presentation.size.height))\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle>\(defaults)</p:defaultTextStyle>"),type:format.powerPointMainType)
         try saveCommentAuthors(mainRels,strict:false)
         try updateMacros(main:main,rels:mainRels,original:nil)
-        let mainNode = try parse(main); mainNode.set("firstSlideNum",presentation.firstSlideNumber.map(String.init)); try registerClonedMasters(mainNode, rels: mainRels, strict: false)
+        let mainNode = try parse(main); mainNode.set("firstSlideNum",presentation.firstSlideNumber.map(String.init)); try writeMasterList(mainNode, rels: mainRels, mainPart: main, strict: false)
         try writeSections(mainNode,numbers:Dictionary(uniqueKeysWithValues:presentation.slides.enumerated().map { ($1.id,String(256+$0)) }),strict:false)
         try writePresentationProperties(main:mainNode,mainPart:main,rels:mainRels,strict:false); put(main, mainNode.xml)
         try saveRelationships(main,mainRels)
@@ -443,7 +441,7 @@ final class PPTXWriter {
         if presentation.size != storage.originalSize, let size = main.child("sldSz") { size.set("cx",PPTXXML.emu(presentation.size.width)); size.set("cy",PPTXXML.emu(presentation.size.height)) }
         main.set("firstSlideNum",presentation.firstSlideNumber.map(String.init))
         // Register one notes master relationship; keep any original optional ID list unchanged.
-        try registerClonedMasters(main, rels: mainRels, strict: strict)
+        try writeMasterList(main, rels: mainRels, mainPart: storage.mainPart, strict: strict)
         for path in overrides.keys.sorted() where overrides[path] == "application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml" {
             try addRelationship(mainRels,type:"notesMaster",target:"/"+path,strict:strict)
         }

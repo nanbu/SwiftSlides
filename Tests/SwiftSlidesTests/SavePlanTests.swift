@@ -43,7 +43,7 @@ import SwiftSlides
     let invalid = try p.planWrite()
     #expect(!invalid.canSave && invalid.diagnostics.first?.code == "invalidModel")
     p = try Presentation(data: fixture())
-    p.masters.removeAll()
+    p.masters[0].layouts.removeAll(); p.slides[0].layoutID = nil
     let unsafe = try p.planWrite()
     #expect(!unsafe.canSave && unsafe.diagnostics.first?.code == "unsafeEdit")
     #expect(throws: SlideError.self) { try p.write(using: unsafe) }
