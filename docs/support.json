@@ -21,11 +21,39 @@
     "test": "newAppearancesReadBackAndCanReplaceEachOther"
   },
   {
+    "feature": "文字の列の変形（ワードアート風）",
+    "read": "40種類と調整値",
+    "write": "作成・変更・削除",
+    "boundary": "TextBody.warp、PPTXだけに保存、未知の形は保持",
+    "test": "warpsAreEditedInPlace"
+  },
+  {
+    "feature": "箇条書きの記号",
+    "read": "文字・番号・画像",
+    "write": "作成・変更",
+    "boundary": "Bullet、画像はPPTXとODP。`.keyx`では点に置き換えて知らせる",
+    "test": "pictureBulletsRoundTrip"
+  },
+  {
+    "feature": "ふりがな",
+    "read": "ODPの`text:ruby`",
+    "write": "ODPへ作成・変更・削除",
+    "boundary": "TextRun.ruby、PPTXには仕組みがないため損失",
+    "test": "rubyRoundTripsInODP"
+  },
+  {
     "feature": "図形・線・矢印・破線",
     "read": "プリセット/直接指定",
     "write": "プリセット・調整値・塗りと線",
     "boundary": "Element.Content / ShapeGeometry / Fill / Stroke",
     "test": "newPresentationReadsBackAsTheSameModel"
+  },
+  {
+    "feature": "図形の結合・分割",
+    "read": "対象外",
+    "write": "接合・型抜き/合成・重なり抽出・単純型抜き・切り出し",
+    "boundary": "Slide.mergeShapes、結果は自由曲線。元の図形と操作の記録は残らない",
+    "test": "randomShapesAgreeWithTheirSources"
   },
   {
     "feature": "グループ・ローカル座標",
@@ -72,9 +100,37 @@
   {
     "feature": "マスター・レイアウト・プレースホルダー",
     "read": "直接要素・表・参照鎖・文字既定",
-    "write": "標準の6レイアウト、レイアウトの追加・変更・削除・切り替え、枠への文字・画像・表・チャート",
-    "boundary": "addSlide / setText / setContent / editLayout / changeLayout、マスターそのものの増減なし",
+    "write": "標準の6レイアウト、マスターとレイアウトの追加・変更・削除・並べ替え、レイアウトの切り替え、枠への文字・画像・表・チャート",
+    "boundary": "addSlide / setText / setContent / editLayout / changeLayout / addMaster / removeMaster、使用中のマスターの削除とODPのマスターの変更は拒否",
     "test": "addSlideFillsPlaceholdersAndInheritsPositions"
+  },
+  {
+    "feature": "テンプレートとスライドショー（`.potx`・`.ppsx`）",
+    "read": "対応",
+    "write": "対応。種類だけを変える保存は、ほかの内容を変えない",
+    "boundary": "PresentationFormat.potx / ppsx、`.potm`・`.ppsm`なし",
+    "test": "changingTheKindKeepsEveryOtherPart"
+  },
+  {
+    "feature": "セクション",
+    "read": "名前・所属・順序・空のまとまり",
+    "write": "作成・変更・削除、スライドの移動に追従",
+    "boundary": "Presentation.sections / addSection、PPTXだけに保存",
+    "test": "sectionsAreEditedInExistingFiles"
+  },
+  {
+    "feature": "発表と印刷の設定",
+    "read": "発表の種類・範囲・繰り返し・ペンの色、印刷の対象と色",
+    "write": "作成・変更、未知の拡張は保持",
+    "boundary": "Presentation.showSettings / printSettings、ODPには発表の設定の一部だけ",
+    "test": "showAndPrintSettingsRoundTrip"
+  },
+  {
+    "feature": "独自のプロパティ",
+    "read": "文字・整数・実数・真偽・日時",
+    "write": "追加・変更・削除、型で表せない項目は保持",
+    "boundary": "Metadata.customProperties、PPTXとODP",
+    "test": "customPropertiesFollowTheStrictNamespace"
   },
   {
     "feature": "SmartArt/OLE",

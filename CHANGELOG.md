@@ -1,8 +1,10 @@
 # Changelog
 
-SemVerに従う。1.0未満ではAPI変更をminorで示し、互換性を保証しない。バージョン定数・README・この台帳を同時に更新する。
+SemVerに従う。1.0未満の版では、API変更をminorで示した。バージョン定数・README・この台帳を同時に更新する。
 
-## [Unreleased]
+## [1.0.0] — 2026-12-27
+
+最初の安定版。1.xの間は、[安定API](docs/api-stability.md)のソース互換を保つ。
 
 ### 追加
 

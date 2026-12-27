@@ -117,6 +117,6 @@ PY
     --warnings-as-errors
 python3 scripts/check-api-reference.py "$output"
 cat > "$output/index.html" <<'HTML'
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="0;url=./documentation/swiftslides/"><title>SwiftSlides API reference</title></head><body><a href="./documentation/swiftslides/">SwiftSlides API reference — in development</a></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="0;url=./documentation/swiftslides/"><title>SwiftSlides API reference</title></head><body><a href="./documentation/swiftslides/">SwiftSlides API reference</a></body></html>
 HTML
 touch "$output/.nojekyll"

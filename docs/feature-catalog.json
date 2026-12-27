@@ -194,7 +194,7 @@
           "name": "テンプレートとスライドショー形式",
           "phase": "P3",
           "model": "DocumentKind",
-          "baseline": "none",
+          "baseline": "partial",
           "acceptance": "POTX/POTM/PPSX/PPSMのkindとcontent typeを保持"
         },
         {
@@ -565,7 +565,7 @@
           "name": "図形結合・分割・boolean geometry",
           "phase": "P8",
           "model": "GeometryOperations",
-          "baseline": "none",
+          "baseline": "partial",
           "acceptance": "元pathと編集可能性を保持し精度を測定"
         },
         {
@@ -826,7 +826,7 @@
           "name": "画像bullet・bullet書式",
           "phase": "P3",
           "model": "BulletStyle",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "画像/文字font/size/colorを維持"
         },
         {
@@ -866,7 +866,7 @@
           "name": "CJK禁則・句読点・ruby",
           "phase": "P3",
           "model": "Typography/Ruby",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "元指定の存在と対象形式との差を診断"
         },
         {
@@ -890,7 +890,7 @@
           "name": "text warp・WordArt相当",
           "phase": "P5",
           "model": "TextWarp",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "warp geometryと編集文字を維持"
         },
         {
@@ -1614,7 +1614,7 @@
           "name": "kiosk・self-playing・loop設定",
           "phase": "P5",
           "model": "ShowSettings",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "再生modeとnavigation制約を保持"
         },
         {
@@ -1622,7 +1622,7 @@
           "name": "show範囲・custom show選択",
           "phase": "P5",
           "model": "ShowSelection",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "全体/範囲/列挙の違いを維持"
         },
         {
@@ -1630,7 +1630,7 @@
           "name": "laser/pen・記録された注釈",
           "phase": "P5",
           "model": "PresentationAnnotation",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "ファイルに保存される内容だけを保全"
         },
         {
@@ -1646,7 +1646,7 @@
           "name": "print page・handout・notes layout",
           "phase": "P3",
           "model": "PrintSettings",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "scale・color・range・page configを保持"
         },
         {
@@ -1779,7 +1779,7 @@
           "name": "custom properties・型付き値",
           "phase": "P3",
           "model": "CustomProperty",
-          "baseline": "preserved",
+          "baseline": "partial",
           "acceptance": "date/int/bool/stringと未知型を保持"
         },
         {

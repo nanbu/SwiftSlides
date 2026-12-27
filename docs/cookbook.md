@@ -60,6 +60,22 @@ try element.editText { text in
 
 変えたrunだけを書き換えます。同じ段落のほかのrun、変えたrunの未対応の属性、段落の書式は元のまま残ります。
 
+## 文字を変形する・ふりがなと画像の記号を付ける
+
+```swift
+var heading = TextBody("架空の創立記念日", style: TextStyle(font: Font(size: 40), bold: true))
+heading.warp = TextWarp(.archUp)
+slide.addShape(.rectangle, frame: Rect(x: 60, y: 40, width: 600, height: 120), fill: Fill.none, text: heading)
+
+let mark = try Image(contentsOf: URL(filePath: "check.png"))
+var list = TextBody(paragraphs: ["申込みを確かめる", "席を用意する"].map {
+    Paragraph($0, style: ParagraphStyle(leftMargin: 24, indent: -24, bullet: .image(mark.asset)))
+})
+list.paragraphs.append(Paragraph(runs: [TextRun("架空町", ruby: Ruby("かくうちょう"))]))
+```
+
+変形はPowerPoint形式だけ、ふりがなはODPだけに保存できます。残せない形式へ保存すると、損失として知らせます。
+
 ## 図形・画像・表の中身を編集する
 
 ```swift
@@ -110,6 +126,16 @@ slide.addImage(photo, frame: Rect(x: 320, y: 40, width: 120, height: 120), alter
 ```
 
 切り抜いても、ファイルには元の画像がそのまま入ります。見せたくない部分がある画像は、先に切り抜いてから渡します。
+
+## 図形を結合・分割する
+
+```swift
+let plate = slide.addShape(.roundedRectangle, frame: Rect(x: 60, y: 60, width: 200, height: 120), fill: .solid(.theme(.accent1)))
+let hole = slide.addShape(.ellipse, frame: Rect(x: 120, y: 80, width: 80, height: 80))
+try slide.mergeShapes(ids: [plate, hole], .subtract)
+```
+
+`.union`は接合、`.combine`は型抜き/合成、`.intersect`は重なり抽出、`.subtract`は単純型抜き、`.fragment`は切り出しです。最初の図形の書式を引き継ぎ、結果は編集できる自由曲線になります。元の図形へは戻せません。
 
 ## 図形どうしを線で結ぶ
 
@@ -469,6 +495,19 @@ try deck.write(to: URL(filePath: "output.pptx"))
 
 日時や名前は自動では入りません。ODPには分類・状態・版・識別子の置き場所がなく、指定すると`MTA-001`の損失になります。
 
+## セクション・発表・印刷・独自のプロパティ
+
+```swift
+try presentation.addSection("導入", startingAt: presentation.slides[0].id)
+presentation.showSettings = SlideShowSettings(mode: .kiosk())
+presentation.printSettings = PrintSettings(colorMode: .grayscale)
+presentation.metadata.customProperties = [
+    CustomProperty("案件番号", .integer(1024)), CustomProperty("確認済み", .boolean(true))
+]
+```
+
+スライドを移すと、セクションの所属も合わせて変わります。
+
 ## 複数の編集を検査してから確定する
 
 ```swift
@@ -554,6 +593,29 @@ let result = try deck.write()
 ```
 
 テーマ・マスター・ほかのレイアウトは元のまま残ります。取り除いたスライドのパーツは参照を外して残し、警告`orphanedParts`で知らせます。
+
+### マスターを加える・取り除く
+
+```swift
+var theme = Theme()
+theme.name = "架空の第二ブランド"
+theme.colors.accent1 = .rgb("336699")
+deck.addMaster(theme: theme)
+let cover = deck.masters.last!.layouts[0]
+try deck.addSlide(layout: .id(cover.id)) { try $0.setText("別の配色の表紙", in: .title) }
+```
+
+`removeMaster(id:)`は、使っているスライドがあると拒否します。先に`changeLayout(ofSlide:to:)`で移します。
+
+### テンプレートとスライドショー
+
+```swift
+var proposal = try Presentation(contentsOf: URL(filePath: "template.potx"))
+try proposal.write(to: URL(filePath: "proposal.pptx"), as: .pptx)
+try proposal.write(to: URL(filePath: "show.ppsx"), as: .ppsx)
+```
+
+形式を省くと、読んだ種類のまま保存します。
 
 ## マスターとレイアウトを読む
 

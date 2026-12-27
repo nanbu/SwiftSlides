@@ -51,7 +51,7 @@
 | PKG-002 | ZIP stored/DEFLATE/ZIP64/descriptor | PackageArchive | P1 | 部分対応 | 読める範囲と出力上限、CRC、サイズ差を検査 |
 | PKG-003 | OPC content typesとrelationship | PackageGraph | P1 | 基本範囲あり | パーツ移動・相対URI・外部target・欠損に対応 |
 | PKG-004 | StrictとTransitionalのプロファイル | FormatDialect | P3 | 部分対応 | Strictへの追加・新規出力もスキーマ検証 |
-| PKG-005 | テンプレートとスライドショー形式 | DocumentKind | P3 | 未実装 | POTX/POTM/PPSX/PPSMのkindとcontent typeを保持 |
+| PKG-005 | テンプレートとスライドショー形式 | DocumentKind | P3 | 部分対応 | POTX/POTM/PPSX/PPSMのkindとcontent typeを保持 |
 | PKG-006 | ODF manifestとmimetype配置 | ODPPackage | P2 | 対象外 | MIME・manifest・格納順・非圧縮条件を検査 |
 | PKG-007 | ODF世代とExtendedの識別 | FormatDialect | P2 | 対象外 | 1.0–1.4と拡張語彙を区別し対応を報告 |
 | PKG-008 | Flat XML presentation | ODPFlatXML | P3 | 対象外 | 外部・埋込binary dataと単位を再読で照合 |
@@ -135,7 +135,7 @@
 | GEO-003 | プリセット図形とadjustments | ShapeGeometry | P3 | 部分対応 | 全列挙値と調整式を詳細台帳で追う |
 | GEO-004 | カスタムgeometry・path・guides | PathGeometry | P3 | 部分対応 | arc/Bezier/closeと数式、未知命令を保持 |
 | GEO-005 | connection pointsとconnector参照 | Connector | P3 | 部分対応 | endpoint ID/接続siteを移動・複製で更新 |
-| GEO-006 | 図形結合・分割・boolean geometry | GeometryOperations | P8 | 未実装 | 元pathと編集可能性を保持し精度を測定 |
+| GEO-006 | 図形結合・分割・boolean geometry | GeometryOperations | P8 | 部分対応 | 元pathと編集可能性を保持し精度を測定 |
 | GEO-007 | 描画順・前後移動 | Elements | P1 | 基本範囲あり | opaqueを含む順序とIDを維持 |
 | GEO-008 | レイヤー・オブジェクトlock | Layer/Locks | P3 | 原本保持中心 | 編集禁止属性と表示可否を維持 |
 | GEO-009 | 整列・分布・grid配置 | Layout | P1 | 基本範囲あり | 変換座標とgap、負の領域を検査 |
@@ -193,15 +193,15 @@
 | TXT-008 | 段落alignment/indent/margins | ParagraphStyle | P3 | 基本範囲あり | RTL・分散・負indentと省略を保持 |
 | TXT-009 | 行間・段落前後の単位 | LineSpacing | P3 | 部分対応 | 倍率とpoint指定を区別 |
 | TXT-010 | 箇条書き・番号・restart・階層 | ListStyle | P3 | 部分対応 | start/restart/levelと複数段落の意味を保持 |
-| TXT-011 | 画像bullet・bullet書式 | BulletStyle | P3 | 原本保持中心 | 画像/文字font/size/colorを維持 |
+| TXT-011 | 画像bullet・bullet書式 | BulletStyle | P3 | 部分対応 | 画像/文字font/size/colorを維持 |
 | TXT-012 | tab stops・leader | TabStops | P3 | 原本保持中心 | 位置・種類・leaderとdefault tabを保持 |
 | TXT-013 | 段落既定runとend style | Paragraph | P3 | 基本範囲あり | 空段落・終端・既定書式を区別 |
 | TXT-014 | TextBody余白・縦位置・wrap | TextBoxStyle | P3 | 基本範囲あり | 単位・継承・明示値を再読で照合 |
 | TXT-015 | 縦書き・RTL・文字回転 | WritingMode | P3 | 原本保持中心 | CJK縦書きとbidi順を検証 |
-| TXT-016 | CJK禁則・句読点・ruby | Typography/Ruby | P3 | 原本保持中心 | 元指定の存在と対象形式との差を診断 |
+| TXT-016 | CJK禁則・句読点・ruby | Typography/Ruby | P3 | 部分対応 | 元指定の存在と対象形式との差を診断 |
 | TXT-017 | columns・column gap・linked text | TextFlow | P5 | 原本保持中心 | 機能の存在を形式別に確認しflowを維持 |
 | TXT-018 | autofit・font scaling・overflow | TextFit | P8 | 原本保持中心 | 不足環境はunknown、計測結果と元値を分離 |
-| TXT-019 | text warp・WordArt相当 | TextWarp | P5 | 原本保持中心 | warp geometryと編集文字を維持 |
+| TXT-019 | text warp・WordArt相当 | TextWarp | P5 | 部分対応 | warp geometryと編集文字を維持 |
 | TXT-020 | 日付・slide番号等のfields | Field | P3 | 部分対応 | 原式・表示cache・更新規則を保持 |
 | TXT-021 | inline図形・数式・アンカー | InlineObject | P5 | 部分対応 | anchor/rangeと表示対象を再接続 |
 | TXT-022 | 検索・置換・本文抽出のscope | TextSearch | P1 | 部分対応 | 本文・notes・表の位置を正確に返す |
@@ -380,11 +380,11 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 |---|---|---|---|---|---|
 | SHW-001 | external/internal hyperlink | Link | P1 | 基本範囲あり | 外部URIとSlideIDを区別し編集で参照維持 |
 | SHW-002 | shape・hover・クリックactions | Interaction | P5 | 部分対応 | URI/slide/command/macro actionを区別 |
-| SHW-003 | kiosk・self-playing・loop設定 | ShowSettings | P5 | 原本保持中心 | 再生modeとnavigation制約を保持 |
-| SHW-004 | show範囲・custom show選択 | ShowSelection | P5 | 原本保持中心 | 全体/範囲/列挙の違いを維持 |
-| SHW-005 | laser/pen・記録された注釈 | PresentationAnnotation | P5 | 原本保持中心 | ファイルに保存される内容だけを保全 |
+| SHW-003 | kiosk・self-playing・loop設定 | ShowSettings | P5 | 部分対応 | 再生modeとnavigation制約を保持 |
+| SHW-004 | show範囲・custom show選択 | ShowSelection | P5 | 部分対応 | 全体/範囲/列挙の違いを維持 |
+| SHW-005 | laser/pen・記録された注釈 | PresentationAnnotation | P5 | 部分対応 | ファイルに保存される内容だけを保全 |
 | SHW-006 | presenter notes・表示設定 | PresenterSettings | P5 | 部分対応 | notes内容と端末依存UI設定を区別 |
-| SHW-007 | print page・handout・notes layout | PrintSettings | P3 | 原本保持中心 | scale・color・range・page configを保持 |
+| SHW-007 | print page・handout・notes layout | PrintSettings | P3 | 部分対応 | scale・color・range・page configを保持 |
 | SHW-008 | PDF/画像の選択範囲 | RenderSelection | P8 | 未実装 | hidden/notes/build時点を明示 |
 | SHW-009 | 動画・GIF・HTML配布 | ExportOptions | P8 | 未実装 | 再生範囲とeditability損失を報告 |
 
@@ -426,7 +426,7 @@ PowerPoint表、ODF表と埋込Calc、Keynoteの表を同じ能力と見なさ�
 | ID | 機能 | API/モデル案 | 工程 | 現行PPTX | 固有の受入条件 |
 |---|---|---|---|---|---|
 | MTA-001 | 標準properties・作成更新日時 | Metadata | P3 | 部分対応 | 型・timezone・lastModifiedBy・revisionを保持 |
-| MTA-002 | custom properties・型付き値 | CustomProperty | P3 | 原本保持中心 | date/int/bool/stringと未知型を保持 |
+| MTA-002 | custom properties・型付き値 | CustomProperty | P3 | 部分対応 | date/int/bool/stringと未知型を保持 |
 | MTA-003 | producer名・版・document version | SourceInfo | P1 | 原本保持中心 | 検証済みproducer/profileと区別 |
 | MTA-004 | 文書ID・creation ID・UUID | SourceIdentity | P1 | 部分対応 | 複製時に必要なIDだけ再生成 |
 | MTA-005 | RDF・リンクされたmetadata | MetadataGraph | P7 | 原本保持中心 | 語彙とsubject参照を保全 |

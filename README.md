@@ -3,7 +3,7 @@
 提案書・分析資料をSwiftで作成し、PowerPointファイルを読み書きするMITライブラリ。
 テキスト、図形、線、フォント、レイアウトを同じ価値モデルで扱います。
 
-**0.11.0** — 開発中。 API互換性は未保証。PowerPointの全仕様への完全対応を意味しません。
+**1.0.0** — 安定版。1.xの間は、[安定API](docs/api-stability.md)のソース互換を保ちます。PowerPointの全仕様への完全対応を意味しません。
 Swift 6.4+（Swift 6言語モード）、macOS 14+、iOS 17+。Foundation/FoundationXMLとシステムzlib、外部Swift依存なし。
 
 [APIリファレンス](https://nanbu.github.io/SwiftSlides/) · [復号APIのガイド](Sources/SlideDecrypt/SlideDecrypt.docc/SlideDecrypt.md) · [作例](docs/cookbook.md) · [仕様](docs/implementation-spec.md) · [形式設計](docs/format-design.md) · [検証](docs/verification.md)
@@ -34,15 +34,13 @@ print(result.warnings)
 
 ## インストール
 
-タグ公開前はmainを参照し、再現性のためPackage.resolvedのrevisionを固定します。
-
 ```swift
-.package(url: "https://github.com/nanbu/SwiftSlides.git", branch: "main")
+.package(url: "https://github.com/nanbu/SwiftSlides.git", from: "1.0.0")
 // target dependency:
 .product(name: "SwiftSlides", package: "SwiftSlides")
 ```
 
-必要な形式だけリンクするなら、`SlideCore`と`SlidePPTX`で`CodecSet([.pptx, .pptm])`、`SlideCore`と`SlideODP`で`CodecSet([.odp])`を使えます。Keynoteの`.key`は読み取り専用です。PPTXかODPへ変換するか、`write(as: .keyx)`でKeynoteの交換用の形式（`.keyx`）に書き出せます。`.keyx`を開くには、Mac版ではKeynote 16以降が必要です。Keynote 16.0で作例が開くことを確かめています。Keynoteだけなら`SlideCore`と`SlideKeynote`で`CodecSet([.keynote])`を使います。暗号文書は`SlideDecrypt`を追加して`Presentation(data: bytes, password: password)`で開きます。通常の`SwiftSlides`は復号製品をリンクしません。
+必要な形式だけリンクするなら、`SlideCore`と`SlidePPTX`で`CodecSet([.pptx, .pptm, .potx, .ppsx])`、`SlideCore`と`SlideODP`で`CodecSet([.odp])`を使えます。Keynoteの`.key`は読み取り専用です。PPTXかODPへ変換するか、`write(as: .keyx)`でKeynoteの交換用の形式（`.keyx`）に書き出せます。`.keyx`を開くには、Mac版ではKeynote 16以降が必要です。Keynote 16.0で作例が開くことを確かめています。Keynoteだけなら`SlideCore`と`SlideKeynote`で`CodecSet([.keynote])`を使います。暗号文書は`SlideDecrypt`を追加して`Presentation(data: bytes, password: password)`で開きます。通常の`SwiftSlides`は復号製品をリンクしません。
 モデルはSendableで、値型と不変の共有storageを使います。同期APIとasync/awaitの入口を提供し、非同期の実処理は`@concurrent`で呼出元Actorから移します。
 
 ## 読み取りと保存
@@ -98,14 +96,22 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | 寸法・スライド順・非表示 | 対応 | 対応 | Size / Slide |
 | テキスト・段落・リンク | 対応 | 対応（変えたrunだけを書換え） | TextBody / Paragraph / TextRun / Link、編集はeditText |
 | フォント・文字書式 | 直接指定を読取 | 対応（塗り・輪郭・効果を含む） | Font / TextStyle、下線・取り消し線・文字間隔・蛍光ペン等 |
+| 文字の列の変形（ワードアート風） | 40種類と調整値 | 作成・変更・削除 | TextBody.warp、PPTXだけに保存、未知の形は保持 |
+| 箇条書きの記号 | 文字・番号・画像 | 作成・変更 | Bullet、画像はPPTXとODP。`.keyx`では点に置き換えて知らせる |
+| ふりがな | ODPの`text:ruby` | ODPへ作成・変更・削除 | TextRun.ruby、PPTXには仕組みがないため損失 |
 | 図形・線・矢印・破線 | プリセット/直接指定 | プリセット・調整値・塗りと線 | Element.Content / ShapeGeometry / Fill / Stroke |
+| 図形の結合・分割 | 対象外 | 接合・型抜き/合成・重なり抽出・単純型抜き・切り出し | Slide.mergeShapes、結果は自由曲線。元の図形と操作の記録は残らない |
 | グループ・ローカル座標 | 対応 | 対応 | Element.Content.group / Group.childFrame |
 | 配置・整列・均等配置 | 座標を読取 | 生成時の座標計算 | Rect / Insets / Layout |
 | 画像・代替文 | 必要時にbytesを展開 | 対応（切り抜き・形・補正・SVGと代替画像） | Image / Element.alternativeText / data(for:) |
 | 表 | 結合情報も読取 | 生成・編集・結合・行列の増減 | Table / TableCell / insertRows等、並べ替えなし |
 | ノート・メタデータ | 対応 | 対応 | notes / Metadata |
 | テーマ・script別フォント | マスターごとに読取 | 色・フォント・名前の変更を差分で保存 | SlideMaster.theme / Theme / Font、効果・線・塗りの組は元のまま |
-| マスター・レイアウト・プレースホルダー | 直接要素・表・参照鎖・文字既定 | 標準の6レイアウト、レイアウトの追加・変更・削除・切り替え、枠への文字・画像・表・チャート | addSlide / setText / setContent / editLayout / changeLayout、マスターそのものの増減なし |
+| マスター・レイアウト・プレースホルダー | 直接要素・表・参照鎖・文字既定 | 標準の6レイアウト、マスターとレイアウトの追加・変更・削除・並べ替え、レイアウトの切り替え、枠への文字・画像・表・チャート | addSlide / setText / setContent / editLayout / changeLayout / addMaster / removeMaster、使用中のマスターの削除とODPのマスターの変更は拒否 |
+| テンプレートとスライドショー（`.potx`・`.ppsx`） | 対応 | 対応。種類だけを変える保存は、ほかの内容を変えない | PresentationFormat.potx / ppsx、`.potm`・`.ppsm`なし |
+| セクション | 名前・所属・順序・空のまとまり | 作成・変更・削除、スライドの移動に追従 | Presentation.sections / addSection、PPTXだけに保存 |
+| 発表と印刷の設定 | 発表の種類・範囲・繰り返し・ペンの色、印刷の対象と色 | 作成・変更、未知の拡張は保持 | Presentation.showSettings / printSettings、ODPには発表の設定の一部だけ |
+| 独自のプロパティ | 文字・整数・実数・真偽・日時 | 追加・変更・削除、型で表せない項目は保持 | Metadata.customProperties、PPTXとODP |
 | SmartArt/OLE | 保存済みdiagram、OLEはopaque | SmartArtは項目の文字だけを変更、OLEは原本を保持 | Element.editDiagram、項目の増減・並べ替え・書式の変更は拒否、描画・自動配置なし |
 | 図形で作る図解 | ふつうの図形のグループとして読む | 手順・循環・階層・一覧を作成 | Slide.addShapeDiagram、文字の計測なし |
 | チャート | 系列・分類・軸・書式・埋込ブックの値 | 作成・変更（10種と組合せ）、キャッシュと埋込ブックを一緒に更新 | Slide.addChart / Element.editChart、立体は種類を変えない編集だけ、描画・再計算なし |

@@ -1289,7 +1289,7 @@
       "fixture": "python-pptx.pptx",
       "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
       "test": "sectionsFollowTheSlides",
-      "scope": "合成したセクションの一覧が、スライドの追加・削除・並べ替えと食い違わない。セクションのAPIはない。"
+      "scope": "合成したセクションの一覧が、スライドの追加・削除・並べ替えと食い違わない。"
     },
     {
       "id": "motion-create",
@@ -1740,6 +1740,406 @@
       "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
       "test": "conversionReportsSectionsAndCustomShows",
       "scope": "セクションとカスタムスライドショーを損失として返すことを確認。"
+    },
+    {
+      "id": "potx-read",
+      "format": "potx",
+      "profile": "ooxmlTransitional",
+      "operation": "read",
+      "fixture": "fixture.potx",
+      "fixtureSHA256": "b6f4fe0b13396dc44ef7088579d8367541deb1267b55f82d15de6cd931882ca6",
+      "test": "templateAndShowFixturesKeepTheirKind",
+      "scope": "架空fixtureの種類と本文を読む。"
+    },
+    {
+      "id": "potx-preserve",
+      "format": "potx",
+      "profile": "ooxmlTransitional",
+      "operation": "preserve",
+      "fixture": "fixture.potx",
+      "fixtureSHA256": "b6f4fe0b13396dc44ef7088579d8367541deb1267b55f82d15de6cd931882ca6",
+      "test": "templateAndShowFixturesKeepTheirKind",
+      "scope": "未変更保存で全bytes一致。"
+    },
+    {
+      "id": "potx-edit",
+      "format": "potx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "fixture.potx",
+      "fixtureSHA256": "b6f4fe0b13396dc44ef7088579d8367541deb1267b55f82d15de6cd931882ca6",
+      "test": "templateAndShowFixturesKeepTheirKind",
+      "scope": "本文を変えても種類を保つ。"
+    },
+    {
+      "id": "potx-create",
+      "format": "potx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.potx",
+      "fixtureSHA256": "b6f4fe0b13396dc44ef7088579d8367541deb1267b55f82d15de6cd931882ca6",
+      "test": "templatesAndShowsAreCreatedAndRead",
+      "scope": "新規文書を保存して再読し、種類と本文が一致。実アプリ検証の証拠ではない。"
+    },
+    {
+      "id": "ppsx-read",
+      "format": "ppsx",
+      "profile": "ooxmlTransitional",
+      "operation": "read",
+      "fixture": "fixture.ppsx",
+      "fixtureSHA256": "eadc2b8b253cb0321a38ccaee0d53ee901bee60c739ac8b361e883d8ee01eaaa",
+      "test": "templateAndShowFixturesKeepTheirKind",
+      "scope": "架空fixtureの種類と本文を読む。"
+    },
+    {
+      "id": "ppsx-preserve",
+      "format": "ppsx",
+      "profile": "ooxmlTransitional",
+      "operation": "preserve",
+      "fixture": "fixture.ppsx",
+      "fixtureSHA256": "eadc2b8b253cb0321a38ccaee0d53ee901bee60c739ac8b361e883d8ee01eaaa",
+      "test": "templateAndShowFixturesKeepTheirKind",
+      "scope": "未変更保存で全bytes一致。"
+    },
+    {
+      "id": "ppsx-edit",
+      "format": "ppsx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "fixture.ppsx",
+      "fixtureSHA256": "eadc2b8b253cb0321a38ccaee0d53ee901bee60c739ac8b361e883d8ee01eaaa",
+      "test": "templateAndShowFixturesKeepTheirKind",
+      "scope": "本文を変えても種類を保つ。"
+    },
+    {
+      "id": "ppsx-create",
+      "format": "ppsx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.ppsx",
+      "fixtureSHA256": "eadc2b8b253cb0321a38ccaee0d53ee901bee60c739ac8b361e883d8ee01eaaa",
+      "test": "templatesAndShowsAreCreatedAndRead",
+      "scope": "新規文書を保存して再読し、種類と本文が一致。実アプリ検証の証拠ではない。"
+    },
+    {
+      "id": "potx-to-pptx-target",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "convert",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "slidesAreImportedFromATemplate",
+      "scope": "テンプレートのスライドを新しいPPTXへ取り込み、本文を再読。"
+    },
+    {
+      "id": "sections-model-read",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "read",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "sectionsAreCreatedAndRead",
+      "scope": "名前・所属・順序・空のまとまりを再読して照合。"
+    },
+    {
+      "id": "sections-model-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "sectionsAreCreatedAndRead",
+      "scope": "名前・所属・順序・空のまとまりを再読して照合。"
+    },
+    {
+      "id": "sections-model-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "sectionsAreEditedInExistingFiles",
+      "scope": "名前・所属・順序・空のまとまりを再読して照合。"
+    },
+    {
+      "id": "shw-003-read",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "read",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "showAndPrintSettingsRoundTrip",
+      "scope": "設定を保存して再読し、値と未知の拡張の保持を確認。"
+    },
+    {
+      "id": "shw-003-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "settingsKeepUnknownExtensions",
+      "scope": "設定を保存して再読し、値と未知の拡張の保持を確認。"
+    },
+    {
+      "id": "shw-004-read",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "read",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "showAndPrintSettingsRoundTrip",
+      "scope": "設定を保存して再読し、値と未知の拡張の保持を確認。"
+    },
+    {
+      "id": "shw-004-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "settingsKeepUnknownExtensions",
+      "scope": "設定を保存して再読し、値と未知の拡張の保持を確認。"
+    },
+    {
+      "id": "shw-007-read",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "read",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "showAndPrintSettingsRoundTrip",
+      "scope": "設定を保存して再読し、値と未知の拡張の保持を確認。"
+    },
+    {
+      "id": "shw-007-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "settingsKeepUnknownExtensions",
+      "scope": "設定を保存して再読し、値と未知の拡張の保持を確認。"
+    },
+    {
+      "id": "show-edit-strict",
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "operation": "edit",
+      "fixture": "strict.pptx",
+      "fixtureSHA256": "d2faa745a19ec87aa7e906599c6bf07357dd669fc3ca09245acec2156607d941",
+      "test": "settingsKeepUnknownExtensions",
+      "scope": "Strictの名前空間のまま設定を保存。"
+    },
+    {
+      "id": "odp-show-convert",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "convert",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "settingsConvertToODP",
+      "scope": "発表の設定をODPへ保存して再読。"
+    },
+    {
+      "id": "custom-pptx-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "customPropertiesRoundTrip",
+      "scope": "型付きの値を保存して再読。"
+    },
+    {
+      "id": "custom-pptx-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "customPropertiesAreEditedInPlace",
+      "scope": "型付きの値を保存して再読。"
+    },
+    {
+      "id": "custom-odp-create",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "create",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "customPropertiesRoundTrip",
+      "scope": "型付きの値を保存して再読。"
+    },
+    {
+      "id": "custom-odp-edit",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "customPropertiesAreEditedInPlace",
+      "scope": "型付きの値を保存して再読。"
+    },
+    {
+      "id": "custom-strict",
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "operation": "edit",
+      "fixture": "strict.pptx",
+      "fixtureSHA256": "d2faa745a19ec87aa7e906599c6bf07357dd669fc3ca09245acec2156607d941",
+      "test": "customPropertiesFollowTheStrictNamespace",
+      "scope": "Strictの名前空間で保存して再読。"
+    },
+    {
+      "id": "warp-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "everyWarpRoundTrips",
+      "scope": "変形の名前・調整値と、未知の形の保持を確認。"
+    },
+    {
+      "id": "warp-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "warpsAreEditedInPlace",
+      "scope": "変形の名前・調整値と、未知の形の保持を確認。"
+    },
+    {
+      "id": "warp-preserve",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "preserve",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "unknownWarpsAreKept",
+      "scope": "変形の名前・調整値と、未知の形の保持を確認。"
+    },
+    {
+      "id": "picture-bullet-pptx-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "pictureBulletsRoundTrip",
+      "scope": "記号の画像bytesを再読して一致。"
+    },
+    {
+      "id": "picture-bullet-pptx-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "pictureBulletsRoundTrip",
+      "scope": "記号の画像bytesを再読して一致。"
+    },
+    {
+      "id": "picture-bullet-odp-create",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "pictureBulletsRoundTrip",
+      "scope": "記号の画像bytesを再読して一致。"
+    },
+    {
+      "id": "picture-bullet-odp-edit",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "edit",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "pictureBulletsRoundTrip",
+      "scope": "記号の画像bytesを再読して一致。"
+    },
+    {
+      "id": "ruby-create",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "rubyRoundTripsInODP",
+      "scope": "元の文字・ふりがな・書式名を再読して照合。"
+    },
+    {
+      "id": "ruby-edit",
+      "format": "odp",
+      "profile": "odf13",
+      "operation": "edit",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "rubyKeepsItsSourceStyle",
+      "scope": "元の文字・ふりがな・書式名を再読して照合。"
+    },
+    {
+      "id": "ruby-pptx",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "convert",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "rubyIsReportedWhereItCannotBeSaved",
+      "scope": "ふりがなを損失として返すことを確認。"
+    },
+    {
+      "id": "masters-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "mastersAreAddedToNewAndExistingDocuments",
+      "scope": "標準マスターを加え、一覧の番号・関連・所属を照合。"
+    },
+    {
+      "id": "masters-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "test": "mastersAreRemovedAndReordered",
+      "scope": "マスターの削除・並べ替えと、使用中の削除の拒否を確認。"
+    },
+    {
+      "id": "masters-edit-strict",
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "operation": "edit",
+      "fixture": "strict.pptx",
+      "fixtureSHA256": "d2faa745a19ec87aa7e906599c6bf07357dd669fc3ca09245acec2156607d941",
+      "test": "addedMastersWorkInStrictDocuments",
+      "scope": "Strictの名前空間のままマスターを加える。"
+    },
+    {
+      "id": "merge-create",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "create",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "randomShapesAgreeWithTheirSources",
+      "scope": "種類・位置・回転・反転を変えた240組で、内外と面積を元の図形と照合。"
+    },
+    {
+      "id": "merge-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "mergedShapesAreSavedAndKeepTheFirstFormat",
+      "scope": "保存した図形を結合し、書式・文字・内外を再読して照合。"
     }
   ],
   "capabilities": [
@@ -3889,7 +4289,7 @@
       "evidence": [
         "authoring-create"
       ],
-      "notes": "文字と自動番号の箇条書きを新規保存。画像の記号は未対応。"
+      "notes": "文字と自動番号の箇条書きを新規保存。画像の記号はTXT-011。"
     },
     {
       "format": "pptx",
@@ -4666,9 +5066,10 @@
       "operation": "create",
       "status": "partial",
       "evidence": [
-        "layout-create"
+        "layout-create",
+        "masters-create"
       ],
-      "notes": "マスター1つと標準の6レイアウト。レイアウトは追加できる。"
+      "notes": "標準の6レイアウトを持つマスターを、いくつでも加えられる。レイアウトも追加できる。"
     },
     {
       "format": "pptx",
@@ -4677,9 +5078,10 @@
       "operation": "edit",
       "status": "partial",
       "evidence": [
-        "layout-edit"
+        "layout-edit",
+        "masters-edit"
       ],
-      "notes": "名前・背景・要素・段落レベルの書式と、レイアウトの追加・削除・並べ替え。マスターそのものの増減と並べ替えは拒否。"
+      "notes": "名前・背景・要素・段落レベルの書式と、マスターとレイアウトの追加・削除・並べ替え。使用中の削除は拒否し、消したパーツは未参照で残す。"
     },
     {
       "format": "pptx",
@@ -4688,9 +5090,10 @@
       "operation": "edit",
       "status": "partial",
       "evidence": [
-        "layout-edit-strict"
+        "layout-edit-strict",
+        "masters-edit-strict"
       ],
-      "notes": "名前・背景・要素・段落レベルの書式。合成資料での確認。"
+      "notes": "名前・背景・要素・段落レベルの書式とマスターの追加。合成資料での確認。"
     },
     {
       "format": "pptx",
@@ -4756,7 +5159,7 @@
       "evidence": [
         "template-use"
       ],
-      "notes": "既存の資料の全スライドを入れ替えて使う。POTXの保存は未対応。"
+      "notes": "既存の資料の全スライドを入れ替えて使う。POTXも読み書きできる。"
     },
     {
       "format": "pptx",
@@ -4765,9 +5168,10 @@
       "operation": "edit",
       "status": "partial",
       "evidence": [
-        "sections-edit"
+        "sections-edit",
+        "sections-model-edit"
       ],
-      "notes": "スライドの増減に合わせて一覧を直す。セクションの名前や区切りは変えられない。"
+      "notes": "`Presentation.sections`で作成・変更・削除し、スライドの移動に合わせる。"
     },
     {
       "format": "pptx",
@@ -6045,6 +6449,402 @@
         "pptx-sections-convert"
       ],
       "notes": "変換先に残らない。損失として返す。"
+    },
+    {
+      "format": "potx",
+      "profile": "ooxmlTransitional",
+      "feature": "PKG-005",
+      "operation": "read",
+      "status": "partial",
+      "evidence": [
+        "potx-read"
+      ],
+      "notes": "主となるパーツの種類で見分ける。中身の対応範囲はPPTXと同じ。`.potm`と`.ppsm`は扱わない。"
+    },
+    {
+      "format": "potx",
+      "profile": "ooxmlTransitional",
+      "feature": "PKG-005",
+      "operation": "preserve",
+      "status": "partial",
+      "evidence": [
+        "potx-preserve"
+      ],
+      "notes": "未変更保存に限って全bytes一致。"
+    },
+    {
+      "format": "potx",
+      "profile": "ooxmlTransitional",
+      "feature": "PKG-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "potx-edit"
+      ],
+      "notes": "主となるパーツの種類で見分ける。中身の対応範囲はPPTXと同じ。`.potm`と`.ppsm`は扱わない。"
+    },
+    {
+      "format": "potx",
+      "profile": "ooxmlTransitional",
+      "feature": "PKG-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "potx-create"
+      ],
+      "notes": "主となるパーツの種類で見分ける。中身の対応範囲はPPTXと同じ。`.potm`と`.ppsm`は扱わない。"
+    },
+    {
+      "format": "ppsx",
+      "profile": "ooxmlTransitional",
+      "feature": "PKG-005",
+      "operation": "read",
+      "status": "partial",
+      "evidence": [
+        "ppsx-read"
+      ],
+      "notes": "主となるパーツの種類で見分ける。中身の対応範囲はPPTXと同じ。`.potm`と`.ppsm`は扱わない。"
+    },
+    {
+      "format": "ppsx",
+      "profile": "ooxmlTransitional",
+      "feature": "PKG-005",
+      "operation": "preserve",
+      "status": "partial",
+      "evidence": [
+        "ppsx-preserve"
+      ],
+      "notes": "未変更保存に限って全bytes一致。"
+    },
+    {
+      "format": "ppsx",
+      "profile": "ooxmlTransitional",
+      "feature": "PKG-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "ppsx-edit"
+      ],
+      "notes": "主となるパーツの種類で見分ける。中身の対応範囲はPPTXと同じ。`.potm`と`.ppsm`は扱わない。"
+    },
+    {
+      "format": "ppsx",
+      "profile": "ooxmlTransitional",
+      "feature": "PKG-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "ppsx-create"
+      ],
+      "notes": "主となるパーツの種類で見分ける。中身の対応範囲はPPTXと同じ。`.potm`と`.ppsm`は扱わない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "PKG-005",
+      "operation": "convert",
+      "status": "partial",
+      "evidence": [
+        "potx-to-pptx-target"
+      ],
+      "notes": "テンプレートからPPTXへの取り込みと、種類だけを変える保存。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "DOC-005",
+      "operation": "read",
+      "status": "partial",
+      "evidence": [
+        "sections-model-read"
+      ],
+      "notes": "`Presentation.sections`で作成・変更・削除し、スライドの移動に合わせる。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "DOC-005",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "sections-model-create"
+      ],
+      "notes": "`Presentation.sections`で作成・変更・削除し、スライドの移動に合わせる。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "SHW-003",
+      "operation": "read",
+      "status": "partial",
+      "evidence": [
+        "shw-003-read"
+      ],
+      "notes": "発表の種類・繰り返し・自動の戻り時間。発表と印刷の実行はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "SHW-003",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "shw-003-edit"
+      ],
+      "notes": "発表の種類・繰り返し・自動の戻り時間。発表と印刷の実行はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "SHW-004",
+      "operation": "read",
+      "status": "partial",
+      "evidence": [
+        "shw-004-read"
+      ],
+      "notes": "全体・連続した範囲・目的別スライドショーの番号。発表と印刷の実行はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "SHW-004",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "shw-004-edit"
+      ],
+      "notes": "全体・連続した範囲・目的別スライドショーの番号。発表と印刷の実行はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "SHW-007",
+      "operation": "read",
+      "status": "partial",
+      "evidence": [
+        "shw-007-read"
+      ],
+      "notes": "印刷の対象・色・枠・拡大。発表と印刷の実行はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "SHW-007",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "shw-007-edit"
+      ],
+      "notes": "印刷の対象・色・枠・拡大。発表と印刷の実行はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "SHW-003",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "show-edit-strict"
+      ],
+      "notes": "合成資料での確認。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "SHW-003",
+      "operation": "convert",
+      "status": "partial",
+      "evidence": [
+        "odp-show-convert"
+      ],
+      "notes": "ウインドウ表示・繰り返し・アニメーションの有無・時間で進むか。残りは損失として返す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MTA-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "custom-pptx-create"
+      ],
+      "notes": "文字・整数・実数・真偽・日時。型で表せない項目は保持する。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "MTA-002",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "custom-pptx-edit"
+      ],
+      "notes": "文字・整数・実数・真偽・日時。型で表せない項目は保持する。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "MTA-002",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "custom-odp-create"
+      ],
+      "notes": "文字・整数・実数・真偽・日時。型で表せない項目は保持する。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "MTA-002",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "custom-odp-edit"
+      ],
+      "notes": "文字・整数・実数・真偽・日時。型で表せない項目は保持する。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlStrict",
+      "feature": "MTA-002",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "custom-strict"
+      ],
+      "notes": "合成資料での確認。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-019",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "warp-create"
+      ],
+      "notes": "40種類の形と調整値。描画と文字の計測はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-019",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "warp-edit"
+      ],
+      "notes": "40種類の形と調整値。描画と文字の計測はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-019",
+      "operation": "preserve",
+      "status": "partial",
+      "evidence": [
+        "warp-preserve"
+      ],
+      "notes": "40種類の形と調整値。描画と文字の計測はしない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-011",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "picture-bullet-pptx-create"
+      ],
+      "notes": "画像の記号。大きさは文字に合わせ、個別の指定はない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-011",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "picture-bullet-pptx-edit"
+      ],
+      "notes": "画像の記号。大きさは文字に合わせ、個別の指定はない。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-011",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "picture-bullet-odp-create"
+      ],
+      "notes": "画像の記号。大きさは文字に合わせ、個別の指定はない。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-011",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "picture-bullet-odp-edit"
+      ],
+      "notes": "画像の記号。大きさは文字に合わせ、個別の指定はない。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-016",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "ruby-create"
+      ],
+      "notes": "一つの書式の文字に付くふりがな。位置とそろえ方は元の書式を残し、変えられない。"
+    },
+    {
+      "format": "odp",
+      "profile": "odf13",
+      "feature": "TXT-016",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "ruby-edit"
+      ],
+      "notes": "一つの書式の文字に付くふりがな。位置とそろえ方は元の書式を残し、変えられない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "TXT-016",
+      "operation": "convert",
+      "status": "unsupported",
+      "evidence": [
+        "ruby-pptx"
+      ],
+      "notes": "PPTXにふりがなの仕組みがない。元の文字を残し、損失として返す。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "GEO-006",
+      "operation": "create",
+      "status": "partial",
+      "evidence": [
+        "merge-create"
+      ],
+      "notes": "接合・型抜き/合成・重なり抽出・単純型抜き・切り出し。結果は自由曲線で、元の図形と操作の記録は残らない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "GEO-006",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "merge-edit"
+      ],
+      "notes": "接合・型抜き/合成・重なり抽出・単純型抜き・切り出し。結果は自由曲線で、元の図形と操作の記録は残らない。"
     }
   ]
 }

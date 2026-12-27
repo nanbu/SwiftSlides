@@ -4,6 +4,20 @@ import SlideCore
 enum PPTXFeatureCapabilities {
     static func features(for format: PresentationFormat) -> [FeatureCapability] {
         switch format {
+        case .potx:
+            return [
+                .init(feature: "PKG-005", profile: .ooxmlTransitional, operation: .read, status: .partial, notes: "主となるパーツの種類で見分ける。中身の対応範囲はPPTXと同じ。`.potm`と`.ppsm`は扱わない。"),
+                .init(feature: "PKG-005", profile: .ooxmlTransitional, operation: .preserve, status: .partial, notes: "未変更保存に限って全bytes一致。"),
+                .init(feature: "PKG-005", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "主となるパーツの種類で見分ける。中身の対応範囲はPPTXと同じ。`.potm`と`.ppsm`は扱わない。"),
+                .init(feature: "PKG-005", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "主となるパーツの種類で見分ける。中身の対応範囲はPPTXと同じ。`.potm`と`.ppsm`は扱わない。"),
+            ]
+        case .ppsx:
+            return [
+                .init(feature: "PKG-005", profile: .ooxmlTransitional, operation: .read, status: .partial, notes: "主となるパーツの種類で見分ける。中身の対応範囲はPPTXと同じ。`.potm`と`.ppsm`は扱わない。"),
+                .init(feature: "PKG-005", profile: .ooxmlTransitional, operation: .preserve, status: .partial, notes: "未変更保存に限って全bytes一致。"),
+                .init(feature: "PKG-005", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "主となるパーツの種類で見分ける。中身の対応範囲はPPTXと同じ。`.potm`と`.ppsm`は扱わない。"),
+                .init(feature: "PKG-005", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "主となるパーツの種類で見分ける。中身の対応範囲はPPTXと同じ。`.potm`と`.ppsm`は扱わない。"),
+            ]
         case .pptm:
             return [
                 .init(feature: "IO-008", profile: .ooxmlTransitional, operation: .preserve, status: .supported, notes: "未変更保存に限って全bytes一致。編集保存の可否は別に検査する。"),
@@ -130,7 +144,7 @@ enum PPTXFeatureCapabilities {
                 .init(feature: "TXT-007", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "文字の塗り・輪郭・蛍光ペン・効果を新規保存。"),
                 .init(feature: "TXT-008", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "揃え・段落レベル・余白・字下げを新規保存。"),
                 .init(feature: "TXT-009", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "行間・段落前後をpoints/percentageで新規保存。"),
-                .init(feature: "TXT-010", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "文字と自動番号の箇条書きを新規保存。画像の記号は未対応。"),
+                .init(feature: "TXT-010", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "文字と自動番号の箇条書きを新規保存。画像の記号はTXT-011。"),
                 .init(feature: "TXT-012", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "タブ位置と揃えを新規保存。リーダーは未対応。"),
                 .init(feature: "TXT-013", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "段落の既定書式と終端の書式を新規保存。"),
                 .init(feature: "TXT-014", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "余白・縦位置・折り返しを新規保存。"),
@@ -199,16 +213,16 @@ enum PPTXFeatureCapabilities {
                 .init(feature: "CHT-008", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "近似曲線6種と両側同じ大きさの誤差範囲、点の印。個別の値の誤差範囲は元のまま残す。"),
                 .init(feature: "CHT-009", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "塗り・線・文字書式。手動の配置とスタイルのパーツは作れず、元のまま残す。"),
                 .init(feature: "CHT-009", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "塗り・線・文字書式。手動の配置とスタイルのパーツは作れず、元のまま残す。"),
-                .init(feature: "STY-001", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "マスター1つと標準の6レイアウト。レイアウトは追加できる。"),
-                .init(feature: "STY-001", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "名前・背景・要素・段落レベルの書式と、レイアウトの追加・削除・並べ替え。マスターそのものの増減と並べ替えは拒否。"),
-                .init(feature: "STY-001", profile: .ooxmlStrict, operation: .edit, status: .partial, notes: "名前・背景・要素・段落レベルの書式。合成資料での確認。"),
+                .init(feature: "STY-001", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "標準の6レイアウトを持つマスターを、いくつでも加えられる。レイアウトも追加できる。"),
+                .init(feature: "STY-001", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "名前・背景・要素・段落レベルの書式と、マスターとレイアウトの追加・削除・並べ替え。使用中の削除は拒否し、消したパーツは未参照で残す。"),
+                .init(feature: "STY-001", profile: .ooxmlStrict, operation: .edit, status: .partial, notes: "名前・背景・要素・段落レベルの書式とマスターの追加。合成資料での確認。"),
                 .init(feature: "STY-002", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "レイアウトの枠に対応するプレースホルダーを作る。対応する枠がなければ拒否。"),
                 .init(feature: "STY-003", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "スライドの枠の位置と書式を書かず、レイアウトとマスターから継承させる。"),
                 .init(feature: "STY-004", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "テーマの色・フォント・名前。効果・線・塗りの組は元のまま。"),
                 .init(feature: "STY-005", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "テーマの色・フォント・名前。効果・線・塗りの組は元のまま。"),
                 .init(feature: "STY-011", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "テーマの色・フォント・名前。効果・線・塗りの組は元のまま。"),
-                .init(feature: "DOC-011", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "既存の資料の全スライドを入れ替えて使う。POTXの保存は未対応。"),
-                .init(feature: "DOC-005", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "スライドの増減に合わせて一覧を直す。セクションの名前や区切りは変えられない。"),
+                .init(feature: "DOC-011", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "既存の資料の全スライドを入れ替えて使う。POTXも読み書きできる。"),
+                .init(feature: "DOC-005", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "`Presentation.sections`で作成・変更・削除し、スライドの移動に合わせる。"),
                 .init(feature: "DOC-008", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "フッターとスライド番号の枠に文字を入れる。日付は自動で更新しない。"),
                 .init(feature: "ANI-001", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "カット・フェード・ディゾルブ・プッシュ・ワイプ・カバー・アンカバー・モーフ。"),
                 .init(feature: "ANI-001", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "作れる効果への変更と削除。ほかの効果は長さと進み方だけ。"),
@@ -255,6 +269,27 @@ enum PPTXFeatureCapabilities {
                 .init(feature: "SHW-001", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "文字と要素の外部リンク・スライドへのリンク。ほかの動作設定は作れない。"),
                 .init(feature: "OBJ-007", profile: .ooxmlTransitional, operation: .read, status: .partial, notes: "資源・代わりの画像・向き。カメラと光は原本のXML。"),
                 .init(feature: "CNV-009", profile: .ooxmlTransitional, operation: .convert, status: .partial, notes: "ODP・Keynote・旧形式からの変換。表せない内容を一覧で返す。外観の一致は保証しない。"),
+                .init(feature: "PKG-005", profile: .ooxmlTransitional, operation: .convert, status: .partial, notes: "テンプレートからPPTXへの取り込みと、種類だけを変える保存。"),
+                .init(feature: "DOC-005", profile: .ooxmlTransitional, operation: .read, status: .partial, notes: "`Presentation.sections`で作成・変更・削除し、スライドの移動に合わせる。"),
+                .init(feature: "DOC-005", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "`Presentation.sections`で作成・変更・削除し、スライドの移動に合わせる。"),
+                .init(feature: "SHW-003", profile: .ooxmlTransitional, operation: .read, status: .partial, notes: "発表の種類・繰り返し・自動の戻り時間。発表と印刷の実行はしない。"),
+                .init(feature: "SHW-003", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "発表の種類・繰り返し・自動の戻り時間。発表と印刷の実行はしない。"),
+                .init(feature: "SHW-004", profile: .ooxmlTransitional, operation: .read, status: .partial, notes: "全体・連続した範囲・目的別スライドショーの番号。発表と印刷の実行はしない。"),
+                .init(feature: "SHW-004", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "全体・連続した範囲・目的別スライドショーの番号。発表と印刷の実行はしない。"),
+                .init(feature: "SHW-007", profile: .ooxmlTransitional, operation: .read, status: .partial, notes: "印刷の対象・色・枠・拡大。発表と印刷の実行はしない。"),
+                .init(feature: "SHW-007", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "印刷の対象・色・枠・拡大。発表と印刷の実行はしない。"),
+                .init(feature: "SHW-003", profile: .ooxmlStrict, operation: .edit, status: .partial, notes: "合成資料での確認。"),
+                .init(feature: "MTA-002", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "文字・整数・実数・真偽・日時。型で表せない項目は保持する。"),
+                .init(feature: "MTA-002", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "文字・整数・実数・真偽・日時。型で表せない項目は保持する。"),
+                .init(feature: "MTA-002", profile: .ooxmlStrict, operation: .edit, status: .partial, notes: "合成資料での確認。"),
+                .init(feature: "TXT-019", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "40種類の形と調整値。描画と文字の計測はしない。"),
+                .init(feature: "TXT-019", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "40種類の形と調整値。描画と文字の計測はしない。"),
+                .init(feature: "TXT-019", profile: .ooxmlTransitional, operation: .preserve, status: .partial, notes: "40種類の形と調整値。描画と文字の計測はしない。"),
+                .init(feature: "TXT-011", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "画像の記号。大きさは文字に合わせ、個別の指定はない。"),
+                .init(feature: "TXT-011", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "画像の記号。大きさは文字に合わせ、個別の指定はない。"),
+                .init(feature: "TXT-016", profile: .ooxmlTransitional, operation: .convert, status: .unsupported, notes: "PPTXにふりがなの仕組みがない。元の文字を残し、損失として返す。"),
+                .init(feature: "GEO-006", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "接合・型抜き/合成・重なり抽出・単純型抜き・切り出し。結果は自由曲線で、元の図形と操作の記録は残らない。"),
+                .init(feature: "GEO-006", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "接合・型抜き/合成・重なり抽出・単純型抜き・切り出し。結果は自由曲線で、元の図形と操作の記録は残らない。"),
             ]
         default: return []
         }

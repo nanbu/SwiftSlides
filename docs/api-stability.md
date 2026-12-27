@@ -1,6 +1,6 @@
 # 安定性
 
-1.0から守る範囲を、安定APIと詳細APIに分ける。1.0になるまでは、どちらもminor版で変わり得る。
+1.0から守る範囲を、安定APIと詳細APIに分ける。
 
 | 区分 | 1.0の後の約束 |
 |---|---|
@@ -23,4 +23,4 @@
 - 警告とエラーの説明文、診断の件数と並び順。判定には`DiagnosticCode`と`FeatureID`を使う。
 - 対応範囲が広がったことによる、警告の種類や結果の違い。
 - 原本を変えずに保存した場合を除く、出力のbytes。
-- `SlideError`へのcaseの追加。`switch`には`default`を置く。
+- `SlideError`と`PresentationFormat`へのcaseの追加。`switch`には`default`を置く。

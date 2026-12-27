@@ -66,6 +66,13 @@ enum ODPFeatureCapabilities {
                 .init(feature: "DOC-003", profile: .odf14, operation: .edit, status: .partial, notes: "追加・削除・並べ替え・改名。"),
                 .init(feature: "CNV-009", profile: .odf13, operation: .convert, status: .partial, notes: "PPTX・Keynote・旧形式からの変換。表せない内容を一覧で返す。外観の一致は保証しない。"),
                 .init(feature: "PKG-006", profile: .odf14, operation: .preserve, status: .partial, notes: "未変更の保存は元のbytesを返す。"),
+                .init(feature: "SHW-003", profile: .odf13, operation: .convert, status: .partial, notes: "ウインドウ表示・繰り返し・アニメーションの有無・時間で進むか。残りは損失として返す。"),
+                .init(feature: "MTA-002", profile: .odf13, operation: .create, status: .partial, notes: "文字・整数・実数・真偽・日時。型で表せない項目は保持する。"),
+                .init(feature: "MTA-002", profile: .odf13, operation: .edit, status: .partial, notes: "文字・整数・実数・真偽・日時。型で表せない項目は保持する。"),
+                .init(feature: "TXT-011", profile: .odf13, operation: .create, status: .partial, notes: "画像の記号。大きさは文字に合わせ、個別の指定はない。"),
+                .init(feature: "TXT-011", profile: .odf13, operation: .edit, status: .partial, notes: "画像の記号。大きさは文字に合わせ、個別の指定はない。"),
+                .init(feature: "TXT-016", profile: .odf13, operation: .create, status: .partial, notes: "一つの書式の文字に付くふりがな。位置とそろえ方は元の書式を残し、変えられない。"),
+                .init(feature: "TXT-016", profile: .odf13, operation: .edit, status: .partial, notes: "一つの書式の文字に付くふりがな。位置とそろえ方は元の書式を残し、変えられない。"),
             ]
         default: return []
         }

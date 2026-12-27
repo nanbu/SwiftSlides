@@ -4,10 +4,10 @@
 
 ## Overview
 
-開発中・API互換性は未保証。PPTX/PPTMの読み取りと保存、図形・線・フォント・文字書式・表・レイアウトを提供します。
+PPTX/PPTM/POTX/PPSXの読み取りと保存、図形・線・フォント・文字書式・表・レイアウトを提供します。
 Swift 6.4のasync/await・`@concurrent`・構造化TaskGroupによる非同期I/O、一括読取、協調キャンセルを提供します。
-ODPとKeynoteは読取専用codecを提供します。PPTXの限定継承解決はresolveElement、復号は別製品SlideDecryptで扱います。描画・文字計測・全機能の意味解釈は提供しません。
-詳しい境界は[対応表](https://github.com/nanbu/SwiftSlides#対応範囲)を、1.0の後に守る範囲は[安定性](https://github.com/nanbu/SwiftSlides/blob/main/docs/api-stability.md)を参照してください。
+ODPの読み書きと、Keynoteの読み取り・交換形式（`.keyx`）への書き出しを提供します。PPTXの限定継承解決はresolveElement、復号は別製品SlideDecryptで扱います。描画・文字計測・全機能の意味解釈は提供しません。
+詳しい境界は[対応表](https://github.com/nanbu/SwiftSlides#対応範囲)を、1.xの間に守る範囲は[安定性](https://github.com/nanbu/SwiftSlides/blob/main/docs/api-stability.md)を参照してください。
 
 ```swift
 import Foundation
@@ -42,6 +42,10 @@ print(result.warnings)
 - ``SlideError``
 - ``PackageLimits``
 - ``Metadata``
+- ``CustomProperty``
+- ``SlideSection``
+- ``SlideShowSettings``
+- ``PrintSettings``
 - ``PreservationSummary``
 - ``SavePlan``
 - ``SavePartAction``
@@ -69,6 +73,7 @@ print(result.warnings)
 
 - ``ShapeGeometry``
 - ``ShapePath``
+- ``ShapeMerge``
 - ``PathPoint``
 - ``Fill``
 - ``GradientFill``
@@ -116,6 +121,8 @@ print(result.warnings)
 - ``VerticalAlignment``
 - ``TabStop``
 - ``Bullet``
+- ``TextWarp``
+- ``Ruby``
 - ``Link``
 - ``TextLevelStyle``
 - ``TextField``
