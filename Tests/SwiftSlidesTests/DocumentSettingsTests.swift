@@ -9,7 +9,7 @@ private func layout(_ p: Presentation) -> [[String]] { p.sections.map { section 
 @Test func sectionsAreCreatedAndRead() throws {
     var p = deck()
     let id = try p.addSection("本題", startingAt: p.slides[1].id); try p.addSection("まとめ", startingAt: p.slides[3].id); p.sections.append(.init("空"))
-    #expect(p.sections.map(\.name) == ["既定のセクション", "本題", "まとめ", "空"] && p.sections[1].id == id)
+    #expect(p.sections.map(\.name) == ["Default Section", "本題", "まとめ", "空"] && p.sections[1].id == id)
     let q = try saved(p)
     #expect(q.sections.map(\.id) == p.sections.map(\.id) && layout(q) == [["1枚目"], ["2枚目", "3枚目"], ["4枚目"], []])
     #expect(!q.readWarnings.contains { $0.location.sourceElement == "extLst" })
@@ -29,8 +29,8 @@ private func layout(_ p: Presentation) -> [[String]] { p.sections.map { section 
     #expect(try !String(decoding: parts(p.write().data)["ppt/presentation.xml"]!, as: UTF8.self).contains("extLst"))
 }
 @Test func showAndPrintSettingsRoundTrip() throws {
-    let shows: [SlideShowSettings] = [.init(), .init(mode: .window(showsScrollbar: false), range: .slides(from: 2, through: 3), loops: true, playsNarration: false, playsAnimations: false, usesTimings: false, penColor: .rgb("FF0000")),
-                                      .init(mode: .kiosk(restartAfter: 60)), .init(mode: .kiosk())]
+    let shows: [SlideShowSettings] = [.init(), .init(mode: .window(showsScrollbar: false), range: .slides(1..<3), loops: true, playsNarration: false, playsAnimations: false, usesTimings: false, penColor: .rgb("FF0000")),
+                                      .init(mode: .kiosk(restartAfter: .seconds(60))), .init(mode: .kiosk())]
     let prints: [PrintSettings] = [.init(), .init(content: .handouts(slidesPerPage: 6), colorMode: .grayscale, includesHiddenSlides: true, scalesToFitPaper: true, framesSlides: true), .init(content: .notes, colorMode: .blackAndWhite), .init(content: .outline)]
     for (show, print) in zip(shows, prints) {
         var p = deck(); p.showSettings = show; p.printSettings = print
@@ -48,12 +48,21 @@ private func layout(_ p: Presentation) -> [[String]] { p.sections.map { section 
     #expect(root.children.prefix(2).map(\.name) == ["prnPr", "showPr"] && root.child("showPr")?.descendants("ext").first?.attr("uri") == "{X}" && root.child("extLst") != nil)
     #expect(try Presentation(data: p.write().data).printSettings == p.printSettings)
 }
+@Test func showRangeCountsFromZeroInTheModelAndOneInTheFile() throws {
+    var p = deck(); p.showSettings = .init(mode: .kiosk(restartAfter: .milliseconds(1500)), range: .slides(1..<4))
+    let data = try p.write().data, show = try slideRoot(data, "ppt/presProps.xml").child("showPr")
+    #expect(show?.child("sldRg")?.attr("st") == "2" && show?.child("sldRg")?.attr("end") == "4" && show?.child("kiosk")?.attr("restart") == "1500")
+    for (first, last) in [("0", "2"), ("3", "2")] {
+        let broken = try Presentation(data: changedFixture("python-pptx.pptx") { $0["ppt/presProps.xml"] = $0["ppt/presProps.xml"]!.replacingUTF8("<p:extLst>", "<p:showPr><p:present/><p:sldRg st=\"\(first)\" end=\"\(last)\"/></p:showPr><p:extLst>") })
+        #expect(broken.showSettings?.range == .all && broken.readWarnings.contains { $0.feature?.rawValue == "SHW-004" })
+    }
+}
 @Test func impossibleSettingsAreRefused() throws {
-    for range in [SlideShowSettings.Range.slides(from: 0, through: 1), .slides(from: 3, through: 2), .slides(from: 1, through: 5), .customShow(id: 1)] {
+    for range in [SlideShowSettings.SlideRange.slides(-1..<1), .slides(2..<2), .slides(0..<5), .customShow(id: 1)] {
         var p = deck(); p.showSettings = .init(range: range); #expect(throws: SlideError.self) { try p.write() }
     }
     var p = deck(); p.printSettings = .init(content: .handouts(slidesPerPage: 5)); #expect(throws: SlideError.self) { try p.write() }
-    p = deck(); p.showSettings = .init(mode: .kiosk(restartAfter: -1)); #expect(throws: SlideError.self) { try p.write() }
+    p = deck(); p.showSettings = .init(mode: .kiosk(restartAfter: .seconds(-1))); #expect(throws: SlideError.self) { try p.write() }
 }
 @Test func settingsConvertToODP() throws {
     var p = deck(); p.showSettings = .init(mode: .window(), loops: true, playsAnimations: false, usesTimings: false)
@@ -64,7 +73,7 @@ private func layout(_ p: Presentation) -> [[String]] { p.sections.map { section 
     q.showSettings = .init(loops: true); q = try saved(q); #expect(q.showSettings == .init(loops: true))
     #expect(try Presentation(data: q.write(as: .pptx).data).showSettings == .init(loops: true))
     func losses(_ p: Presentation, _ format: PresentationFormat) throws -> Set<String> { try Set(p.write(as: format, options: .init(losses: .report)).warnings.compactMap { $0.feature?.rawValue }).intersection(["DOC-005", "SHW-003", "SHW-004", "SHW-005", "SHW-007"]) }
-    p.showSettings = .init(mode: .kiosk(), range: .slides(from: 1, through: 2), penColor: .black); p.printSettings = .init(framesSlides: true); try p.addSection("a", startingAt: p.slides[0].id)
+    p.showSettings = .init(mode: .kiosk(), range: .slides(0..<2), penColor: .black); p.printSettings = .init(framesSlides: true); try p.addSection("a", startingAt: p.slides[0].id)
     for format in [PresentationFormat.odp, .keyx] { #expect(try losses(p, format) == ["DOC-005", "SHW-003", "SHW-004", "SHW-005", "SHW-007"]) }
     q.showSettings = p.showSettings; q.printSettings = p.printSettings; try q.addSection("a", startingAt: q.slides[0].id)
     #expect(try losses(q, .odp) == ["DOC-005", "SHW-003", "SHW-004", "SHW-005", "SHW-007"])
@@ -74,7 +83,7 @@ private func layout(_ p: Presentation) -> [[String]] { p.sections.map { section 
 /// どの項目を変えても、原本をそのまま返さず、保存計画も古いと分かる。
 @Test(arguments: [PresentationFormat.pptx, .odp]) func everyDocumentValueCountsAsAChange(_ format: PresentationFormat) throws {
     let original = try Presentation(data: deck().write(as: format).data), data = try original.write().data
-    let edits: [(inout Presentation) -> Void] = [{ $0.metadata.customProperties = [.init("a", .text("b"))] }, { $0.sections = [.init("a", slideIDs: $0.slides.map(\.id))] }, { $0.showSettings = .init(loops: true) }, { $0.printSettings = .init(content: .notes) }, { $0.firstSlideNumber = 3 }]
+    let edits: [(inout Presentation) -> Void] = [{ $0.metadata.customProperties = [.init(name: "a", value: .text("b"))] }, { $0.sections = [.init("a", slideIDs: $0.slides.map(\.id))] }, { $0.showSettings = .init(loops: true) }, { $0.printSettings = .init(content: .notes) }, { $0.firstSlideNumber = 3 }]
     for edit in edits {
         var p = original; edit(&p)
         #expect(p != original); #expect(try p.modelFingerprint() != original.modelFingerprint())

@@ -8,7 +8,7 @@ public struct CustomProperty: Sendable, Hashable, Codable {
         case integer(Int)
         /// 有限の値。
         case number(Double)
-        case boolean(Bool)
+        case bool(Bool)
         /// 日時。協定世界時で、ミリ秒まで保存する。
         case date(Date)
     }
@@ -17,7 +17,7 @@ public struct CustomProperty: Sendable, Hashable, Codable {
     /// 型の付いた値。
     public var value: Value
     /// 名前と値を指定する。
-    public init(_ name: String, _ value: Value) { self.name = name; self.value = value }
+    public init(name: String, value: Value) { self.name = name; self.value = value }
 }
 extension CustomProperty {
     package static func validate(_ list: [CustomProperty]) throws {
@@ -29,7 +29,7 @@ extension CustomProperty {
             case .text(let text): try ModelValidation.string(text)
             case .number(let number): guard number.isFinite else { throw SlideError.invalidModel(detail: "独自のプロパティの数が有限ではありません: \(property.name)") }
             case .date(let date): _ = try DocumentDate.string(date)
-            case .integer, .boolean: break
+            case .integer, .bool: break
             }
         }
     }

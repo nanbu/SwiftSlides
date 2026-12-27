@@ -20,21 +20,21 @@ public struct SlideShowSettings: Sendable, Hashable, Codable {
         case presenter
         /// ウインドウの中で見る。
         case window(showsScrollbar: Bool = true)
-        /// 操作なしで繰り返す。操作がない時間（秒）が過ぎると、最初に戻る。
-        case kiosk(restartAfter: Double = 300)
+        /// 操作なしで繰り返す。操作がない時間が過ぎると、最初に戻る。
+        case kiosk(restartAfter: Duration = .seconds(300))
     }
     /// 発表に使うスライド。
-    public enum Range: Sendable, Hashable, Codable {
+    public enum SlideRange: Sendable, Hashable, Codable {
         case all
-        /// 先頭を1と数えた範囲。スライドを並べ替えても、番号は変わらない。
-        case slides(from: Int, through: Int)
+        /// `Presentation.slides`の位置の範囲。0から数える。スライドを並べ替えても、範囲は変わらない。
+        case slides(Range<Int>)
         /// 文書にある目的別スライドショーの番号。目的別スライドショーは作れない。
         case customShow(id: Int)
     }
     /// 発表の形。
     public var mode: Mode
     /// 発表に使うスライド。
-    public var range: Range
+    public var range: SlideRange
     /// 最後まで進んだら、最初に戻る。
     public var loops: Bool
     /// 録音した説明を再生する。PPTXだけに保存でき、ほかの形式へ変換すると知らせずに無くなる。
@@ -45,11 +45,13 @@ public struct SlideShowSettings: Sendable, Hashable, Codable {
     public var usesTimings: Bool
     /// 発表中に書き込むペンの色。nilは指定なし。PPTXだけに保存できる。
     public var penColor: Color?
-    public init(mode: Mode = .presenter, range: Range = .all, loops: Bool = false, playsNarration: Bool = true, playsAnimations: Bool = true, usesTimings: Bool = true, penColor: Color? = nil) {
+    public init(mode: Mode = .presenter, range: SlideRange = .all, loops: Bool = false, playsNarration: Bool = true, playsAnimations: Bool = true, usesTimings: Bool = true, penColor: Color? = nil) {
         self.mode = mode; self.range = range; self.loops = loops; self.playsNarration = playsNarration; self.playsAnimations = playsAnimations; self.usesTimings = usesTimings; self.penColor = penColor
     }
 }
-/// 印刷の設定。PPTXだけに保存できる。
+/// 文書に保存する、印刷の設定。PPTXだけに保存できる。
+///
+/// 開いたときに使うかはアプリによる。確かめたMac版のPowerPointは、印刷の画面の初期値に使わない。
 public struct PrintSettings: Sendable, Hashable, Codable {
     /// 印刷するもの。
     public enum Content: Sendable, Hashable, Codable {
@@ -77,12 +79,12 @@ public struct PrintSettings: Sendable, Hashable, Codable {
 extension Presentation {
     /// 指定したスライドから、新しいまとまりを始める。続きは次のまとまりの前まで。
     ///
-    /// まとまりのない文書の途中から始めると、前のスライドは`既定のセクション`に入る。
+    /// まとまりのない文書の途中から始めると、前のスライドは`Default Section`に入る。
     /// - Returns: 新しいまとまりのID。
     @discardableResult public mutating func addSection(_ name: String, startingAt slideID: String) throws -> String {
         let start = try slideIndex(id: slideID), order = slides.map(\.id)
         var list = SlideSection.arrange(sections, slides: order)
-        if list.isEmpty, start > 0 { list = [.init("既定のセクション", slideIDs: order)] }
+        if list.isEmpty, start > 0 { list = [.init("Default Section", slideIDs: order)] }
         var section = SlideSection(name)
         if let i = list.firstIndex(where: { $0.slideIDs.contains(slideID) }), let j = list[i].slideIDs.firstIndex(of: slideID) {
             section.slideIDs = Array(list[i].slideIDs[j...]); list[i].slideIDs.removeSubrange(j...)

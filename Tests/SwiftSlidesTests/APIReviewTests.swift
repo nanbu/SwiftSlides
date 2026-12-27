@@ -88,7 +88,7 @@ import SlideDecrypt
     // 1.0より前に保存した、独自の項目のない文書情報も読む。
     #expect(try JSONDecoder().decode(Metadata.self, from: Data(#"{"title":"架空","created":0}"#.utf8)) == Metadata(title: "架空", created: Date(timeIntervalSinceReferenceDate: 0)))
     let full = Metadata(title: "a", subject: "b", creator: "c", description: "d", keywords: "e", lastModifiedBy: "f", created: Date(timeIntervalSince1970: 1), modified: Date(timeIntervalSince1970: 2), lastPrinted: Date(timeIntervalSince1970: 3),
-                        revision: "4", language: "ja-JP", category: "g", contentStatus: "h", version: "5", identifier: "i", customProperties: [.init("番号", .integer(1))])
+                        revision: "4", language: "ja-JP", category: "g", contentStatus: "h", version: "5", identifier: "i", customProperties: [.init(name: "番号", value: .integer(1))])
     #expect(try JSONDecoder().decode(Metadata.self, from: JSONEncoder().encode(full)) == full)
 }
 

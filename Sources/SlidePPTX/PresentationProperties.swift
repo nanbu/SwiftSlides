@@ -28,9 +28,9 @@ extension PPTXReader {
         guard let node else { return nil }
         var result = SlideShowSettings(loops: on(node.attr("loop")), playsNarration: on(node.attr("showNarration")), playsAnimations: boolean(node.attr("showAnimation")) ?? true, usesTimings: boolean(node.attr("useTimings")) ?? true)
         if let browse = node.child("browse") { result.mode = .window(showsScrollbar: boolean(browse.attr("showScrollbar")) ?? true) }
-        if let kiosk = node.child("kiosk") { result.mode = .kiosk(restartAfter: (kiosk.attr("restart").flatMap(Double.init) ?? 300_000) / 1000) }
+        if let kiosk = node.child("kiosk") { result.mode = .kiosk(restartAfter: .milliseconds(kiosk.attr("restart").flatMap(UInt32.init) ?? 300_000)) }
         if let range = node.child("sldRg") {
-            if let first = range.attr("st").flatMap(Int.init), let last = range.attr("end").flatMap(Int.init) { result.range = .slides(from: first, through: last) }
+            if let first = range.attr("st").flatMap(Int.init), let last = range.attr("end").flatMap(Int.init), first >= 1, last >= first { result.range = .slides(first - 1..<last) }
             else { warn(part, range, .uninterpretedFormatting, "範囲の番号を読めません", feature: "SHW-004") }
         }
         if let show = node.child("custShow") {
@@ -112,13 +112,14 @@ extension PPTXWriter {
         switch show.mode {
         case .presenter: mode = xml.p("present")
         case .window(let scrollbar): mode = xml.p("browse", ["showScrollbar": scrollbar ? nil : "0"])
-        case .kiosk(let seconds): mode = xml.p("kiosk", ["restart": seconds == 300 ? nil : try PPTXXML.scaled(seconds, 1000, 0...4_294_967, "最初に戻るまでの時間")])
+        case .kiosk(let time):
+            mode = xml.p("kiosk", ["restart": time == .seconds(300) ? nil : String(try time.milliseconds("最初に戻るまでの時間"))])
         }
         switch show.range {
         case .all: range = xml.p("sldAll")
-        case .slides(let first, let last):
-            guard first >= 1, first <= last, last <= presentation.slides.count else { throw SlideError.invalidModel(detail: "発表するスライドの範囲が、文書の枚数に合いません") }
-            range = xml.p("sldRg", ["st": String(first), "end": String(last)])
+        case .slides(let positions):
+            guard !positions.isEmpty, positions.lowerBound >= 0, positions.upperBound <= presentation.slides.count else { throw SlideError.invalidModel(detail: "発表するスライドの範囲が、文書の枚数に合いません") }
+            range = xml.p("sldRg", ["st": String(positions.lowerBound + 1), "end": String(positions.upperBound)])
         case .customShow(let id):
             guard main.descendants("custShow").contains(where: { $0.attr("id") == String(id) }) else { throw SlideError.invalidModel(detail: "番号\(id)の目的別スライドショーがありません") }
             range = xml.p("custShow", ["id": String(id)])

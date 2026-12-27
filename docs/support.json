@@ -122,7 +122,7 @@
     "feature": "発表と印刷の設定",
     "read": "発表の種類・範囲・繰り返し・ペンの色、印刷の対象と色",
     "write": "作成・変更、未知の拡張は保持",
-    "boundary": "Presentation.showSettings / printSettings、ODPには発表の設定の一部だけ",
+    "boundary": "Presentation.showSettings / printSettings、ODPには発表の設定の一部だけ、Mac版PowerPointは印刷の設定を初期値に使わない",
     "test": "showAndPrintSettingsRoundTrip"
   },
   {

@@ -23,11 +23,11 @@ enum CustomPropertiesXML {
         case "lpwstr", "lpstr", "bstr": .text(text)
         case "i1", "i2", "i4", "i8", "int", "ui1", "ui2", "ui4", "ui8", "uint": Int(trimmed).map { .integer($0) }
         case "r4", "r8", "decimal": Double(trimmed).flatMap { $0.isFinite ? .number($0) : nil }
-        case "bool": ["1", "true"].contains(trimmed) ? .boolean(true) : ["0", "false"].contains(trimmed) ? .boolean(false) : nil
+        case "bool": ["1", "true"].contains(trimmed) ? .bool(true) : ["0", "false"].contains(trimmed) ? .bool(false) : nil
         case "filetime", "date": DocumentDate.date(trimmed).map { .date($0) }
         default: nil
         }
-        return value.map { .init(name, $0) }
+        return value.map { .init(name: name, value: $0) }
     }
     static func update(_ root: MarkupNode, to list: [CustomProperty], part: String, _ warnings: WarningCollector) throws {
         var last = max(1, root.children.compactMap { $0.attr("pid").flatMap(Int.init) }.max() ?? 1)
@@ -36,7 +36,7 @@ enum CustomPropertiesXML {
             case .text(let value): ("lpwstr", value)
             case .integer(let value): (Int32(exactly: value) == nil ? "r8" : "i4", String(value))
             case .number(let value): ("r8", String(value))
-            case .boolean(let value): ("bool", value ? "true" : "false")
+            case .bool(let value): ("bool", value ? "true" : "false")
             case .date(let value): ("filetime", try DocumentDate.string(value))
             }
             // Officeは8バイトの整数を受け付けない。

@@ -502,7 +502,7 @@ try presentation.addSection("導入", startingAt: presentation.slides[0].id)
 presentation.showSettings = SlideShowSettings(mode: .kiosk())
 presentation.printSettings = PrintSettings(colorMode: .grayscale)
 presentation.metadata.customProperties = [
-    CustomProperty("案件番号", .integer(1024)), CustomProperty("確認済み", .boolean(true))
+    CustomProperty(name: "案件番号", value: .integer(1024)), CustomProperty(name: "確認済み", value: .bool(true))
 ]
 ```
 

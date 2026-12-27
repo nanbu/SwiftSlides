@@ -110,7 +110,7 @@ FoundationのファイルI/O自体は同期です。URL保存は一時fileへの
 | マスター・レイアウト・プレースホルダー | 直接要素・表・参照鎖・文字既定 | 標準の6レイアウト、マスターとレイアウトの追加・変更・削除・並べ替え、レイアウトの切り替え、枠への文字・画像・表・チャート | addSlide / setText / setContent / editLayout / changeLayout / addMaster / removeMaster、使用中のマスターの削除とODPのマスターの変更は拒否 |
 | テンプレートとスライドショー（`.potx`・`.ppsx`） | 対応 | 対応。種類だけを変える保存は、ほかの内容を変えない | PresentationFormat.potx / ppsx、`.potm`・`.ppsm`なし |
 | セクション | 名前・所属・順序・空のまとまり | 作成・変更・削除、スライドの移動に追従 | Presentation.sections / addSection、PPTXだけに保存 |
-| 発表と印刷の設定 | 発表の種類・範囲・繰り返し・ペンの色、印刷の対象と色 | 作成・変更、未知の拡張は保持 | Presentation.showSettings / printSettings、ODPには発表の設定の一部だけ |
+| 発表と印刷の設定 | 発表の種類・範囲・繰り返し・ペンの色、印刷の対象と色 | 作成・変更、未知の拡張は保持 | Presentation.showSettings / printSettings、ODPには発表の設定の一部だけ、Mac版PowerPointは印刷の設定を初期値に使わない |
 | 独自のプロパティ | 文字・整数・実数・真偽・日時 | 追加・変更・削除、型で表せない項目は保持 | Metadata.customProperties、PPTXとODP |
 | SmartArt/OLE | 保存済みdiagram、OLEはopaque | SmartArtは項目の文字だけを変更、OLEは原本を保持 | Element.editDiagram、項目の増減・並べ替え・書式の変更は拒否、描画・自動配置なし |
 | 図形で作る図解 | ふつうの図形のグループとして読む | 手順・循環・階層・一覧を作成 | Slide.addShapeDiagram、文字の計測なし |

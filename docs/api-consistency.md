@@ -40,6 +40,26 @@ SwiftSheetsのSheet名は参照にも使う。Slideは同名を許し、編集�
 
 Tableはプレゼンテーションの図形であり、Spreadsheetの式・日付基準・計算結果を直接持ち込まない。データ交換は将来のSlideSheetsBridgeへ分離する。NumbersのIWA実装から学べる低層処理も、Keynoteの型registryと参照を検証するまで公開codecにしない。
 
+## 1.0.0で加えたAPIの照合
+
+1.0.0で加えた宣言だけを、ほかのSwiftSlidesのAPI・Swiftの書き方・SwiftSheets（`f82bf80`）と比べた。公開の前に直したもの:
+
+| 対象 | 直した点 | 理由 |
+|---|---|---|
+| `SlideShowSettings.Mode.kiosk(restartAfter:)` | 秒の`Double`から`Duration`へ | 画面切り替え・アニメーション・動画の時間と同じ型にする |
+| `SlideShowSettings.SlideRange.slides` | 1起点の`from:through:`から、0起点の`Range<Int>`へ。型の名前は`Range`から`SlideRange`へ | 位置は0起点とする規約と、`TableRange`に合わせる。標準の`Range`を隠さない |
+| `CustomProperty` | `init(name:value:)`と`.bool`へ | SwiftSheetsの`CustomDocumentProperty`と同じラベルとcaseにする |
+| `addSection`が作る先頭のまとまりの名前 | `Default Section`へ | 標準のレイアウトの名前と同じく、文書に入る名前は英語にする |
+
+そのままにした違い:
+
+- 独自のプロパティは、SwiftSheetsでは`Workbook`の直下、SwiftSlidesでは`Metadata`の中に置く。`Metadata`は文書情報の全体を持つ型で、まとめて写せる。名前で引く添字と、セルへのリンクはない。
+- `TextRun.ruby`は文字列の一続きに一つの読みを付ける。SwiftSheetsの`PhoneticText`はセルの文字の範囲ごとに読みを付ける。形式の構造が違うので、型を分ける。
+- `showSettings`と`printSettings`はOptional。要素がないことを、既定値と区別して保存する。
+- `SlideSection`のIDは、ファイルがGUIDを求めるため、`UUID`で受け取る。
+- `TextBody.warp`へ継承の取り消しを入れるときは、`Fill.none`や`Bullet.none`と同じく、`TextWarp.none`と型名を付ける。
+- 該当するマスターがないときは、レイアウトと同じ`invalidModel`を返す。
+
 ## 残る設計と互換性の注意
 
 型付きID/Collection、ElementContent、文字範囲編集、ODP/Keynote保存は将来設計のまま。Keynoteと旧形式の確認済みsubset読取、file-backed readerと圧縮bytes予算付きcacheは公開APIを提供する。公開varの名称や型を一括置換して見かけを揃えない。対応能力・機能台帳に未検証を残し、実装の追加と実アプリ互換性の証明を分ける。

@@ -4,8 +4,8 @@ import Testing
 import SwiftSlides
 
 private let sample: [CustomProperty] = [
-    .init("案件番号", .text("A-<1> & 2")), .init("改訂", .integer(3)), .init("大きな数", .integer(5_000_000_000)),
-    .init("係数", .number(1.5)), .init("整数の実数", .number(2)), .init("承認", .boolean(true)), .init("期限", .date(Date(timeIntervalSince1970: 1_800_000_000))),
+    .init(name: "案件番号", value: .text("A-<1> & 2")), .init(name: "改訂", value: .integer(3)), .init(name: "大きな数", value: .integer(5_000_000_000)),
+    .init(name: "係数", value: .number(1.5)), .init(name: "整数の実数", value: .number(2)), .init(name: "承認", value: .bool(true)), .init(name: "期限", value: .date(Date(timeIntervalSince1970: 1_800_000_000))),
 ]
 private func deck() -> Presentation { var p = textPresentation(); p.metadata.customProperties = sample; return p }
 /// どの形式でもそのまま戻る項目。
@@ -42,7 +42,7 @@ func customPropertiesAreEditedInPlace(_ format: PresentationFormat) throws {
     var p = try Presentation(data: plain); #expect(p.metadata.customProperties.isEmpty)
     p.metadata.customProperties = portable
     var q = try Presentation(data: p.write().data); #expect(q.metadata.customProperties == portable)
-    q.metadata.customProperties[1].value = .integer(4); q.metadata.customProperties.remove(at: 0); q.metadata.customProperties.append(.init("追加", .text("")))
+    q.metadata.customProperties[1].value = .integer(4); q.metadata.customProperties.remove(at: 0); q.metadata.customProperties.append(.init(name: "追加", value: .text("")))
     let edited = try Presentation(data: q.write().data)
     #expect(edited.metadata.customProperties == q.metadata.customProperties)
     q = edited; q.metadata.customProperties = []
@@ -50,19 +50,19 @@ func customPropertiesAreEditedInPlace(_ format: PresentationFormat) throws {
 }
 @Test func unreadableCustomPropertiesAreKeptAndReported() throws {
     let data = try mixed(); var p = try Presentation(data: data)
-    #expect(p.metadata.customProperties == [.init("題", .text("元")), .init("数", .integer(1))])
+    #expect(p.metadata.customProperties == [.init(name: "題", value: .text("元")), .init(name: "数", value: .integer(1))])
     #expect(p.readWarnings.filter { $0.feature == "MTA-002" }.count == 1)
-    p.metadata.customProperties[0].value = .text("後"); p.metadata.customProperties.append(.init("新", .boolean(false)))
+    p.metadata.customProperties[0].value = .text("後"); p.metadata.customProperties.append(.init(name: "新", value: .bool(false)))
     let xml = try #require(try parts(p.write().data)[path].map { String(decoding: $0, as: UTF8.self) })
     #expect(xml.contains("vt:vector") && xml.contains("linkTarget=\"x\"") && xml.contains("pid=\"10\"") && xml.contains("後"))
-    p.metadata.customProperties.append(.init("束", .text("衝突")))
+    p.metadata.customProperties.append(.init(name: "束", value: .text("衝突")))
     #expect(throws: SlideError.self) { try p.write() }
     let converted = try Presentation(data: data).write(as: .odp, options: .init(losses: .report))
     #expect(converted.warnings.filter { $0.feature == "MTA-002" }.count == 1)
     #expect(try Presentation(data: converted.data).metadata.customProperties.count == 2)
 }
 @Test func invalidCustomPropertiesAreRefused() throws {
-    for bad in [[CustomProperty("", .text("a"))], [.init("a", .integer(1)), .init("A", .integer(2))], [.init("a", .number(.infinity))], [.init("a", .text("\u{01}"))]] {
+    for bad in [[CustomProperty(name: "", value: .text("a"))], [.init(name: "a", value: .integer(1)), .init(name: "A", value: .integer(2))], [.init(name: "a", value: .number(.infinity))], [.init(name: "a", value: .text("\u{01}"))]] {
         var p = textPresentation(); p.metadata.customProperties = bad
         #expect(throws: SlideError.self) { try p.write() }
     }

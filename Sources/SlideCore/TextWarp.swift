@@ -24,7 +24,7 @@ public struct TextWarp: Sendable, Hashable, Codable {
     public var adjustments: [String: Double]
     /// 形と、必要なら調整値を指定する。
     public init(_ style: Style, adjustments: [String: Double] = [:]) { self.style = style; self.adjustments = adjustments }
-    /// 変形しないことの明示。
+    /// 変形しないことの明示。`TextBody.warp`へは`TextWarp.none`と書く。`.none`とだけ書くと、継承を表すnilになる。
     public static let none = TextWarp(.none)
 }
 /// 文字に付けるふりがな。

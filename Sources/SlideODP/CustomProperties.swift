@@ -13,7 +13,7 @@ enum ODPCustomProperties {
         case .text(let value): ("string", value)
         case .integer(let value): ("float", String(value))
         case .number(let value): ("float", String(value))
-        case .boolean(let value): ("boolean", value ? "true" : "false")
+        case .bool(let value): ("boolean", value ? "true" : "false")
         case .date(let value): ("date", try DocumentDate.string(value))
         }
         return ODFNode("meta:user-defined", ["meta:name": property.name, "meta:value-type": type], text: text)
@@ -25,10 +25,10 @@ enum ODPCustomProperties {
         let value: CustomProperty.Value? = switch node.odf(ODF.meta, "value-type") ?? "string" {
         case "string": .text(text)
         case "float": Int(text).map { .integer($0) } ?? Double(text).flatMap { $0.isFinite ? .number($0) : nil }
-        case "boolean": text == "true" ? .boolean(true) : text == "false" ? .boolean(false) : nil
+        case "boolean": text == "true" ? .bool(true) : text == "false" ? .bool(false) : nil
         case "date": DocumentDate.date(text.contains("T") ? text : text + "T00:00:00").map { .date($0) }
         default: nil
         }
-        return value.map { .init(name, $0) }
+        return value.map { .init(name: name, value: $0) }
     }
 }
