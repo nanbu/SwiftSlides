@@ -18,14 +18,19 @@ public struct TextWarp: Sendable, Hashable, Codable {
         case fadeRight = "textFadeRight", fadeLeft = "textFadeLeft", fadeUp = "textFadeUp", fadeDown = "textFadeDown"
         case slantUp = "textSlantUp", slantDown = "textSlantDown", cascadeUp = "textCascadeUp", cascadeDown = "textCascadeDown"
     }
+    /// 変形の形。
     public var style: Style
     /// 形の調整値。名前と単位はOOXMLのまま。空なら標準の形になる。
     public var adjustments: [String: Double]
+    /// 形と、必要なら調整値を指定する。
     public init(_ style: Style, adjustments: [String: Double] = [:]) { self.style = style; self.adjustments = adjustments }
+    /// 変形しないことの明示。
     public static let none = TextWarp(.none)
 }
 /// 文字に付けるふりがな。
 public struct Ruby: Sendable, Hashable, Codable {
+    /// ふりがなの文字。
     public var text: String
+    /// ふりがなの文字を指定する。
     public init(_ text: String) { self.text = text }
 }

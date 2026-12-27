@@ -14,7 +14,9 @@ public struct CustomProperty: Sendable, Hashable, Codable {
     }
     /// 項目の名前。大文字と小文字を区別せず、文書の中で重ならない。
     public var name: String
+    /// 型の付いた値。
     public var value: Value
+    /// 名前と値を指定する。
     public init(_ name: String, _ value: Value) { self.name = name; self.value = value }
 }
 extension CustomProperty {

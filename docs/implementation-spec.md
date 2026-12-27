@@ -490,7 +490,7 @@ PPTXのセクション`DOC-005`とカスタムスライドショー`DOC-006`、P
 ### 画像の箇条書き記号
 
 - `Bullet.image(Asset)`。段落・領域の段落レベル・マスターの書式のどこにでも置け、同じ画像は一つのパーツにまとめる。SVGは拒否する。
-- PPTXは`buBlip`、ODPは`text:list-level-style-image`で書く。ODPの大きさは文字の大きさと画像の縦横比で決める。`.keyx`では点に置き換え、`TXT-011`で知らせる。
+- PPTXは`buBlip`、ODPは`text:list-level-style-image`で書く。ODPの高さは文字の大きさの3/4、幅は画像の縦横比で決める。`.keyx`では点に置き換え、`TXT-011`で知らせる。
 - 加工のある画像と外部の画像は、警告して原本に残す。
 
 ### ふりがな

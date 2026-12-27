@@ -4,9 +4,11 @@ import Foundation
 public struct SlideSection: Sendable, Hashable, Codable, Identifiable {
     /// 文書の中で重ならない番号。
     public let id: String
+    /// 一覧に出る名前。
     public var name: String
     /// まとまりに入るスライドのID。空のまとまりも保存できる。
     public var slideIDs: [String]
+    /// 名前と、入れるスライドを指定する。
     public init(_ name: String, slideIDs: [String] = [], id: UUID = .init()) { self.init(name: name, slideIDs: slideIDs, rawID: "{\(id.uuidString)}") }
     package init(name: String, slideIDs: [String], rawID: String) { id = rawID; self.name = name; self.slideIDs = slideIDs }
 }
@@ -29,12 +31,15 @@ public struct SlideShowSettings: Sendable, Hashable, Codable {
         /// 文書にある目的別スライドショーの番号。目的別スライドショーは作れない。
         case customShow(id: Int)
     }
+    /// 発表の形。
     public var mode: Mode
+    /// 発表に使うスライド。
     public var range: Range
     /// 最後まで進んだら、最初に戻る。
     public var loops: Bool
     /// 録音した説明を再生する。PPTXだけに保存でき、ほかの形式へ変換すると知らせずに無くなる。
     public var playsNarration: Bool
+    /// アニメーションを動かす。
     public var playsAnimations: Bool
     /// 画面切り替えに付けた時間で、自動で進む。
     public var usesTimings: Bool
@@ -55,8 +60,11 @@ public struct PrintSettings: Sendable, Hashable, Codable {
     }
     /// 色の使い方。
     public enum ColorMode: String, Sendable, Hashable, Codable { case color, grayscale, blackAndWhite }
+    /// 印刷するもの。
     public var content: Content
+    /// 色の使い方。
     public var colorMode: ColorMode
+    /// 非表示のスライドも印刷する。
     public var includesHiddenSlides: Bool
     /// 用紙に合わせて拡大・縮小する。
     public var scalesToFitPaper: Bool

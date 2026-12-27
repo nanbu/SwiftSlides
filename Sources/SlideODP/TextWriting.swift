@@ -24,9 +24,9 @@ extension ODPWritingContext {
         case .character(let mark):
             return ODFNode("text:list-level-style-bullet", ["text:level": "\(level + 1)", "text:bullet-char": mark], [properties, text])
         case .image(let asset):
-            // 高さを文字に合わせ、幅は画像の縦横比で決める。
+            // 文字の大きさのままだと、続く行の記号がつながって見える。高さを文字の3/4にし、幅は画像の縦横比で決める。
             let pixels = try? presentation.data(for: asset), ratio = pixels.flatMap { data in ImageFormat.detect(data)?.pixelSize(data) }.map { $0.1 > 0 ? Double($0.0) / Double($0.1) : 1 } ?? 1
-            var place = properties; place["style:vertical-pos"] = "middle"; place["style:vertical-rel"] = "line"; place["fo:width"] = try ODFValue.points(size * ratio); place["fo:height"] = try ODFValue.points(size)
+            var place = properties; place["style:vertical-pos"] = "middle"; place["style:vertical-rel"] = "line"; place["fo:width"] = try ODFValue.points(size * 0.75 * ratio); place["fo:height"] = try ODFValue.points(size * 0.75)
             return ODFNode("text:list-level-style-image", ["text:level": "\(level + 1)", "xlink:href": try reference(asset), "xlink:type": "simple", "xlink:show": "embed", "xlink:actuate": "onLoad"], [place])
         case .numbered(let name, let start):
             var format = ODFNumbering.attributes(name)
