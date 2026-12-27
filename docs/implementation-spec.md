@@ -479,7 +479,7 @@ PPTXのセクション`DOC-005`とカスタムスライドショー`DOC-006`、P
 ### 発表と印刷の設定
 
 - `Presentation.showSettings`と`printSettings`は、`presProps.xml`の`showPr`と`prnPr`。nilは要素がないことを表す。変えた値だけを書き、知らない拡張は残す。
-- 発表の範囲は先頭を1と数えた番号。文書の枚数に合わない範囲と、文書にない目的別スライドショーの番号は、設定を変えて保存するときに拒否する。
+- 発表の範囲は先頭を1と数えた番号。操作がないときに戻る時間は、秒で持ち、ミリ秒で書く。文書の枚数に合わない範囲と、文書にない目的別スライドショーの番号は、設定を変えて保存するときに拒否する。
 - ODPには、ウインドウでの表示・繰り返し・アニメーションの有無・時間で進むかを保存する。残りは`SHW-003` / `SHW-004` / `SHW-005` / `SHW-007`の損失。録音した説明の再生だけは、属性がないことと「再生しない」を区別できないので、損失に挙げない。
 
 ### 文字の変形
@@ -649,7 +649,7 @@ Data入口の`Presentation(data:format:options:)`、`Presentation.read(_:format:
 
 Presentation(data:)/contentsOf、read、inspect。CodecSetで個別リンクも同じ操作。
 OPCのroot relationshipからmainPart、スライドrelationshipから順序を解決。固定パスを仮定しない。
-PPTX/PPTM、Transitional/Strict、stored/deflated ZIPとZIP64の読み取り。
+PPTX/PPTM/POTX/PPSX、Transitional/Strict、stored/deflated ZIPとZIP64の読み取り。
 スライド寸法、名前、表示フラグ、図形/コネクタ/グループ/画像/表、直接指定の文字と段落書式、内部・外部リンク、ノート、メタデータをモデル化。
 グループ内座標は親ローカル座標。グループのchildFrameも保持。レイアウト・マスター・テーマは`masters`へ読み、外観計算はしない。
 画像は内部参照とサイズ・代替文。画像バイトはasset(at:)または`data(for:)`で必要時にCRC検証・展開。
@@ -694,9 +694,9 @@ PPTX/PPTM複製は原本XML、notes、chartと埋込Workbook、内部/外部リ�
 
 新規PPTX:theme/master/layoutとその参照、presentation、slide、notes、media、content types、metadataを出力。
 保存APIはwrite(as:options:) / write(to:as:options:) とWriteResult(data,warnings)。URL書き込みはatomic。
-保存形式は明示指定→元形式→PPTXの順で決め、拡張子によって変換しない。`PresentationFormat(fileExtension:)`はpptx/pptm/odp/keyを大文字小文字を区別せず認識し、`fileExtension`で標準拡張子を返す。writeとSavePlanのsaveは、認識できる保存先拡張子が出力形式と違う場合に`outputFormatMismatch(format:fileExtension:)`をthrowし、保存先を変更しない。拡張子なし・未知拡張子は形式を変えない。
+保存形式は明示指定→元形式→PPTXの順で決め、拡張子によって変換しない。`PresentationFormat(fileExtension:)`はpptx/pptm/potx/ppsx/odp/key/keyxなどを大文字小文字を区別せず認識し、`fileExtension`で標準拡張子を返す。writeとSavePlanのsaveは、認識できる保存先拡張子が出力形式と違う場合に`outputFormatMismatch(format:fileExtension:)`をthrowし、保存先を変更しない。拡張子なし・未知拡張子は形式を変えない。
 write/transactionのWriteResultはdiscardableにしない。警告を確認するか、`_ =`で明示的に破棄する。保存はwriteのみとし、警告を結果から確認する。
-既存PPTX/PPTM:元ZIPをバックアップとして所有。未変更保存は原本Dataを返す。
+既存PPTX/PPTM/POTX/PPSX:元ZIPをバックアップとして所有。未変更保存は原本Dataを返す。
 編集保存:不変パーツの展開内容をそのまま保持し、変更ノードをパッチ。既存図形ID・参照・未対応プロパティを維持。
 文字編集はrun単位で差分だけを書き換える（0.2.0の契約を参照）。
 スライド追加・削除・並べ替え、要素追加・削除・並べ替えを提供。既存スライドの単純appendは二重のidentityとして拒否。複製はduplicateSlide、別文書はimportSlideを使う。

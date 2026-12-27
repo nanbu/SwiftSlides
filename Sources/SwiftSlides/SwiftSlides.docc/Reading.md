@@ -12,7 +12,7 @@
 元形式だけにある詳細な値は`nativeDetails(ofElement:onSlide:)`などで、原本のXMLは`sourceXML(ofElement:onSlide:)`で読みます。どちらも呼んだときに原本を読み直し、モデルを変更した後も原本の値を返します。
 
 `write`は保存bytesと警告を返します。bytesは結果の`.data`から取り出します。
-PPTX/PPTMの未変更保存は原本bytes。編集保存は変更XMLを再直列化し、未変更パーツの圧縮済payloadを転写します。
+PPTX/PPTM/POTX/PPSXの未変更保存は原本bytes。編集保存は変更XMLを再直列化し、未変更パーツの圧縮済payloadを転写します。
 文字と表は、変えたrun・段落・セルだけを書き換え、未対応の書式を残します。
 
 編集と一緒に未対応の内容が消えるときは、`WriteOptions.losses`に従います。既定の`.reject`は、損失の全件を持つ`SlideError.lossyWrite`をthrowします。`.report`は保存して警告で返し、`.allow`は指定した機能IDの損失だけを認めます。意味を変えない書き直しは損失に数えません。

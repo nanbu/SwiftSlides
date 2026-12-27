@@ -290,6 +290,8 @@ enum PPTXFeatureCapabilities {
                 .init(feature: "TXT-016", profile: .ooxmlTransitional, operation: .convert, status: .unsupported, notes: "PPTXにふりがなの仕組みがない。元の文字を残し、損失として返す。"),
                 .init(feature: "GEO-006", profile: .ooxmlTransitional, operation: .create, status: .partial, notes: "接合・型抜き/合成・重なり抽出・単純型抜き・切り出し。結果は自由曲線で、元の図形と操作の記録は残らない。"),
                 .init(feature: "GEO-006", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "接合・型抜き/合成・重なり抽出・単純型抜き・切り出し。結果は自由曲線で、元の図形と操作の記録は残らない。"),
+                .init(feature: "SHW-005", profile: .ooxmlTransitional, operation: .read, status: .partial, notes: "発表中に書き込むペンの色だけ。書き込みの記録は原本を保持する。"),
+                .init(feature: "SHW-005", profile: .ooxmlTransitional, operation: .edit, status: .partial, notes: "発表中に書き込むペンの色だけ。書き込みの記録は原本を保持する。"),
             ]
         default: return []
         }

@@ -395,6 +395,14 @@ public struct Metadata: Sendable, Hashable, Codable {
         self.category = category; self.contentStatus = contentStatus; self.version = version; self.identifier = identifier
         self.customProperties = customProperties
     }
+    /// 独自の項目がない、1.0より前のJSONも読む。
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        title = try c.decodeIfPresent(String.self, forKey: .title); subject = try c.decodeIfPresent(String.self, forKey: .subject); creator = try c.decodeIfPresent(String.self, forKey: .creator); description = try c.decodeIfPresent(String.self, forKey: .description); keywords = try c.decodeIfPresent(String.self, forKey: .keywords); lastModifiedBy = try c.decodeIfPresent(String.self, forKey: .lastModifiedBy)
+        created = try c.decodeIfPresent(Date.self, forKey: .created); modified = try c.decodeIfPresent(Date.self, forKey: .modified); lastPrinted = try c.decodeIfPresent(Date.self, forKey: .lastPrinted)
+        revision = try c.decodeIfPresent(String.self, forKey: .revision); language = try c.decodeIfPresent(String.self, forKey: .language); category = try c.decodeIfPresent(String.self, forKey: .category); contentStatus = try c.decodeIfPresent(String.self, forKey: .contentStatus); version = try c.decodeIfPresent(String.self, forKey: .version); identifier = try c.decodeIfPresent(String.self, forKey: .identifier)
+        customProperties = try c.decodeIfPresent([CustomProperty].self, forKey: .customProperties) ?? []
+    }
 }
 /// 形式中立のスライド文書。読み取った原本は値と共に保持される。
 public struct Presentation: Sendable {

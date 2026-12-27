@@ -1776,8 +1776,8 @@
       "format": "potx",
       "profile": "ooxmlTransitional",
       "operation": "create",
-      "fixture": "fixture.potx",
-      "fixtureSHA256": "b6f4fe0b13396dc44ef7088579d8367541deb1267b55f82d15de6cd931882ca6",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "templatesAndShowsAreCreatedAndRead",
       "scope": "新規文書を保存して再読し、種類と本文が一致。実アプリ検証の証拠ではない。"
     },
@@ -1816,8 +1816,8 @@
       "format": "ppsx",
       "profile": "ooxmlTransitional",
       "operation": "create",
-      "fixture": "fixture.ppsx",
-      "fixtureSHA256": "eadc2b8b253cb0321a38ccaee0d53ee901bee60c739ac8b361e883d8ee01eaaa",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "templatesAndShowsAreCreatedAndRead",
       "scope": "新規文書を保存して再読し、種類と本文が一致。実アプリ検証の証拠ではない。"
     },
@@ -1826,8 +1826,8 @@
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "convert",
-      "fixture": "fixture.png",
-      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "fixture": "fixture.potx",
+      "fixtureSHA256": "b6f4fe0b13396dc44ef7088579d8367541deb1267b55f82d15de6cd931882ca6",
       "test": "slidesAreImportedFromATemplate",
       "scope": "テンプレートのスライドを新しいPPTXへ取り込み、本文を再読。"
     },
@@ -1836,8 +1836,8 @@
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "read",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "sectionsAreCreatedAndRead",
       "scope": "名前・所属・順序・空のまとまりを再読して照合。"
     },
@@ -1846,8 +1846,8 @@
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "create",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "sectionsAreCreatedAndRead",
       "scope": "名前・所属・順序・空のまとまりを再読して照合。"
     },
@@ -1856,8 +1856,8 @@
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "edit",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "sectionsAreEditedInExistingFiles",
       "scope": "名前・所属・順序・空のまとまりを再読して照合。"
     },
@@ -1866,8 +1866,8 @@
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "read",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "showAndPrintSettingsRoundTrip",
       "scope": "設定を保存して再読し、値と未知の拡張の保持を確認。"
     },
@@ -1886,8 +1886,8 @@
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "read",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "showAndPrintSettingsRoundTrip",
       "scope": "設定を保存して再読し、値と未知の拡張の保持を確認。"
     },
@@ -1896,18 +1896,18 @@
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "edit",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
-      "test": "settingsKeepUnknownExtensions",
-      "scope": "設定を保存して再読し、値と未知の拡張の保持を確認。"
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "showAndPrintSettingsRoundTrip",
+      "scope": "設定を加え、消し、書き直して再読し、値が一致。"
     },
     {
       "id": "shw-007-read",
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "read",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "showAndPrintSettingsRoundTrip",
       "scope": "設定を保存して再読し、値と未知の拡張の保持を確認。"
     },
@@ -1916,10 +1916,10 @@
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "edit",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
-      "test": "settingsKeepUnknownExtensions",
-      "scope": "設定を保存して再読し、値と未知の拡張の保持を確認。"
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "showAndPrintSettingsRoundTrip",
+      "scope": "設定を加え、消し、書き直して再読し、値が一致。"
     },
     {
       "id": "show-edit-strict",
@@ -1936,8 +1936,8 @@
       "format": "odp",
       "profile": "odf13",
       "operation": "convert",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "settingsConvertToODP",
       "scope": "発表の設定をODPへ保存して再読。"
     },
@@ -1946,8 +1946,8 @@
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "create",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "customPropertiesRoundTrip",
       "scope": "型付きの値を保存して再読。"
     },
@@ -1956,8 +1956,8 @@
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "edit",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "customPropertiesAreEditedInPlace",
       "scope": "型付きの値を保存して再読。"
     },
@@ -1966,8 +1966,8 @@
       "format": "odp",
       "profile": "odf13",
       "operation": "create",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "customPropertiesRoundTrip",
       "scope": "型付きの値を保存して再読。"
     },
@@ -1976,8 +1976,8 @@
       "format": "odp",
       "profile": "odf13",
       "operation": "edit",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "customPropertiesAreEditedInPlace",
       "scope": "型付きの値を保存して再読。"
     },
@@ -1996,8 +1996,8 @@
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "create",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "everyWarpRoundTrips",
       "scope": "変形の名前・調整値と、未知の形の保持を確認。"
     },
@@ -2006,8 +2006,8 @@
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "edit",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "warpsAreEditedInPlace",
       "scope": "変形の名前・調整値と、未知の形の保持を確認。"
     },
@@ -2016,8 +2016,8 @@
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "preserve",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "unknownWarpsAreKept",
       "scope": "変形の名前・調整値と、未知の形の保持を確認。"
     },
@@ -2096,8 +2096,8 @@
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "create",
-      "fixture": "fixture.png",
-      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "fixture": "python-pptx.pptx",
+      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
       "test": "mastersAreAddedToNewAndExistingDocuments",
       "scope": "標準マスターを加え、一覧の番号・関連・所属を照合。"
     },
@@ -2106,8 +2106,8 @@
       "format": "pptx",
       "profile": "ooxmlTransitional",
       "operation": "edit",
-      "fixture": "python-pptx.pptx",
-      "fixtureSHA256": "de176a193e19d3670670e36b2f29c6301ad6d444083e61416d3e631985418d40",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "mastersAreRemovedAndReordered",
       "scope": "マスターの削除・並べ替えと、使用中の削除の拒否を確認。"
     },
@@ -2140,6 +2140,26 @@
       "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
       "test": "mergedShapesAreSavedAndKeepTheFirstFormat",
       "scope": "保存した図形を結合し、書式・文字・内外を再読して照合。"
+    },
+    {
+      "id": "shw-005-read",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "read",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "showAndPrintSettingsRoundTrip",
+      "scope": "ペンの色を保存して再読し、値が一致。"
+    },
+    {
+      "id": "shw-005-edit",
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "operation": "edit",
+      "fixture": "fixture.png",
+      "fixtureSHA256": "b2570ba9eea72bc56a277aca4f7dce333a815bcf68c1407683576579a93e88f9",
+      "test": "showAndPrintSettingsRoundTrip",
+      "scope": "ペンの色を保存して再読し、値が一致。"
     }
   ],
   "capabilities": [
@@ -6845,6 +6865,28 @@
         "merge-edit"
       ],
       "notes": "接合・型抜き/合成・重なり抽出・単純型抜き・切り出し。結果は自由曲線で、元の図形と操作の記録は残らない。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "SHW-005",
+      "operation": "read",
+      "status": "partial",
+      "evidence": [
+        "shw-005-read"
+      ],
+      "notes": "発表中に書き込むペンの色だけ。書き込みの記録は原本を保持する。"
+    },
+    {
+      "format": "pptx",
+      "profile": "ooxmlTransitional",
+      "feature": "SHW-005",
+      "operation": "edit",
+      "status": "partial",
+      "evidence": [
+        "shw-005-edit"
+      ],
+      "notes": "発表中に書き込むペンの色だけ。書き込みの記録は原本を保持する。"
     }
   ]
 }

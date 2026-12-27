@@ -68,7 +68,7 @@ extension Presentation {
 }
 ```
 
-`PresentationFormat`はコーデックの系統。既存`.pptx/.pptm/.odp/.keynote`を維持し、`.pptLegacy`を将来追加する。テンプレートやショー、ZIP/ディレクトリ、Strict等は以下の直交する属性で扱う。
+`PresentationFormat`はコーデックの系統。既存`.pptx/.pptm/.odp/.keynote`を維持し、`.pptLegacy`を将来追加する。テンプレート（`.potx`）とスライドショー（`.ppsx`）は、保存先の拡張子と一対一で決まるので、1.0で独立した形式にした。ZIP/ディレクトリ、Strict等は以下の直交する属性で扱う。
 
 ```swift
 public struct FormatProfile: Sendable, Hashable {

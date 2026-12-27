@@ -44,6 +44,8 @@ private func bulletData(_ p: Presentation, _ bullet: Bullet?) throws -> Data? { 
     #expect(!p.readWarnings.contains { $0.feature == "TXT-011" })
     for paragraph in try body(p).paragraphs { #expect(try bulletData(p, paragraph.style.bullet) == fixture("fixture.png")) }
     #expect(try p.write().data == data)
+    // ODPの記号は文字の3/4の高さにする。文字と同じ大きさでは、続く行の記号がつながって見える。
+    if format == .odp { #expect(String(decoding: try parts(data)["content.xml"]!, as: UTF8.self).contains("fo:height=\"13.5pt\"")) }
     // 同じ画像は一つのパーツにまとまる。
     #expect(try parts(data).keys.filter { $0.hasSuffix(".png") }.count == 1)
     try p.slides[0].elements[0].editText { $0.paragraphs[0].style.bullet = .character("•"); $0.paragraphs.append(.init("三", style: .init(leftMargin: 20, indent: -20, bullet: $0.paragraphs[1].style.bullet))) }
